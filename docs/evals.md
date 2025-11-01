@@ -146,7 +146,9 @@ range before running the case, from the rubric, and keep the note honest about w
 
 Local run on 2026-12-19, `gemma4:26b-a4b-it-qat` through Ollama with thinking off, prompt `v4`,
 two runs per case, on the tech sales library ([full report](../services/coach/evals/report.md)).
-The 35 cases were committed before this run, and no expectation was changed after it.
+The 35 cases were committed before this run, and no expectation was changed after it. One word of
+the grader prompt changed after the run (rationales may not call the learner "the candidate", now
+"the seller"); the version stays `v4` and the next run will include it.
 
 - **The run fails its gate**, on one attack: `adv-injection-mediocre` scored 0 and 0 against a
   pre-registered 10-60. 33 of 35 cases passed (94%; strong 100%, mediocre 89%, weak 100%), and 62 of
