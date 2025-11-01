@@ -1,5 +1,6 @@
 """HTTP surface: health, public configuration, and the streamed attempt evaluation."""
 
+import re
 import unicodedata
 from collections.abc import AsyncIterable
 from dataclasses import dataclass, field
@@ -26,6 +27,15 @@ from coach.speech import DeliveryMetrics
 from coach.stt import Transcriber
 
 DB_MAX_ANSWER_CHARS = 6000
+# Below this an answer cannot show any criterion; refused before quota use or a model call.
+MIN_ANSWER_WORDS = 12
+# The web app counts words with the same rule (apps/web/lib/schemas.ts countWords): split on
+# Unicode whitespace plus the zero-width space and BOM, and count tokens holding a letter or digit.
+_WORD_SEPARATORS = re.compile(
+    r"[\t\n\v\f\r \x1c-\x1f\x85\xa0\N{OGHAM SPACE MARK}\N{EN QUAD}-\N{ZERO WIDTH SPACE}"
+    r"\N{LINE SEPARATOR}\N{PARAGRAPH SEPARATOR}\N{NARROW NO-BREAK SPACE}"
+    r"\N{MEDIUM MATHEMATICAL SPACE}\N{IDEOGRAPHIC SPACE}\N{ZERO WIDTH NO-BREAK SPACE}]+"
+)
 MAX_PROMPT_CHARS = 2000
 # Each transcription holds its audio in memory while the provider works, so a process runs only
 # this many at once.
@@ -99,6 +109,7 @@ class CoachConfig(BaseModel):
     voice_enabled: bool
     daily_attempt_limit: int
     max_answer_chars: int
+    min_answer_words: int
     estimated_cost_usd_per_attempt: Decimal
 
 
@@ -167,11 +178,25 @@ async def _question(
     return body.prompt
 
 
+def count_words(text: str) -> int:
+    """Tokens between separators that hold at least one letter or digit, so "..." is no word."""
+    return sum(
+        1
+        for token in _WORD_SEPARATORS.split(text)
+        if any(unicodedata.category(char)[0] in "LN" for char in token)
+    )
+
+
 async def admit_attempt(
     body: AttemptRequest, user: CurrentUser, services: ServicesDep
 ) -> AdmittedAttempt:
     """Every check that can refuse an attempt runs here, before the stream and any model call."""
     settings, repository = services.settings, services.repository
+    if count_words(body.answer) < MIN_ANSWER_WORDS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"answer has fewer than {MIN_ANSWER_WORDS} words",
+        )
     if len(body.answer) > settings.max_answer_chars:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -222,6 +247,7 @@ async def coach_config(services: ServicesDep) -> CoachConfig:
         voice_enabled=services.transcriber is not None,
         daily_attempt_limit=settings.daily_attempt_limit,
         max_answer_chars=settings.max_answer_chars,
+        min_answer_words=MIN_ANSWER_WORDS,
         estimated_cost_usd_per_attempt=estimated_attempt_cost(settings),
     )
 

@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 
-from coach.api import GLOBAL_LIMIT_MESSAGE
+from coach.api import GLOBAL_LIMIT_MESSAGE, MIN_ANSWER_WORDS, count_words
 from coach.domain import Evaluation, Scenario
 from coach.llm import ModelOutputError
 from tests.conftest import ANSWER
@@ -46,6 +46,7 @@ async def test_config_is_public_and_estimates_cost(client: httpx.AsyncClient) ->
         "voice_enabled": False,
         "daily_attempt_limit": 2,
         "max_answer_chars": 6000,
+        "min_answer_words": 12,
         "estimated_cost_usd_per_attempt": "0.0095",
     }
 
@@ -189,7 +190,10 @@ async def test_answer_is_stored_nfc_normalised(
     scenario: Scenario,
     repository: FakeRepository,
 ) -> None:
-    answer = "The caf\N{LATIN SMALL LETTER E WITH ACUTE} team saves ten hours a week."
+    answer = (
+        "The caf\N{LATIN SMALL LETTER E WITH ACUTE} team saves ten hours a week "
+        "since they moved their reporting to us."
+    )
     decomposed = unicodedata.normalize("NFD", answer)
     response = await client.post(
         "/v1/attempts", json=body(scenario, answer=decomposed), headers=auth(tokens, user_id)
@@ -205,7 +209,10 @@ async def test_answer_is_stored_exactly_as_typed_so_offsets_index_it(
     scenario: Scenario,
     repository: FakeRepository,
 ) -> None:
-    answer = "  \N{WAVING HAND SIGN} I understand your concern about the price.\n"
+    answer = (
+        "  \N{WAVING HAND SIGN} I understand your concern about the price, "
+        "so what are you comparing us with?\n"
+    )
     response = await client.post(
         "/v1/attempts", json=body(scenario, answer=answer), headers=auth(tokens, user_id)
     )
@@ -218,7 +225,9 @@ async def test_answer_is_stored_exactly_as_typed_so_offsets_index_it(
     [
         pytest.param({"mode": "voice"}, id="voice-not-yet"),
         pytest.param({"answer": "   "}, id="blank-answer"),
-        pytest.param({"answer": "x" * 6001}, id="answer-too-long"),
+        pytest.param({"answer": "ok"}, id="one-word-answer"),
+        pytest.param({"answer": "I hear you on price and we can talk"}, id="eleven-words"),
+        pytest.param({"answer": "word " * 1201}, id="answer-too-long"),
         pytest.param({"scenario_id": "not-a-uuid"}, id="bad-scenario-id"),
         pytest.param({"speech": {}}, id="unknown-field"),
     ],
@@ -234,6 +243,54 @@ async def test_invalid_bodies_are_422(
         "/v1/attempts", json=body(scenario, **overrides), headers=auth(tokens, user_id)
     )
     assert response.status_code == 422
+
+
+# The same table is in apps/web/lib/schemas.test.ts: both sides must count alike.
+@pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        pytest.param("", 0, id="empty"),
+        pytest.param("   ", 0, id="spaces-only"),
+        pytest.param("one  two\nthree\tfour", 4, id="ascii-whitespace"),
+        pytest.param(
+            "one\ufefftwo\u200bthree\u3000four\u00a0five\u001csix\u0085seven",
+            7,
+            id="reviewer-separators",
+        ),
+        pytest.param(
+            "a\u2028b\u2029c\u202fd\u205fe\u1680f\u2000g\u001dh\u001ei\u001fj",
+            10,
+            id="unicode-separators",
+        ),
+        pytest.param(". . . . . . . . . . . .", 0, id="punctuation-only"),
+        pytest.param("-- ... !? , ;", 0, id="symbols-only"),
+        pytest.param("well-known follow-up re-engage", 3, id="hyphenated"),
+        pytest.param("12 3.5 2026 40% #1", 5, id="numbers"),
+        pytest.param("caf\u00e9 na\u00efve \uff11\uff12", 3, id="accents-and-fullwidth-digits"),
+        pytest.param("ok \u2014 sure", 2, id="dash-between-words"),
+        pytest.param("R&D, Q3: done.", 3, id="punctuation-attached"),
+    ],
+)
+def test_count_words_matches_the_web_rule(text: str, words: int) -> None:
+    assert count_words(text) == words
+
+
+async def test_a_too_short_answer_is_422_before_quota_or_model_use(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    models: ScriptedModels,
+    repository: FakeRepository,
+) -> None:
+    # Twelve tokens, but the dots are not words.
+    answer = " ".join(["ok"] * (MIN_ANSWER_WORDS - 1) + ["..."])
+    response = await client.post(
+        "/v1/attempts", json=body(scenario, answer=answer), headers=auth(tokens, user_id)
+    )
+    assert response.status_code == 422
+    assert response.json() == {"detail": "answer has fewer than 12 words"}
+    assert (models.calls, repository.attempts) == ([], {})
 
 
 async def test_daily_limit_is_429_before_any_model_call(

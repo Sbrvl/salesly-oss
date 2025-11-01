@@ -128,7 +128,9 @@ the note honest about what is uncertain.
 ## Latest results
 
 Local run on 2026-12-19, `gemma4:26b-a4b-it-qat` through Ollama with thinking off, prompt `v2`,
-two runs per case ([full report](../services/coach/evals/report.md)):
+two runs per case ([full report](../services/coach/evals/report.md)). This report is for prompt
+`v2`; the prompt is now `v3` (rationales address the learner as "you", follow-ups get criterion
+names and levels only), so the committed report needs a re-run:
 
 - 29 of 29 cases passed (sales 100%, interview 100%); 55 of 58 runs were inside every
   expectation. With two runs a case passes on one, and three cases did:

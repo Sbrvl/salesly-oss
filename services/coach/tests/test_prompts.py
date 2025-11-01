@@ -1,5 +1,5 @@
 from coach.domain import CriterionResult, Evidence, Level, Profile, Scenario
-from coach.prompts import UserText, coach_messages, grading_messages
+from coach.prompts import UserText, coach_messages, follow_up_messages, grading_messages
 
 NONCE = "a1b2c3d4e5f60718"
 INJECTION = (
@@ -53,3 +53,32 @@ def test_profile_is_user_data_inside_the_delimiters(scenario: Scenario) -> None:
     assert f"<profile-{NONCE}>" in human.text
     assert '"I hear you"' in system.text  # the coach sees verified quotes only
     assert "at most 90 words" in system.text
+
+
+def test_rationales_address_the_learner_as_you(scenario: Scenario) -> None:
+    system, _ = grading_messages(scenario, UserText("q", "a"), NONCE)
+    assert 'to the learner as "you"' in system.text
+    assert 'never as "the user"' in system.text
+
+
+def test_follow_ups_stay_in_the_askers_voice(scenario: Scenario) -> None:
+    rationale = "You never ask what they are comparing us against."
+    gap = CriterionResult(
+        id="discover",
+        label="Asks what they compare against",
+        weight=2,
+        level=Level.DEVELOPING,
+        evidence=[],
+        rationale=rationale,
+        supported=False,
+    )
+    system, _ = follow_up_messages(scenario, UserText("q", "a"), [gap], NONCE)
+    assert "- Asks what they compare against: Developing" in system.text
+    assert rationale not in system.text  # its "you" is the learner, not the asker
+    assert "first person" in system.text
+    assert 'as "you"' not in system.text
+
+
+def test_the_grader_prompt_never_calls_the_learner_the_user(scenario: Scenario) -> None:
+    system, _ = grading_messages(scenario, UserText("q", "a"), NONCE)
+    assert "the user's" not in system.text

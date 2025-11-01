@@ -37,10 +37,20 @@ export type ScoreFeedbackInput = z.input<typeof scoreFeedbackSchema>
 /** Shortest answer the coach grades (MIN_ANSWER_WORDS in the coach); shorter ones get a 422. */
 export const MIN_ANSWER_WORDS = 12
 
-/** Words still missing before an answer can be graded; words are split on whitespace, as the coach does. */
+// The coach's rule (count_words in services/coach/src/coach/api.py), character for character:
+// split on Unicode whitespace plus the zero-width space and BOM, then count the tokens that hold a
+// letter or digit. JavaScript's \s alone differs from Python's on U+FEFF, U+001C-U+001F and U+0085.
+const WORD_SEPARATORS =
+  /[\t\n\v\f\r \u001c-\u001f\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]+/
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u
+
+/** Words as the coach counts them, so "..." is no word and "well-known" is one. */
+export const countWords = (answer: string): number =>
+  answer.split(WORD_SEPARATORS).filter((token) => LETTER_OR_DIGIT.test(token)).length
+
+/** Words still missing before an answer can be graded. */
 export function wordsNeeded(answer: string): number {
-  const words = answer.split(/\s+/).filter(Boolean).length
-  return Math.max(0, MIN_ANSWER_WORDS - words)
+  return Math.max(0, MIN_ANSWER_WORDS - countWords(answer))
 }
 
 /** The answer as the coach stores and measures it: NFC, otherwise exactly as typed. */

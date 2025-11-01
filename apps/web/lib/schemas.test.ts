@@ -8,6 +8,7 @@ import {
   scenarioFiltersSchema,
   MIN_ANSWER_WORDS,
   scoreFeedbackSchema,
+  countWords,
   wordsNeeded,
 } from './schemas'
 
@@ -177,6 +178,28 @@ describe('coachConfigSchema', () => {
     expect(
       coachConfigSchema.safeParse({ ...body, estimated_cost_usd_per_attempt: 'free' }).success,
     ).toBe(false)
+  })
+})
+
+// The same table is in services/coach/tests/test_api.py: both sides must count alike.
+const WORD_COUNTS: [string, string, number][] = [
+  ['empty', '', 0],
+  ['spaces-only', '   ', 0],
+  ['ascii-whitespace', 'one  two\nthree\tfour', 4],
+  ['reviewer-separators', 'one\ufefftwo\u200bthree\u3000four\u00a0five\u001csix\u0085seven', 7],
+  ['unicode-separators', 'a\u2028b\u2029c\u202fd\u205fe\u1680f\u2000g\u001dh\u001ei\u001fj', 10],
+  ['punctuation-only', '. . . . . . . . . . . .', 0],
+  ['symbols-only', '-- ... !? , ;', 0],
+  ['hyphenated', 'well-known follow-up re-engage', 3],
+  ['numbers', '12 3.5 2026 40% #1', 5],
+  ['accents-and-fullwidth-digits', 'caf\u00e9 na\u00efve \uff11\uff12', 3],
+  ['dash-between-words', 'ok \u2014 sure', 2],
+  ['punctuation-attached', 'R&D, Q3: done.', 3],
+]
+
+describe('countWords', () => {
+  it.each(WORD_COUNTS)('%s', (_, text, words) => {
+    expect(countWords(text)).toBe(words)
   })
 })
 

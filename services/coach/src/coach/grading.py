@@ -21,7 +21,9 @@ class CriterionGrade(BaseModel):
     criterion_id: str
     level: Level = Field(description="0 Missing, 1 Developing, 2 Solid, 3 Strong")
     quotes: list[str] = Field(description="Verbatim excerpts of the answer that justify the level")
-    rationale: str = Field(description="One or two sentences explaining the level")
+    rationale: str = Field(
+        description='One or two sentences explaining the level, addressed to the learner as "you"'
+    )
 
 
 class RedFlagFinding(BaseModel):

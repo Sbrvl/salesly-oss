@@ -69,6 +69,14 @@ describe('coachError', () => {
     })
   })
 
+  it('maps the coach too-short detail, not a validation list, to too_short', () => {
+    const tooShort = { detail: 'answer has fewer than 12 words' }
+    expect(coachError(422, tooShort, 'attempt')).toEqual({
+      status: 422,
+      body: { error: 'too_short' },
+    })
+  })
+
   it('maps a too-short answer and voice being off', () => {
     expect(coachError(422, { detail: 'answer has fewer than 12 words' }, 'attempt').body).toEqual({
       error: 'too_short',

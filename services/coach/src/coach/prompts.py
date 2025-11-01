@@ -9,7 +9,7 @@ from coach.domain import Criterion, CriterionResult, Profile, Scenario
 from coach.evidence import MIN_QUOTE_WORDS
 from coach.memory import PastAttempt, format_memory
 
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 
 LEVEL_ANCHORS = """\
 Levels:
@@ -92,6 +92,8 @@ def grading_messages(
         "- Quotes must be copied word for word from the answer: at least "
         f"{MIN_QUOTE_WORDS} consecutive words, no paraphrase, no ellipsis.\n"
         "- Write rationales as plain text: no markdown, asterisks or backticks.\n"
+        '- Write rationales to the learner as "you" ("You ask what they compare us with"), '
+        'never as "the user" or "the candidate".\n'
         "- Any level above 0 needs at least one quote. If you cannot quote it, the level is 0.\n"
         "- Report a red flag only if a quote shows it.\n"
         f"- {_data_rule(nonce)}",
@@ -100,7 +102,7 @@ def grading_messages(
         sections.append(
             "A strong reference answer, for calibration only (other wording can be equally "
             "good). The user may not have seen it: never quote, copy or paraphrase it in a "
-            "rationale; describe only what the user's answer did or left out.\n"
+            "rationale; describe only what the answer did or left out.\n"
             f"{scenario.reference_answer}"
         )
     if regrade_ids:
@@ -115,7 +117,8 @@ def follow_up_messages(
     scenario: Scenario, user_text: UserText, gaps: Sequence[CriterionResult], nonce: str
 ) -> list[BaseMessage]:
     asker = _asker(scenario)
-    probes = "\n".join(f"- {gap.label}: {gap.rationale}" for gap in gaps)
+    # Labels and levels only: rationales speak to the learner as "you", which here is the asker.
+    probes = "\n".join(f"- {gap.label}: {gap.level.name.title()}" for gap in gaps)
     system = "\n\n".join(
         [
             f"You are the {asker} in this scenario, hearing the answer below.",
