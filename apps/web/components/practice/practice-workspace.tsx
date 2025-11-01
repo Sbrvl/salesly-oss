@@ -103,10 +103,13 @@ export function PracticeWorkspace({
     return () => clearInterval(timer)
   }, [phase, router])
 
-  // A graded answer is safe in the database, so its draft can go.
+  // A graded answer is safe in the database, so its draft can go, but only that draft: a retry
+  // typed after it (and restored on a reload) is new work.
   useEffect(() => {
-    if (phase === 'evaluated') clear()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- clear is recreated each render
+    if (phase === 'evaluated' && submitted && answerForCoach(draft.answer) === submitted.answer) {
+      clear()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on reaching evaluated only
   }, [phase])
 
   function send() {
@@ -135,6 +138,8 @@ export function PracticeWorkspace({
       criteria: state.criteria,
     })
     reset()
+    // The graded attempt stays in History; the URL now holds the new answer being written.
+    window.history.replaceState(null, '', pathname)
     setSubmitted(null)
     setSpeech(null)
     setMode(defaultMode)

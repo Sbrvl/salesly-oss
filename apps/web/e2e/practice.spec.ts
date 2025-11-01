@@ -253,3 +253,14 @@ test('reloading a scenario mid-grading reconnects to the same attempt', async ({
   await expect(page.getByRole('table', { name: 'Attempts' })).toContainText('1 attempt')
   await expect(page.getByRole('table', { name: 'Attempts' })).not.toContainText('2 attempts')
 })
+
+test('a retry being typed survives a reload', async ({ page }) => {
+  await submitAnswer(page)
+  await waitForFeedback(page)
+  await page.getByRole('button', { name: 'Try this scenario again' }).click()
+  await expect(page).not.toHaveURL(/attempt=/)
+  const retry = 'A second go at this moment, written slowly and kept safe across a reload.'
+  await page.getByRole('textbox', { name: 'Your answer' }).fill(retry)
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveValue(retry)
+})
