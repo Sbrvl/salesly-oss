@@ -156,6 +156,10 @@ class FakeRepository:
         if self.attempts[attempt_id].status == "pending":
             self.attempts[attempt_id].status = "failed"
 
+    async def attempt_status(self, user_id: UUID, attempt_id: UUID) -> str | None:
+        stored = self.attempts.get(attempt_id)
+        return stored.status if stored and stored.attempt.user_id == user_id else None
+
     async def recent_evaluated_attempts(
         self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
     ) -> list[PastAttempt]:

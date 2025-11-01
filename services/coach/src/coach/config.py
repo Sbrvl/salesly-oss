@@ -82,6 +82,11 @@ SEQUENTIAL_MODEL_CALLS = 4
 MODEL_CALL_TRIES = 3
 
 
+def evaluation_worst_case_seconds(settings: ModelSettings) -> float:
+    """The longest an evaluation can take; the coach stops one there and fails it."""
+    return SEQUENTIAL_MODEL_CALLS * MODEL_CALL_TRIES * settings.llm_timeout_seconds
+
+
 class Settings(StoreSettings, ModelSettings):
     supabase_url: AnyHttpUrl
     # The `iss` claim, when tokens are issued under another URL than the one the coach reaches,
@@ -121,7 +126,7 @@ class Settings(StoreSettings, ModelSettings):
 
     @model_validator(mode="after")
     def _check_pending(self) -> Self:
-        worst_case = SEQUENTIAL_MODEL_CALLS * MODEL_CALL_TRIES * self.llm_timeout_seconds
+        worst_case = evaluation_worst_case_seconds(self)
         if self.pending_timeout_seconds <= worst_case:
             raise ValueError(
                 f"PENDING_TIMEOUT_SECONDS must exceed an evaluation's worst case, {worst_case:g} s"

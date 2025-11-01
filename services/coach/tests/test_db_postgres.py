@@ -242,6 +242,18 @@ async def test_a_live_attempt_holds_its_round_moment(
     assert await repository.create_attempt(attempt, daily_limit=100) is not None
 
 
+async def test_attempt_status_is_read_only_by_its_owner(
+    repository: PostgresRepository, users: tuple[UUID, UUID], scenarios: list[UUID]
+) -> None:
+    alice, bob = users
+    attempt_id = await repository.create_attempt(text_attempt(alice, scenarios[0]), 100)
+    assert attempt_id is not None
+    assert await repository.attempt_status(alice, attempt_id) == "pending"
+    assert await repository.attempt_status(bob, attempt_id) is None
+    await repository.mark_failed(alice, attempt_id)
+    assert await repository.attempt_status(alice, attempt_id) == "failed"
+
+
 async def test_evaluations_finishing_a_round_together_still_complete_it(
     repository: PostgresRepository,
     admin: psycopg.AsyncConnection[Any],

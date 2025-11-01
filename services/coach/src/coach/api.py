@@ -23,7 +23,7 @@ from coach.graph import EvaluationGraph, GraphDeps
 from coach.injection import find_injections
 from coach.llm import estimated_attempt_cost
 from coach.prompts import UserText
-from coach.runner import AdmittedAttempt, stream_evaluation
+from coach.runner import AdmittedAttempt, GradingJobs, stream_evaluation
 from coach.speech import DeliveryMetrics
 from coach.stt import Transcriber
 
@@ -57,6 +57,7 @@ class Services:
     verifier: TokenVerifier
     graph: EvaluationGraph
     graph_deps: GraphDeps
+    grading: GradingJobs
     transcriber: Transcriber | None = None
     transcription_slots: anyio.Semaphore = field(
         default_factory=lambda: anyio.Semaphore(MAX_CONCURRENT_TRANSCRIPTIONS)
@@ -305,8 +306,39 @@ async def coach_config(services: ServicesDep) -> CoachConfig:
 async def create_attempt(
     attempt: Annotated[AdmittedAttempt, Depends(admit_attempt)], services: ServicesDep
 ) -> AsyncIterable[ServerSentEvent]:
-    events = stream_evaluation(
-        services.graph, services.graph_deps, attempt, services.settings.langfuse_enabled
+    """Grading runs on in the server if the client goes; GET .../events picks it up again."""
+    events = services.grading.start(
+        attempt,
+        stream_evaluation(
+            services.graph, services.graph_deps, attempt, services.settings.langfuse_enabled
+        ),
     )
     async for event in events:
+        yield event
+
+
+async def _replay_source(
+    attempt_id: UUID, user: CurrentUser, services: ServicesDep
+) -> AsyncIterable[ServerSentEvent] | str:
+    """The live job's events, else the stored status; 404 before the stream starts."""
+    events = services.grading.follow(user.id, attempt_id)
+    if events is not None:
+        return events
+    # Read as the user, so another user's attempt is not found.
+    stored = await services.repository.attempt_status(user.id, attempt_id)
+    if stored is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="attempt not found")
+    return stored
+
+
+@router.get("/v1/attempts/{attempt_id}/events", response_class=EventSourceResponse)
+async def attempt_events(
+    source: Annotated[AsyncIterable[ServerSentEvent] | str, Depends(_replay_source)],
+) -> AsyncIterable[ServerSentEvent]:
+    """Replays a running or recently finished evaluation. Without one on this server, a single
+    done event carries the stored status (pending: still running elsewhere or about to expire)."""
+    if isinstance(source, str):
+        yield ServerSentEvent(event="done", data={"status": source})
+        return
+    async for event in source:
         yield event

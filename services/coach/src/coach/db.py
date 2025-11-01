@@ -127,6 +127,7 @@ values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 _MARK_EVALUATED = "update attempts set status = 'evaluated' where id = %s"
 _MARK_FAILED = "update attempts set status = 'failed' where id = %s and status = 'pending'"
+_ATTEMPT_STATUS = "select status from attempts where id = %s"
 
 
 @asynccontextmanager
@@ -192,6 +193,10 @@ class AttemptRepository(Protocol):
         ...
 
     async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None: ...
+
+    async def attempt_status(self, user_id: UUID, attempt_id: UUID) -> str | None:
+        """pending, evaluated or failed; None when the attempt is not this user's."""
+        ...
 
     async def recent_evaluated_attempts(
         self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
@@ -348,6 +353,11 @@ class PostgresRepository:
     async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None:
         async with self._as_user(user_id) as conn:
             await conn.execute(_MARK_FAILED, (attempt_id,))
+
+    async def attempt_status(self, user_id: UUID, attempt_id: UUID) -> str | None:
+        async with self._as_user(user_id) as conn:
+            row = await (await conn.execute(_ATTEMPT_STATUS, (attempt_id,))).fetchone()
+        return None if row is None else str(row[0])
 
     async def recent_evaluated_attempts(
         self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int

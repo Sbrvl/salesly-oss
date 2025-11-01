@@ -74,6 +74,44 @@ async def test_attempt_streams_events_in_order(
     assert names.index("criterion") < names.index("score") < names.index("evaluation")
 
 
+async def test_a_reconnect_replays_the_evaluation_and_only_to_its_owner(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    repository: FakeRepository,
+) -> None:
+    posted = await client.post("/v1/attempts", json=body(scenario), headers=auth(tokens, user_id))
+    first = parse_sse(posted.text)
+    attempt_id = first[0][1]["attempt_id"]
+
+    replayed = await client.get(f"/v1/attempts/{attempt_id}/events", headers=auth(tokens, user_id))
+    assert replayed.status_code == 200
+    assert parse_sse(replayed.text) == first
+
+    stranger = await client.get(f"/v1/attempts/{attempt_id}/events", headers=auth(tokens, uuid4()))
+    assert stranger.status_code == 404
+    anonymous = await client.get(f"/v1/attempts/{attempt_id}/events")
+    assert anonymous.status_code == 401
+
+
+async def test_a_reconnect_without_a_live_job_reports_the_stored_status(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    repository: FakeRepository,
+) -> None:
+    """As after a restart, or on another instance: the result is in the database."""
+    attempt_id = await repository.create_attempt(
+        text_attempt(user_id, scenario.id, "an answer"), daily_limit=5
+    )
+    response = await client.get(f"/v1/attempts/{attempt_id}/events", headers=auth(tokens, user_id))
+    assert parse_sse(response.text) == [("done", {"status": "pending"})]
+    missing = await client.get(f"/v1/attempts/{uuid4()}/events", headers=auth(tokens, user_id))
+    assert missing.status_code == 404
+
+
 async def test_model_failure_streams_an_error_and_fails_the_attempt(
     client: httpx.AsyncClient,
     tokens: TokenFactory,

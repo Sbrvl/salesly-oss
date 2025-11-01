@@ -13,6 +13,7 @@ from coach.domain import Level, Profile, Rubric, Scenario
 from coach.grading import CriterionGrade, FollowUpSet, GradeReport, RedFlagFinding
 from coach.graph import GraphDeps, build_graph
 from coach.main import create_app
+from coach.runner import GradingJobs
 from coach.stt import Transcriber
 from tests.fakes import FakeRepository, ScriptedModels
 from tests.tokens import ISSUER, TokenFactory
@@ -149,8 +150,16 @@ def transcriber() -> Transcriber | None:
 
 
 @pytest.fixture
+async def grading() -> AsyncIterator[GradingJobs]:
+    jobs = GradingJobs(deadline_seconds=30)
+    yield jobs
+    await jobs.shutdown()
+
+
+@pytest.fixture
 async def client(
     settings: Settings,
+    grading: GradingJobs,
     repository: FakeRepository,
     models: ScriptedModels,
     tokens: TokenFactory,
@@ -162,6 +171,7 @@ async def client(
         verifier=TokenVerifier(issuer=ISSUER, audience="authenticated", key_set=tokens.key_set),
         graph=build_graph(),
         graph_deps=GraphDeps(models=models, repository=repository, grader_model="grader/model"),
+        grading=grading,
         transcriber=transcriber,
     )
     transport = httpx.ASGITransport(app=create_app(settings, services))
