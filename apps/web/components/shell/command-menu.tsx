@@ -10,8 +10,8 @@ import {
   SunIcon,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
+import { useEffect, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { Kbd } from '@/components/ui/kbd'
 import {
@@ -29,6 +29,8 @@ import { ROUND_SIZES } from '@/lib/rounds'
 import { navShortcut } from '@/lib/shortcuts'
 import { navIcons } from './nav-icons'
 import { ShortcutKeys } from './shortcut-keys'
+
+const DRAWING_TOAST = 'drawing-round'
 
 export type CommandScenario = { slug: string; title: string }
 
@@ -54,6 +56,12 @@ export function CommandMenu({
   const router = useRouter()
   const { setTheme } = useTheme()
   const [search, setSearch] = useState('')
+  const [drawing, startDrawing] = useTransition()
+  const pathname = usePathname()
+  // The action redirects to the round on success, so the loading toast ends with the navigation.
+  useEffect(() => {
+    toast.dismiss(DRAWING_TOAST)
+  }, [pathname])
 
   function setOpen(next: boolean) {
     onOpenChange(next)
@@ -63,12 +71,17 @@ export function CommandMenu({
     setOpen(false)
     action()
   }
-  async function round(size: number) {
+  function round(size: number) {
+    // One round at a time: a second Enter while this one is drawn does nothing.
+    if (drawing) return
     const form = new FormData()
     form.set('size', String(size))
-    // On success the action redirects to the round; it only returns on failure.
-    const { error } = await startRound({ error: null }, form)
-    if (error) toast.error(error)
+    toast.loading('Drawing your round…', { id: DRAWING_TOAST })
+    startDrawing(async () => {
+      // On success the action redirects to the round; it only returns on failure.
+      const { error } = await startRound({ error: null }, form)
+      if (error) toast.error(error, { id: DRAWING_TOAST })
+    })
   }
 
   return (
@@ -105,7 +118,8 @@ export function CommandMenu({
             <CommandItem
               key={size}
               value={`random round ${size} moments`}
-              onSelect={() => run(() => void round(size))}
+              disabled={drawing}
+              onSelect={() => run(() => round(size))}
             >
               <ShuffleIcon aria-hidden />
               Random round, {size} moments

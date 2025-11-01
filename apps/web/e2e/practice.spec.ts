@@ -192,3 +192,14 @@ test('reloading while a round moment is grading never offers the moment twice', 
   }
   await expect(moved).toBeVisible({ timeout: 30_000 })
 })
+
+test('the command menu draws one round and says so while it does', async ({ page }) => {
+  await page.goto('/practice')
+  await page.getByRole('button', { name: /Search/ }).click()
+  const menu = page.getByRole('dialog', { name: 'Command menu' })
+  await menu.getByPlaceholder('Search scenarios, pages and actions').fill('random round 3')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/practice\/rounds\//, { timeout: 20_000 })
+  await expect(page.getByText('Moment 1 of 3', { exact: true })).toBeVisible()
+  await expect(page.getByText('Drawing your round…')).toHaveCount(0)
+})
