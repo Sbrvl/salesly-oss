@@ -164,6 +164,29 @@ the new seed. Two kinds of dataset change, and no other:
 Every other range, level expectation and answer is as it was for the v4 run, including
 `map-mediocre`, which failed there and is not widened.
 
+## Relabelled after the failing v4.1 run (pre-registered for the next run)
+
+This happened after seeing a failing run, so read it with that in mind. The v4.1 run failed the
+mediocre floor on `technical-mediocre` and `map-mediocre`. Rather than widen their ranges, both
+answers were re-labelled blind, from the scenario and rubric alone with no scores shown, using
+the rubric's own level definitions:
+
+- `technical-mediocre` is **weak**: the buyer asks whether their contracts are used for
+  training and says it is a deal-breaker; the answer never says, which is the rubric's red flag
+  "Dodges the training question", and is generic on everything else. An answer that does not
+  address the buyer's actual question is weak.
+- `map-mediocre` is **weak**: the buyer's worry is getting through procurement by January 31;
+  the answer meets it with "I think we can probably make it work", the red flag "Promises the
+  timeline without knowing the process", with no plan, no question and no session.
+
+So both move, unchanged, to weak cases with weak expectations (0-25, the red flag required):
+`technical-weak-dodges` and `map-weak-promises`. Each scenario gets a new, genuinely mediocre
+answer under the old id: it addresses the question partially, is vague on proof and has no next
+step. Their expectations (10-60, plus a few level bounds) were written and committed before the
+next run. No other case changed. The cost of doing this after a failure is that the new mediocre
+answers were written knowing how the grader treats this scenario; the next set of new answers
+should be written before any run.
+
 ## Latest results
 
 Local run on 2026-12-19, `gemma4:26b-a4b-it-qat` through Ollama with thinking off, prompt
