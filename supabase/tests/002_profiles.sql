@@ -19,7 +19,7 @@ select results_eq(
 );
 
 select lives_ok(
-  $$ update public.profiles set display_name = 'Alice A.', focus = 'interview', weekly_goal = 5 where id = tests.uid('alice') $$,
+  $$ update public.profiles set display_name = 'Alice A.', product_area = 'ai', weekly_goal = 5 where id = tests.uid('alice') $$,
   'a user updates the editable columns of their profile'
 );
 
@@ -88,9 +88,9 @@ select is(
 );
 
 select is(
-  (select focus::text from public.profiles where id = tests.uid('alice')),
-  'interview',
-  'the focus update is stored'
+  (select product_area from public.profiles where id = tests.uid('alice')),
+  'ai',
+  'the product area update is stored'
 );
 
 select * from finish();

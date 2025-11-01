@@ -235,7 +235,6 @@ export type Database = {
           context: string | null
           created_at: string
           display_name: string | null
-          focus: Database['public']['Enums']['scenario_kind']
           id: string
           onboarded_at: string | null
           product_area: string | null
@@ -250,7 +249,6 @@ export type Database = {
           context?: string | null
           created_at?: string
           display_name?: string | null
-          focus?: Database['public']['Enums']['scenario_kind']
           id: string
           onboarded_at?: string | null
           product_area?: string | null
@@ -264,7 +262,6 @@ export type Database = {
           context?: string | null
           created_at?: string
           display_name?: string | null
-          focus?: Database['public']['Enums']['scenario_kind']
           id?: string
           onboarded_at?: string | null
           product_area?: string | null
