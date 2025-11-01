@@ -14,7 +14,15 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from pydantic import BaseModel
 
-from coach.domain import Evaluation, NewAttempt, PracticeRound, Profile, Scenario, Usage
+from coach.domain import (
+    Evaluation,
+    NewAttempt,
+    PracticeRound,
+    Profile,
+    RoundMomentTakenError,
+    Scenario,
+    Usage,
+)
 from coach.embeddings import EMBEDDING_DIMENSIONS, Vector
 from coach.grading import FollowUpSet, GradeReport
 from coach.llm import Completion, ModelRole
@@ -63,17 +71,19 @@ class FakeRepository:
         if stored is None or stored[0] != user_id:
             return None
         _, scenario_ids, completed_at = stored
-        evaluated = [
-            s.attempt.scenario_id
-            for s in self.attempts.values()
-            if s.attempt.round_id == round_id and s.status == "evaluated"
-        ]
         return PracticeRound(
             id=round_id,
             scenario_ids=scenario_ids,
-            evaluated_scenario_ids=evaluated,
+            answered_scenario_ids=self._round_scenarios(round_id, {"pending", "evaluated"}),
             completed_at=completed_at,
         )
+
+    def _round_scenarios(self, round_id: UUID, statuses: set[str]) -> list[UUID]:
+        return [
+            s.attempt.scenario_id
+            for s in self.attempts.values()
+            if s.attempt.round_id == round_id and s.status in statuses
+        ]
 
     async def load_scenario(self, scenario_id: UUID) -> Scenario | None:
         return self.scenarios.get(scenario_id)
@@ -100,6 +110,11 @@ class FakeRepository:
         used = sum(1 for s in self.attempts.values() if s.attempt.user_id == attempt.user_id)
         if used >= daily_limit:
             return None
+        round_id = attempt.round_id
+        if round_id is not None and attempt.scenario_id in self._round_scenarios(
+            round_id, {"pending", "evaluated"}
+        ):
+            raise RoundMomentTakenError
         attempt_id = uuid4()
         self.attempts[attempt_id] = StoredAttempt(attempt)
         return attempt_id
@@ -119,9 +134,8 @@ class FakeRepository:
         self.attempts[evaluation.attempt_id].status = "evaluated"
         round_id = self.attempts[evaluation.attempt_id].attempt.round_id
         if round_id is not None:
-            stored = await self.load_round(user_id, round_id)
-            if stored and set(stored.scenario_ids) <= set(stored.evaluated_scenario_ids):
-                owner, ids, _ = self.rounds[round_id]
+            owner, ids, _ = self.rounds[round_id]
+            if set(ids) <= set(self._round_scenarios(round_id, {"evaluated"})):
                 self.rounds[round_id] = (owner, ids, datetime.now(UTC))
 
     async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None:

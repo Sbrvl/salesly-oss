@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from coach.api import GLOBAL_LIMIT_MESSAGE, MIN_ANSWER_WORDS, count_words
-from coach.domain import Evaluation, Scenario
+from coach.domain import Evaluation, NewAttempt, RoundMomentTakenError, Scenario
 from coach.llm import ModelOutputError
 from tests.conftest import ANSWER, PROFILE
 from tests.fakes import FakeRepository, ScriptedModels, text_attempt
@@ -434,6 +434,7 @@ async def test_a_round_attempt_is_stored_and_the_last_one_completes_the_round(
         ("someone else's", 403, "round is not yours"),
         ("without this scenario", 422, "scenario is not in this round"),
         ("already answered", 409, "scenario already answered in this round"),
+        ("being answered", 409, "scenario already answered in this round"),
         ("complete", 409, "round is complete"),
     ],
 )
@@ -460,6 +461,9 @@ async def test_round_attempts_are_validated_before_any_model_call(
         attempt_id = await repository.create_attempt(attempt, daily_limit=9)
         assert attempt_id is not None
         repository.attempts[attempt_id].status = "evaluated"
+    if setup == "being answered":
+        attempt = text_attempt(user_id, scenario.id).model_copy(update={"round_id": round_id})
+        assert await repository.create_attempt(attempt, daily_limit=9) is not None
     if setup == "complete":
         owner, ids, _ = repository.rounds[round_id]
         repository.rounds[round_id] = (owner, ids, datetime.now(UTC))
@@ -471,3 +475,47 @@ async def test_round_attempts_are_validated_before_any_model_call(
     assert response.json() == {"detail": detail}
     assert models.calls == []
     assert len(repository.attempts) == before
+
+
+async def test_a_concurrent_answer_to_a_round_moment_is_refused_before_any_model_call(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    models: ScriptedModels,
+    repository: FakeRepository,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    round_id = in_round(repository, user_id, scenario)
+
+    async def taken(attempt: NewAttempt, daily_limit: int) -> UUID | None:
+        raise RoundMomentTakenError
+
+    # The other request passed _check_round too; only the database insert tells them apart.
+    monkeypatch.setattr(repository, "create_attempt", taken)
+    response = await client.post(
+        "/v1/attempts", json=body(scenario, round_id=str(round_id)), headers=auth(tokens, user_id)
+    )
+    assert response.status_code == 409
+    assert response.json() == {"detail": "scenario already answered in this round"}
+    assert models.calls == []
+
+
+async def test_a_follow_up_cannot_stand_in_for_a_round_moment(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    models: ScriptedModels,
+    repository: FakeRepository,
+) -> None:
+    round_id = in_round(repository, user_id, scenario)
+    response = await client.post(
+        "/v1/attempts",
+        json=body(scenario, round_id=str(round_id), parent_attempt_id=str(uuid4())),
+        headers=auth(tokens, user_id),
+    )
+    assert response.status_code == 422
+    assert response.json() == {"detail": "a round moment answers the scenario's own line"}
+    assert models.calls == []
+    assert repository.attempts == {}

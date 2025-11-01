@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator, 
 from coach.auth import AuthenticatedUser, InvalidTokenError, KeySetUnavailableError, TokenVerifier
 from coach.config import Settings
 from coach.db import AttemptRepository
-from coach.domain import NewAttempt
+from coach.domain import NewAttempt, RoundMomentTakenError
 from coach.graph import EvaluationGraph, GraphDeps
 from coach.injection import find_injections
 from coach.llm import estimated_attempt_cost
@@ -163,7 +163,7 @@ async def _check_round(
         raise _refuse(status.HTTP_409_CONFLICT, "round is complete")
     if scenario_id not in practice_round.scenario_ids:
         raise _refuse(status.HTTP_422_UNPROCESSABLE_CONTENT, "scenario is not in this round")
-    if scenario_id in practice_round.evaluated_scenario_ids:
+    if scenario_id in practice_round.answered_scenario_ids:
         raise _refuse(status.HTTP_409_CONFLICT, "scenario already answered in this round")
 
 
@@ -238,6 +238,12 @@ async def admit_attempt(
     if scenario.archived_at is not None:
         raise _refuse(status.HTTP_422_UNPROCESSABLE_CONTENT, "scenario is archived")
     if body.round_id is not None:
+        if body.parent_attempt_id is not None:
+            # A follow-up line is easier or different; it cannot stand in for the round's moment.
+            raise _refuse(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "a round moment answers the scenario's own line",
+            )
         await _check_round(repository, user.id, body.round_id, scenario.id)
     rendered = await repository.render_scenario_text(
         scenario.prompt, profile.product_name, profile.product_summary
@@ -259,7 +265,11 @@ async def admit_attempt(
     if await repository.count_recent_attempts() >= settings.global_daily_attempt_limit:
         _log.warning("global_attempt_limit_reached", limit=settings.global_daily_attempt_limit)
         raise LimitReachedError(GLOBAL_LIMIT_MESSAGE, datetime.now(UTC) + GLOBAL_RETRY_AFTER)
-    attempt_id = await repository.create_attempt(new_attempt, settings.daily_attempt_limit)
+    try:
+        attempt_id = await repository.create_attempt(new_attempt, settings.daily_attempt_limit)
+    except RoundMomentTakenError:
+        # A concurrent request won the race past _check_round; the database decided.
+        raise _refuse(status.HTTP_409_CONFLICT, "scenario already answered in this round") from None
     if attempt_id is None:
         resets_at = await repository.attempt_limit_resets_at(user.id)
         raise LimitReachedError("daily attempt limit reached", resets_at)
