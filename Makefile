@@ -30,7 +30,7 @@ test-coach: ## Coach tests (pytest, database tests included), lint, format and t
 test-db: ## Row level security tests (pgTAP) and the round-picker parity test against the local stack
 	@bash scripts/supabase-start.sh >/dev/null
 	supabase test db
-	PARITY_DATABASE_URL=$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p') \
+	PARITY_DATABASE_URL=$$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"$$/\1/p') \
 		pnpm --filter @salesly/web exec vitest run lib/recommend.parity.test.ts
 
 e2e: ## Browser tests (Playwright) against the local stack and a mock LLM
