@@ -12,4 +12,4 @@ export const attemptColumns =
 // From the attempt_history view: levels only (not each criterion's text), and first-try and
 // previous-score facts computed over the whole chain, not the loaded page.
 export const attemptListColumns =
-  'id, scenario_id, parent_attempt_id, created_at, mode, status, score, levels, is_first, previous_score, scenario:scenarios(slug, title, skill, difficulty, call_stage, archived_at)' as const
+  'id, scenario_id, parent_attempt_id, created_at, mode, status, score, levels, is_first, previous_score, round_id, scenario:scenarios(slug, title, skill, difficulty, call_stage, archived_at)' as const

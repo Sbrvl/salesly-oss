@@ -153,6 +153,10 @@ test('a round left halfway is resumed from history', async ({ page }) => {
   await page.getByRole('link', { name: 'History' }).click()
   const rounds = page.getByRole('region', { name: 'Random rounds' })
   await expect(rounds).toContainText('Round in progress · Moment 2 of 3')
+  // The round's attempt is marked in the table, so the two can be matched.
+  await expect(
+    page.getByRole('table', { name: 'Attempts' }).getByText('Round', { exact: true }).first(),
+  ).toBeVisible()
   await rounds.getByRole('link', { name: 'Resume' }).click()
   await expect(page).toHaveURL(roundUrl)
   await expect(page.getByText('Moment 2 of 3', { exact: true })).toBeVisible()

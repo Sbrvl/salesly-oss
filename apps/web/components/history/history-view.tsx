@@ -12,13 +12,18 @@ import { AttemptPeek } from './attempt-peek'
 import { AttemptRow } from './attempt-row'
 import { HistoryToolbar, type Grouping } from './history-toolbar'
 
-const columns = [
-  { label: 'Scenario' },
-  { label: 'Stage', className: 'w-28 max-sm:hidden' },
+const stageColumn = { label: 'Stage', className: 'w-28 max-sm:hidden' }
+const otherColumns = [
   { label: 'Score', className: 'w-40' },
   { label: 'Levels', className: 'w-28 max-md:hidden' },
   { label: 'Change', className: 'w-20 text-right' },
   { label: 'Date', className: 'w-32 text-right max-sm:hidden' },
+]
+// Grouped, the stage is in each group's header, so the column would only repeat it.
+const columnsFor = (grouping: Grouping) => [
+  { label: 'Scenario' },
+  ...(grouping === 'flat' ? [stageColumn] : []),
+  ...otherColumns,
 ]
 
 /** Notion-like attempt table: grouped by scenario by default, with a side peek. */
@@ -63,14 +68,14 @@ export function HistoryView({
   return (
     <div className="grid grid-cols-1 gap-4">
       <HistoryToolbar grouping={grouping} onGrouping={setGrouping} />
-      <DataTable columns={columns} label="Attempts">
+      <DataTable columns={columnsFor(grouping)} label="Attempts">
         {grouping === 'flat'
           ? attempts.map((attempt) => row(attempt, false))
           : groupByScenario(attempts).map(({ scenarioId, attempts: group }) => [
               <tr key={scenarioId} className="bg-sunken/60">
                 <th
                   scope="rowgroup"
-                  colSpan={6}
+                  colSpan={5}
                   className="text-small text-fg h-9 px-3 text-left font-medium"
                 >
                   <span className="inline-flex items-center gap-2">

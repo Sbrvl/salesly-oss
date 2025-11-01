@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(7);
 
 select tests.create_user('alice');
 select tests.create_user('bob');
@@ -49,6 +49,8 @@ select throws_ok(
 );
 
 reset role;
+
+select has_column('public', 'attempt_history', 'round_id', 'history can tell round attempts apart');
 
 select is(
   (select reloptions from pg_class where oid = 'public.attempt_history'::regclass),

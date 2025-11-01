@@ -1,4 +1,5 @@
 import { ScoreBadge } from '@/components/score-badge'
+import { Badge } from '@/components/ui/badge'
 import type { AttemptSummary } from '@/lib/data/attempts'
 import { formatDate } from '@/lib/format'
 import { stageLabelOf } from '@/lib/scenarios'
@@ -34,15 +35,19 @@ export function AttemptRow({
           grouped ? 'text-muted max-w-0 truncate pl-8 capitalize' : 'text-fg max-w-0 truncate'
         }
       >
-        <button
-          type="button"
-          onClick={() => onOpen(attempt.id)}
-          className="truncate text-left outline-none after:absolute after:inset-0 focus-visible:underline"
-        >
-          {label}
-        </button>
+        <span className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onOpen(attempt.id)}
+            className="truncate text-left outline-none after:absolute after:inset-0 focus-visible:underline"
+          >
+            {label}
+          </button>
+          {attempt.round_id && <Badge variant="outline">Round</Badge>}
+        </span>
       </td>
-      <td className="text-muted max-sm:hidden">{stageLabelOf(attempt.scenario)}</td>
+      {/* Grouped rows sit under a header that already names the stage. */}
+      {!grouped && <td className="text-muted max-sm:hidden">{stageLabelOf(attempt.scenario)}</td>}
       <td>
         {attempt.score !== null ? (
           <ScoreBadge score={attempt.score} />
