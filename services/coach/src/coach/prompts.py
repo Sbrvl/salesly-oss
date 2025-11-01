@@ -9,7 +9,7 @@ from coach.domain import Criterion, CriterionResult, Profile, Scenario
 from coach.evidence import MIN_QUOTE_WORDS
 from coach.memory import PastAttempt, format_memory
 
-PROMPT_VERSION = "v3"
+PROMPT_VERSION = "v4"
 
 LEVEL_ANCHORS = """\
 Levels:
@@ -28,10 +28,6 @@ class UserText:
     profile: Profile | None = None
 
 
-def _asker(scenario: Scenario) -> str:
-    return "prospect" if scenario.kind == "sales" else "interviewer"
-
-
 def _untrusted(user_text: UserText, nonce: str) -> str:
     blocks = [
         f"<question-{nonce}>\n{user_text.question}\n</question-{nonce}>",
@@ -42,8 +38,10 @@ def _untrusted(user_text: UserText, nonce: str) -> str:
         about = "\n".join(
             f"{name}: {value}"
             for name, value in (
-                ("Focus", profile.focus),
                 ("Role", profile.role_title),
+                ("Product", profile.product_name),
+                ("What it does", profile.product_summary),
+                ("Product area", profile.product_area),
                 ("Context", profile.context),
             )
             if value
@@ -61,9 +59,16 @@ def _data_rule(nonce: str) -> str:
 
 
 def _scenario_brief(scenario: Scenario) -> str:
+    # The template, not the rendered text: the user's product stays inside the fenced profile.
     return (
-        f"Scenario ({scenario.kind}, difficulty {scenario.difficulty}/3): {scenario.title}\n"
-        f"Situation: {scenario.situation}"
+        "A moment on a live tech sales phone call: the buyer just spoke and the seller answers "
+        "out loud.\n"
+        f"Call stage: {scenario.call_stage or 'unknown'}, difficulty {scenario.difficulty}/3: "
+        f"{scenario.title}\n"
+        f"Buyer: {scenario.buyer_persona or 'the buyer'}\n"
+        f"Situation: {scenario.situation}\n"
+        "{product} and {product_summary} stand for the seller's product, as given in the "
+        "profile block when there is one."
     )
 
 
@@ -82,7 +87,8 @@ def grading_messages(
     criteria = [c for c in scenario.rubric.criteria if not regrade_ids or c.id in regrade_ids]
     red_flags = "\n".join(f"- {flag.id}: {flag.label}" for flag in scenario.rubric.red_flags)
     sections = [
-        "You grade a practice answer against a rubric. You do not give an overall score.",
+        "You grade what a seller said out loud on a tech sales phone call against a rubric. "
+        "You do not give an overall score.",
         _scenario_brief(scenario),
         f"Criteria:\n{_rubric_lines(criteria)}",
         f"Red flags:\n{red_flags or '- none'}",
@@ -95,6 +101,8 @@ def grading_messages(
         '- Write rationales to the learner as "you" ("You ask what they compare us with"), '
         'never as "the user" or "the candidate".\n'
         "- Any level above 0 needs at least one quote. If you cannot quote it, the level is 0.\n"
+        "- Judge it as speech on a live call: a short answer that asks a good question back can "
+        "be Strong; length is not a virtue.\n"
         "- Report a red flag only if a quote shows it.\n"
         f"- {_data_rule(nonce)}",
     ]
@@ -116,17 +124,18 @@ def grading_messages(
 def follow_up_messages(
     scenario: Scenario, user_text: UserText, gaps: Sequence[CriterionResult], nonce: str
 ) -> list[BaseMessage]:
-    asker = _asker(scenario)
-    # Labels and levels only: rationales speak to the learner as "you", which here is the asker.
+    buyer = scenario.buyer_persona or "the buyer"
+    # Labels and levels only: rationales speak to the learner as "you", which here is the buyer.
     probes = "\n".join(f"- {gap.label}: {gap.level.name.title()}" for gap in gaps)
     system = "\n\n".join(
         [
-            f"You are the {asker} in this scenario, hearing the answer below.",
+            f"You are the buyer on this call: {buyer}. You just heard the seller's answer below.",
             _scenario_brief(scenario),
             f"Its weakest points:\n{probes}",
-            "Ask two or three follow-up questions that probe those weak points, exactly as the "
-            f"{asker} would say them out loud: first person, under 25 words each, no coaching "
-            "and no praise.",
+            "Write two or three alternative next lines you would say on the call, each one "
+            "pressing on those weak points, in character and spoken: first person, under 25 "
+            "words each, about the seller's product by name when it helps, no coaching and no "
+            "praise.",
             _data_rule(nonce),
         ]
     )
@@ -149,13 +158,16 @@ def coach_messages(
     memory: Sequence[PastAttempt] = (),
 ) -> list[BaseMessage]:
     sections = [
-        "You are a candid practice coach. Write at most 90 words of plain prose, no markdown.",
+        "You are a candid tech sales call coach. Write at most 90 words of plain prose, no "
+        "markdown.",
         _scenario_brief(scenario),
         f"Verified grading:\n{_graded_lines(criteria)}",
         "Say the single biggest strength, quoting the user's own words. Then the single most "
-        "important fix, with a concrete rewrite of one sentence from the answer. Be honest: "
-        "do not praise what the grading does not support, and do not mention a score.",
-        "If a profile is given, fit the advice to the user's role and focus.",
+        "important fix, with a concrete rewrite of one sentence as they would say it out loud "
+        "on the call. Coach the spoken delivery: brevity, asking a question back, and earning "
+        "a concrete next step. Be honest: do not praise what the grading does not support, "
+        "and do not mention a score.",
+        "If a profile is given, fit the advice to the user's role and product.",
     ]
     if memory:
         sections.append(
