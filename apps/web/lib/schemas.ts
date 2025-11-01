@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { Constants } from './database.types'
+import { profileLimits } from './onboarding'
+import { callStages, productAreas } from './scenarios'
 import { speechMetricsSchema } from './speech'
-
-const practiceKinds = Constants.public.Enums.scenario_kind
 
 const optionalText = (max: number) =>
   z
@@ -11,19 +11,45 @@ const optionalText = (max: number) =>
     .max(max)
     .transform((value) => value || null)
 
-export const profileSchema = z.object({
+/**
+ * Profile text that reaches the coach's prompts: control characters and braces are removed (no
+ * placeholder or fence can be smuggled in) and whitespace runs collapse, then the length is checked.
+ */
+const promptSafeText = (min: number, max: number) =>
+  z
+    .string()
+    .transform((value) => value.replace(/[\x00-\x1f\x7f-\x9f{}]/g, ' '))
+    .transform((value) => value.replace(/\s+/g, ' ').trim())
+    .pipe(z.string().min(min).max(max))
+
+/** The four answers every user gives before any practice; settings edits them with the same rules. */
+export const personalisationSchema = z.object({
+  product_area: z.enum(productAreas),
+  role_title: promptSafeText(profileLimits.role.min, profileLimits.role.max),
+  product_name: promptSafeText(profileLimits.productName.min, profileLimits.productName.max),
+  product_summary: promptSafeText(
+    profileLimits.productSummary.min,
+    profileLimits.productSummary.max,
+  ),
+})
+
+type PersonalisedFields = { onboarded_at: string | null } & {
+  [K in keyof z.input<typeof personalisationSchema>]: string | null
+}
+
+/** Whether a profile has every answer practice needs; anyone else is sent to onboarding. */
+export const isPersonalised = (profile: PersonalisedFields | null): boolean =>
+  Boolean(profile?.onboarded_at) && personalisationSchema.safeParse(profile).success
+
+export const profileSchema = personalisationSchema.extend({
   display_name: optionalText(80),
-  focus: z.enum(practiceKinds),
-  role_title: optionalText(120),
   context: optionalText(1000),
   weekly_goal: z.coerce.number().int().min(1).max(14),
 })
 export type ProfileInput = z.input<typeof profileSchema>
 
-/** Onboarding asks for everything in the profile except the display name. */
-export const onboardingSchema = profileSchema.omit({ display_name: true }).extend({
-  role_title: z.string().trim().min(2).max(120),
-})
+/** Onboarding asks for the four required answers and the weekly goal. */
+export const onboardingSchema = profileSchema.omit({ display_name: true, context: true })
 
 export const deleteAccountSchema = z.object({ confirm: z.literal('delete') })
 
@@ -72,6 +98,7 @@ export const attemptRequestSchema = z
     speech: speechMetricsSchema.optional(),
     prompt: z.string().trim().min(1).max(2000).optional(),
     parent_attempt_id: z.uuid().optional(),
+    round_id: z.uuid().optional(),
   })
   // The coach requires delivery metrics on voice answers and refuses them on text answers.
   .refine(({ mode, speech }) => (mode === 'voice') === (speech !== undefined), {
@@ -103,8 +130,8 @@ const filterText = (max: number) =>
 
 /** Scenario library filters from the URL; anything malformed is dropped rather than failing the page. */
 export const scenarioFiltersSchema = z.object({
-  kind: z.enum(practiceKinds).optional().catch(undefined),
-  topic: filterText(80),
+  stage: z.enum(callStages).optional().catch(undefined),
+  area: z.enum(productAreas).optional().catch(undefined),
   difficulty: z.coerce.number().int().min(1).max(3).optional().catch(undefined),
   q: filterText(100),
 })

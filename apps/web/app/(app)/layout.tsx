@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/auth'
 import { getProfile } from '@/lib/data/profile'
 import { listScenarios } from '@/lib/data/scenarios'
 import { sidebarCookie } from '@/lib/navigation'
+import { isPersonalised } from '@/lib/schemas'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { email, isAnonymous } = await requireUser()
@@ -14,7 +15,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     listScenarios().catch(() => []),
     cookies(),
   ])
-  if (!profile?.onboarded_at) redirect('/onboarding')
+  // Server-side gate: no practice, history or settings until all four answers are valid.
+  if (!isPersonalised(profile)) redirect('/onboarding')
 
   return (
     <AppShell

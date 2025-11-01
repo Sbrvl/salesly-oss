@@ -23,10 +23,10 @@ import {
   restoreOnboarding,
 } from '@/lib/onboarding'
 import { createClient } from '@/lib/supabase/client'
-import { ContextStep, FocusStep, GoalStep, RoleStep, stepCopy } from './onboarding-steps'
+import { AreaStep, GoalStep, ProductStep, RoleStep, stepCopy } from './onboarding-steps'
 import { ProgressBar } from './progress-bar'
 
-const bodies = { focus: FocusStep, role: RoleStep, context: ContextStep, goal: GoalStep }
+const bodies = { area: AreaStep, role: RoleStep, product: ProductStep, goal: GoalStep }
 
 /** sessionStorage key for the answers so far, so a refresh resumes instead of starting over. */
 const draftKey = 'salesly:onboarding'
@@ -54,7 +54,7 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
 
   const step = onboardingSteps[state.index]!
   const { answers } = state
-  const copy = stepCopy[step](answers.focus)
+  const copy = stepCopy[step]
   const reply = replyFor(step, answers)
   const needsCaptcha = Boolean(captchaSiteKey) && !hasSession
   const ready =
@@ -91,9 +91,10 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
   function finish() {
     setError(null)
     const form = new FormData()
-    form.set('focus', answers.focus ?? '')
+    form.set('product_area', answers.area ?? '')
     form.set('role_title', answers.role)
-    form.set('context', answers.context)
+    form.set('product_name', answers.productName)
+    form.set('product_summary', answers.productSummary)
     form.set('weekly_goal', String(answers.goal))
     startTransition(async () => {
       if (!hasSession) {

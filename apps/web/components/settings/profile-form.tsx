@@ -16,7 +16,9 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { updateProfile, type ProfileFormState } from '@/lib/actions/profile'
 import type { Profile } from '@/lib/data/profile'
-import { FocusField } from './focus-field'
+import { profileLimits } from '@/lib/onboarding'
+import { productAreas } from '@/lib/scenarios'
+import { ProductAreaField } from './product-area-field'
 
 function Field({
   name,
@@ -88,19 +90,24 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
           />
         )}
       </Field>
-      <FocusField defaultValue={profile?.focus ?? 'sales'} />
+      <ProductAreaField
+        defaultValue={productAreas.find((area) => area === profile?.product_area) ?? null}
+        errors={errors.product_area}
+      />
       <Field
         name="role_title"
         label="Role"
-        hint="The job you do or are applying for."
+        hint="SDR/BDR, account executive, sales engineer, founder, or your own title."
         errors={errors.role_title}
       >
         {(describedBy) => (
           <Input
             id="role_title"
             name="role_title"
+            required
             defaultValue={profile?.role_title ?? ''}
-            maxLength={80}
+            minLength={profileLimits.role.min}
+            maxLength={profileLimits.role.max}
             placeholder="e.g. Account executive"
             aria-describedby={describedBy}
             aria-invalid={errors.role_title ? true : undefined}
@@ -108,9 +115,47 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
         )}
       </Field>
       <Field
+        name="product_name"
+        label="Product name"
+        hint="Buyers ask about it by name. Past attempts keep the name they were asked with."
+        errors={errors.product_name}
+      >
+        {(describedBy) => (
+          <Input
+            id="product_name"
+            name="product_name"
+            required
+            defaultValue={profile?.product_name ?? ''}
+            minLength={profileLimits.productName.min}
+            maxLength={profileLimits.productName.max}
+            aria-describedby={describedBy}
+            aria-invalid={errors.product_name ? true : undefined}
+          />
+        )}
+      </Field>
+      <Field
+        name="product_summary"
+        label="What it does, and for whom"
+        hint={`One line, ${profileLimits.productSummary.min} to ${profileLimits.productSummary.max} characters.`}
+        errors={errors.product_summary}
+      >
+        {(describedBy) => (
+          <Textarea
+            id="product_summary"
+            name="product_summary"
+            required
+            defaultValue={profile?.product_summary ?? ''}
+            minLength={profileLimits.productSummary.min}
+            maxLength={profileLimits.productSummary.max}
+            aria-describedby={describedBy}
+            aria-invalid={errors.product_summary ? true : undefined}
+          />
+        )}
+      </Field>
+      <Field
         name="context"
-        label="Context"
-        hint="What you sell, or the company and team you are interviewing with."
+        label="Anything else the coach should know"
+        hint="Optional. Your market, deal size or the buyers you call."
         errors={errors.context}
       >
         {(describedBy) => (

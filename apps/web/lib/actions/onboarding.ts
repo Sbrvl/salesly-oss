@@ -3,8 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getAuth } from '@/lib/auth'
+import { getProfile } from '@/lib/data/profile'
 import { pickFirstScenario } from '@/lib/onboarding'
-import { onboardingSchema } from '@/lib/schemas'
+import { isPersonalised, onboardingSchema } from '@/lib/schemas'
 
 export type OnboardingResult = { error: string }
 
@@ -21,26 +22,28 @@ export async function completeOnboarding(formData: FormData): Promise<Onboarding
   if (!auth) return { error: 'Your session expired. Reload the page and try again.' }
   const { supabase } = auth
 
-  // Only the first onboarding counts; a second tab or a replay must not reset onboarded_at.
+  // A finished profile is never overwritten here (settings edits it); a profile from before
+  // personalisation was required keeps its first onboarded_at and fills in what is missing.
+  const current = await getProfile()
+  if (isPersonalised(current)) redirect('/practice')
   const { data: saved, error } = await supabase
     .from('profiles')
-    .update({ ...parsed.data, onboarded_at: new Date().toISOString() })
+    .update({ ...parsed.data, onboarded_at: current?.onboarded_at ?? new Date().toISOString() })
     .eq('id', auth.userId)
-    .is('onboarded_at', null)
     .select('id')
-  if (error) return { error: 'Your answers could not be saved. Try again.' }
-  if (saved.length === 0) redirect('/practice')
+  if (error || saved.length === 0) return { error: 'Your answers could not be saved. Try again.' }
 
   const { data: scenarios } = await supabase
     .from('scenarios')
-    .select('slug, kind, difficulty, title, topic, skill')
-    .eq('kind', parsed.data.focus)
+    .select('slug, product_area, call_stage, difficulty, title, topic, skill')
+    .is('archived_at', null)
+    .eq('product_area', parsed.data.product_area)
     .order('difficulty')
     .limit(100)
   const first = pickFirstScenario(scenarios ?? [], {
-    focus: parsed.data.focus,
-    role: parsed.data.role_title ?? '',
-    context: parsed.data.context ?? '',
+    area: parsed.data.product_area,
+    role: parsed.data.role_title,
+    productSummary: parsed.data.product_summary,
   })
 
   revalidatePath('/', 'layout')

@@ -2,9 +2,15 @@
 
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { filterChips, weeklyGoals, type OnboardingAnswers } from '@/lib/onboarding'
-import type { PracticeKind } from '@/lib/scenarios'
+import { filterChips, profileLimits, weeklyGoals, type OnboardingAnswers } from '@/lib/onboarding'
+import {
+  productAreaDetails,
+  productAreaLabels,
+  productAreas,
+  type ProductArea,
+} from '@/lib/scenarios'
 import { ChoiceCards, type Choice } from './choice-cards'
 
 type StepProps = {
@@ -12,10 +18,23 @@ type StepProps = {
   onAnswer: (patch: Partial<OnboardingAnswers>) => void
 }
 
-const focusChoices: Choice<PracticeKind>[] = [
-  { value: 'sales', label: 'Sales conversations', detail: 'Objections, discovery and closing' },
-  { value: 'interview', label: 'Job interviews', detail: 'Behavioural and role questions' },
-]
+const areaChoices: Choice<ProductArea>[] = productAreas.map((area) => ({
+  value: area,
+  label: productAreaLabels[area],
+  detail: productAreaDetails[area],
+}))
+
+const productExamples: Record<ProductArea, { name: string; summary: string }> = {
+  saas: {
+    name: 'Ledgerly Payroll',
+    summary: 'Payroll for 50 to 500-person companies, per employee.',
+  },
+  ai: { name: 'Northwind Vector DB', summary: 'A vector database for AI search, billed by usage.' },
+  data: { name: 'Fieldline Data', summary: 'Company and contact data synced to your warehouse.' },
+  security: { name: 'Gatekeep ID', summary: 'Identity threat detection for mid-market IT teams.' },
+  devtools: { name: 'Tracewell', summary: 'Observability for Kubernetes teams, priced by data.' },
+  cloud: { name: 'Coldfront GPU', summary: 'On-demand GPU clusters for training, by the hour.' },
+}
 
 const goalDetails: Record<number, string> = {
   2: 'A light start, about 10 minutes',
@@ -29,20 +48,20 @@ export const goalChoices: Choice<(typeof weeklyGoals)[number]>[] = weeklyGoals.m
   detail: goalDetails[goal]!,
 }))
 
-export function FocusStep({ answers, onAnswer }: StepProps) {
+export function AreaStep({ answers, onAnswer }: StepProps) {
   return (
     <ChoiceCards
-      name="focus"
-      legend="What you are practising"
-      choices={focusChoices}
-      value={answers.focus}
-      onChange={(focus) => onAnswer({ focus })}
+      name="product_area"
+      legend="What you sell"
+      choices={areaChoices}
+      value={answers.area}
+      onChange={(area) => onAnswer({ area })}
     />
   )
 }
 
 export function RoleStep({ answers, onAnswer }: StepProps) {
-  const chips = filterChips(answers.focus ?? 'sales', answers.role)
+  const chips = filterChips(answers.role)
   return (
     <div className="grid gap-4">
       <Input
@@ -50,12 +69,10 @@ export function RoleStep({ answers, onAnswer }: StepProps) {
         name="role"
         autoFocus
         autoComplete="organization-title"
-        maxLength={120}
+        maxLength={profileLimits.role.max}
         value={answers.role}
         onChange={(event) => onAnswer({ role: event.target.value })}
-        placeholder={
-          answers.focus === 'interview' ? 'e.g. Product manager' : 'e.g. Account executive'
-        }
+        placeholder="e.g. Account executive"
         className="h-11"
         aria-labelledby="onboarding-title"
         aria-describedby="role-chips-hint"
@@ -87,28 +104,49 @@ export function RoleStep({ answers, onAnswer }: StepProps) {
   )
 }
 
-export function ContextStep({ answers, onAnswer }: StepProps) {
-  const sales = answers.focus !== 'interview'
+function Counter({ id, value, min, max }: { id: string; value: string; min: number; max: number }) {
+  const length = value.trim().length
   return (
-    <div className="grid gap-2">
-      <Textarea
-        id="context"
-        name="context"
-        autoFocus
-        maxLength={1000}
-        value={answers.context}
-        onChange={(event) => onAnswer({ context: event.target.value })}
-        placeholder={
-          sales
-            ? 'A scheduling tool for dental clinics, about $400 a month per location.'
-            : 'Senior PM at a fintech. The loop has product sense and execution rounds.'
-        }
-        aria-labelledby="onboarding-title"
-        aria-describedby="context-hint"
-      />
-      <p id="context-hint" className="text-small text-muted">
-        Shift and Enter adds a line.
-      </p>
+    <p id={id} className="text-small text-muted tabular-nums">
+      {length < min ? `At least ${min} characters` : `${length} of ${max}`}
+    </p>
+  )
+}
+
+export function ProductStep({ answers, onAnswer }: StepProps) {
+  const example = productExamples[answers.area ?? 'saas']
+  const { productName: name, productSummary: summary } = profileLimits
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-2">
+        <Label htmlFor="product-name">Product name</Label>
+        <Input
+          id="product-name"
+          name="product_name"
+          autoFocus
+          autoComplete="off"
+          maxLength={name.max}
+          value={answers.productName}
+          onChange={(event) => onAnswer({ productName: event.target.value })}
+          placeholder={`e.g. ${example.name}`}
+          className="h-11"
+          aria-describedby="product-name-count"
+        />
+        <Counter id="product-name-count" value={answers.productName} {...name} />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="product-summary">What it does, and for whom</Label>
+        <Textarea
+          id="product-summary"
+          name="product_summary"
+          maxLength={summary.max}
+          value={answers.productSummary}
+          onChange={(event) => onAnswer({ productSummary: event.target.value })}
+          placeholder={example.summary}
+          aria-describedby="product-summary-count"
+        />
+        <Counter id="product-summary-count" value={answers.productSummary} {...summary} />
+      </div>
     </div>
   )
 }
@@ -127,14 +165,14 @@ export function GoalStep({ answers, onAnswer }: StepProps) {
 }
 
 export const stepCopy = {
-  focus: () => ({ title: 'What are you practising?', hint: 'You can switch any time.' }),
-  role: () => ({ title: 'Your role, in one line', hint: 'Pick a suggestion or write your own.' }),
-  context: (focus: PracticeKind | null) => ({
-    title: focus === 'interview' ? 'Which role are you going for?' : 'What do you sell?',
-    hint: 'Optional. One or two sentences is plenty.',
-  }),
-  goal: () => ({
+  area: { title: 'What do you sell?', hint: 'Pick the closest. You can change it in settings.' },
+  role: { title: 'Your role, in one line', hint: 'Pick a suggestion or write your own.' },
+  product: {
+    title: 'Name the product you sell',
+    hint: 'Buyers will ask about it by name, so the calls sound like yours.',
+  },
+  goal: {
     title: 'How often do you want to practise?',
-    hint: 'Each session takes about five minutes.',
-  }),
+    hint: 'Each rep takes about five minutes.',
+  },
 }

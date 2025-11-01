@@ -1,15 +1,16 @@
 import { z } from 'zod'
-import type { PracticeKind } from './scenarios'
+import { productAreas, type CallStage, type ProductArea } from './scenarios'
 
-export const onboardingSteps = ['focus', 'role', 'context', 'goal'] as const
+export const onboardingSteps = ['area', 'role', 'product', 'goal'] as const
 export type OnboardingStep = (typeof onboardingSteps)[number]
 
 export const weeklyGoals = [2, 3, 5] as const
 
 export type OnboardingAnswers = {
-  focus: PracticeKind | null
+  area: ProductArea | null
   role: string
-  context: string
+  productName: string
+  productSummary: string
   goal: (typeof weeklyGoals)[number]
 }
 
@@ -24,27 +25,39 @@ export type OnboardingEvent =
 
 export const initialOnboarding: OnboardingState = {
   index: 0,
-  answers: { focus: null, role: '', context: '', goal: 3 },
+  answers: { area: null, role: '', productName: '', productSummary: '', goal: 3 },
 }
 
 export const lastStepIndex = onboardingSteps.length - 1
 
-/** Whether the current step has what it needs; context is the only optional answer. */
+/** Length limits shared with the database CHECKs and the settings form. */
+export const profileLimits = {
+  role: { min: 2, max: 60 },
+  productName: { min: 2, max: 60 },
+  productSummary: { min: 10, max: 200 },
+} as const
+
+const fits = (value: string, { min, max }: { min: number; max: number }) =>
+  value.trim().length >= min && value.trim().length <= max
+
+/** Whether the current step has what it needs; every step is required. */
 export function canContinue({ index, answers }: OnboardingState): boolean {
   const step = onboardingSteps[index]
-  if (step === 'focus') return answers.focus !== null
-  if (step === 'role') return answers.role.trim().length >= 2
+  if (step === 'area') return answers.area !== null
+  if (step === 'role') return fits(answers.role, profileLimits.role)
+  if (step === 'product') {
+    return (
+      fits(answers.productName, profileLimits.productName) &&
+      fits(answers.productSummary, profileLimits.productSummary)
+    )
+  }
   return true
 }
 
 export function onboardingReducer(state: OnboardingState, event: OnboardingEvent): OnboardingState {
   switch (event.type) {
-    case 'answer': {
-      const answers = { ...state.answers, ...event.patch }
-      // A new focus makes the old role suggestion wrong, so start that answer again.
-      if (event.patch.focus && event.patch.focus !== state.answers.focus) answers.role = ''
-      return { ...state, answers }
-    }
+    case 'answer':
+      return { ...state, answers: { ...state.answers, ...event.patch } }
     case 'next':
       if (!canContinue(state) || state.index === lastStepIndex) return state
       return { ...state, index: state.index + 1 }
@@ -68,9 +81,10 @@ function reachable(answers: OnboardingAnswers, index: number): number {
 const draftSchema = z.object({
   index: z.number().int(),
   answers: z.object({
-    focus: z.enum(['sales', 'interview']).nullable(),
+    area: z.enum(productAreas).nullable(),
     role: z.string().max(120),
-    context: z.string().max(1000),
+    productName: z.string().max(120),
+    productSummary: z.string().max(400),
     goal: z.union(weeklyGoals.map((goal) => z.literal(goal))),
   }),
 })
@@ -106,22 +120,16 @@ export function progressPercent(index: number): number {
   return Math.round(((index + 1) / (onboardingSteps.length + 1)) * 100)
 }
 
-export const roleChips: Record<PracticeKind, string[]> = {
-  sales: ['SDR', 'Account executive', 'Founder', 'Student'],
-  interview: ['Software engineer', 'Product manager', 'Designer', 'Analyst'],
-}
+export const roleChips = ['SDR/BDR', 'Account executive', 'Sales engineer', 'Founder']
 
-/** Chips for the focus that contain every word typed so far; none once the text matches a chip. */
-export function filterChips(focus: PracticeKind, query: string, limit = 4): string[] {
+/** Role chips that contain every word typed so far; none once the text matches a chip. */
+export function filterChips(query: string, limit = 4): string[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const chips = roleChips[focus]
-  if (chips.some((chip) => chip.toLowerCase() === query.trim().toLowerCase())) return []
-  return chips
+  if (roleChips.some((chip) => chip.toLowerCase() === query.trim().toLowerCase())) return []
+  return roleChips
     .filter((chip) => words.every((word) => chip.toLowerCase().includes(word)))
     .slice(0, limit)
 }
-
-const focusOrder: PracticeKind[] = ['sales', 'interview']
 
 /** The answer a number key picks on the current step: an option, a goal or a role chip. */
 export function answerForKey(
@@ -131,60 +139,73 @@ export function answerForKey(
 ): Partial<OnboardingAnswers> | null {
   const n = /^[1-9]$/.test(key) ? Number(key) - 1 : -1
   if (n < 0) return null
-  if (step === 'focus') return focusOrder[n] ? { focus: focusOrder[n] } : null
+  if (step === 'area') return productAreas[n] ? { area: productAreas[n] } : null
   if (step === 'goal') return weeklyGoals[n] ? { goal: weeklyGoals[n] } : null
-  const chip = step === 'role' ? filterChips(answers.focus ?? 'sales', answers.role)[n] : undefined
+  const chip = step === 'role' ? filterChips(answers.role)[n] : undefined
   return chip ? { role: chip } : null
 }
 
 /** The short, warm line shown under an answer once it is given. */
 export function replyFor(step: OnboardingStep, answers: OnboardingAnswers): string | null {
   switch (step) {
-    case 'focus':
-      if (!answers.focus) return null
-      return answers.focus === 'sales'
-        ? 'Good. You will start with objections buyers raise every week.'
-        : 'Good. You will start with questions that come up in most interview loops.'
+    case 'area':
+      return answers.area ? areaReplies[answers.area] : null
     case 'role':
-      return answers.role.trim().length >= 2
-        ? 'Thanks. Feedback will speak to that role, not a generic one.'
+      return fits(answers.role, profileLimits.role)
+        ? 'Thanks. You will get the moments that role meets most.'
         : null
-    case 'context':
-      return answers.context.trim()
-        ? 'Useful. The coach will use it to judge whether your answer fits.'
-        : 'Optional. You can add it later in settings.'
+    case 'product':
+      return canContinue({ index: onboardingSteps.indexOf('product'), answers })
+        ? `Good. Buyers will ask about ${answers.productName.trim()} by name.`
+        : null
     case 'goal':
       return `${answers.goal} sessions is about ${answers.goal * 5} minutes a week. Enough to see a trend.`
   }
 }
 
+const areaReplies: Record<ProductArea, string> = {
+  saas: 'Good. Your first call is with a buyer who already has a tool for that.',
+  ai: 'Good. Your first call is with a buyer who has heard every AI pitch this year.',
+  data: 'Good. Your first call is with a buyer who wants to know where the data comes from.',
+  security: 'Good. Your first call is with a buyer who trusts no vendor by default.',
+  devtools: 'Good. Your first call is with an engineer who would rather build it.',
+  cloud: 'Good. Your first call is with a buyer locked into a big provider.',
+}
+
 export type ScenarioCandidate = {
   slug: string
-  kind: PracticeKind
+  product_area: string | null
+  call_stage: string | null
   difficulty: number
   title: string
   topic: string
   skill: string
 }
 
+/** Where a first rep should land: the start of a call, or the brush-off every rep hears. */
+const firstRepStages: (string | null)[] = ['opener', 'objection'] satisfies CallStage[]
+
 const words = (text: string) => new Set(text.toLowerCase().match(/[a-z]{4,}/g) ?? [])
 
 /**
- * The first scenario: the easiest of the chosen kind, preferring one whose title, topic or skill
- * shares words with the role and context; ties go to the alphabetically first title.
+ * The first rep: the easiest scenario in the chosen product area, preferring an opener or an
+ * objection, then one whose title, topic or skill shares words with the role and product summary; ties go
+ * to the alphabetically first title. Callers pass active scenarios only.
  */
 export function pickFirstScenario(
   scenarios: ScenarioCandidate[],
-  answers: Pick<OnboardingAnswers, 'role' | 'context'> & { focus: PracticeKind },
+  answers: Pick<OnboardingAnswers, 'role' | 'productSummary'> & { area: ProductArea },
 ): ScenarioCandidate | null {
-  const pool = scenarios.filter((s) => s.kind === answers.focus)
+  const pool = scenarios.filter((s) => s.product_area === answers.area)
   if (pool.length === 0) return null
   const easiest = Math.min(...pool.map((s) => s.difficulty))
-  const profile = words(`${answers.role} ${answers.context}`)
+  const profile = words(`${answers.role} ${answers.productSummary}`)
   const overlap = (s: ScenarioCandidate) =>
     [...words(`${s.title} ${s.topic} ${s.skill}`)].filter((w) => profile.has(w)).length
   return pool
     .filter((s) => s.difficulty === easiest)
-    .map((s) => ({ s, score: overlap(s) }))
-    .sort((a, b) => b.score - a.score || a.s.title.localeCompare(b.s.title))[0]!.s
+    .map((s) => ({ s, stage: firstRepStages.includes(s.call_stage) ? 1 : 0, overlap: overlap(s) }))
+    .sort(
+      (a, b) => b.stage - a.stage || b.overlap - a.overlap || a.s.title.localeCompare(b.s.title),
+    )[0]!.s
 }
