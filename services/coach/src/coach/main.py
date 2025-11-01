@@ -1,7 +1,7 @@
 """Application factory. Run with: uvicorn --factory coach.main:app_from_env"""
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,6 +15,8 @@ from coach.embeddings import FastEmbedder
 from coach.graph import GraphDeps, build_graph
 from coach.llm import OpenRouterModels
 from coach.logs import RequestIdMiddleware, configure_logging
+from coach.stt import OpenAICompatibleTranscriber, Transcriber, transcription_client
+from coach.transcriptions import router as transcriptions_router
 
 
 def _langfuse(settings: Settings) -> Langfuse | None:
@@ -32,7 +34,16 @@ async def production_services(settings: Settings) -> AsyncIterator[Services]:
     embedder = await FastEmbedder.load(settings.embedding_model, settings.embedding_cache_dir)
     langfuse = _langfuse(settings)
     try:
-        async with open_pool(settings.database_url.get_secret_value(), max_size=10) as pool:
+        async with AsyncExitStack() as stack:
+            pool = await stack.enter_async_context(
+                open_pool(settings.database_url.get_secret_value(), max_size=10)
+            )
+            transcriber: Transcriber | None = None
+            if settings.stt_api_key is not None:
+                client = await stack.enter_async_context(
+                    transcription_client(str(settings.stt_base_url), settings.stt_api_key)
+                )
+                transcriber = OpenAICompatibleTranscriber(client, settings.stt_model)
             repository = PostgresRepository(pool)
             deps = GraphDeps(
                 models=OpenRouterModels(settings),
@@ -46,6 +57,7 @@ async def production_services(settings: Settings) -> AsyncIterator[Services]:
                 verifier=TokenVerifier.from_settings(settings),
                 graph=build_graph(),
                 graph_deps=deps,
+                transcriber=transcriber,
             )
     finally:
         if langfuse is not None:
@@ -64,6 +76,7 @@ def create_app(settings: Settings, services: Services | None = None) -> FastAPI:
     app = FastAPI(title="Salesly coach", version="0.1.0", lifespan=None if services else lifespan)
     app.state.services = services
     app.include_router(router)
+    app.include_router(transcriptions_router)
     if settings.allowed_origins:
         app.add_middleware(
             CORSMiddleware,

@@ -56,6 +56,11 @@ class Settings(StoreSettings):
     model_prices: dict[str, ModelPrice] = Field(default_factory=dict)
     app_url: str = "https://github.com/Sbrvl/salesly-oss"
 
+    stt_base_url: AnyHttpUrl = AnyHttpUrl("https://api.groq.com/openai/v1")
+    # Voice answers are enabled only when this is set.
+    stt_api_key: SecretStr | None = None
+    stt_model: str = "whisper-large-v3-turbo"
+
     daily_attempt_limit: int = Field(default=30, ge=1)
     max_answer_chars: int = Field(default=6000, ge=1, le=6000)
 
