@@ -64,7 +64,6 @@ transcription endpoint), and delivery metrics (pace, filler words, long pauses) 
 | `profiles`            | display name, focus (sales or interview), role, context, weekly goal                                                     | user (own row, whitelisted columns) |
 | `scenarios`           | kind, title, topic, skill, difficulty, situation, prompt, rubric (jsonb), reference answer, embedding                    | migrations and seed only            |
 | `attempts`            | user, scenario, parent attempt (retry chain), mode, prompt answered, answer text, speech metrics, status, embedding      | coach only                          |
-| `evaluation_feedback` | user's "I disagree with this score" with an optional note, used as calibration data                                      | user (own evaluations)              |
 | `evaluations`         | attempt, score, criteria (jsonb), red flags, follow-ups, summary, model, prompt version, tokens, cost, latency, trace id | coach only                          |
 | `evaluation_feedback` | a user's "I disagree with this score" with an optional note, kept as calibration data                                    | user (own evaluations)              |
 
