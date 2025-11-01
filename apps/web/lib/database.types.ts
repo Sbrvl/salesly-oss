@@ -202,6 +202,7 @@ export type Database = {
       }
       practice_rounds: {
         Row: {
+          abandoned_at: string | null
           completed_at: string | null
           created_at: string
           id: string
@@ -212,6 +213,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          abandoned_at?: string | null
           completed_at?: string | null
           created_at?: string
           id?: string
@@ -221,6 +223,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          abandoned_at?: string | null
           completed_at?: string | null
           created_at?: string
           id?: string
@@ -436,6 +439,7 @@ export type Database = {
       start_round: {
         Args: { size?: number }
         Returns: {
+          abandoned_at: string | null
           completed_at: string | null
           created_at: string
           id: string
