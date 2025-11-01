@@ -32,6 +32,11 @@ def test_rounds_half_up() -> None:
     assert compute_score([result(Level.STRONG, 5), result(Level.MISSING, 3)], 0) == 63  # 62.5
 
 
+def test_decimal_weights_round_half_up_exactly() -> None:
+    criteria = [result(Level.MISSING, 0.1), result(Level.STRONG, 0.7)]
+    assert compute_score(criteria, 0) == 88  # exactly 87.5; binary floats gave 87
+
+
 @pytest.mark.parametrize(("hits", "expected"), [(0, 100), (1, 90), (3, 70), (5, 70)])
 def test_red_flag_penalty_is_capped_at_30(hits: int, expected: int) -> None:
     assert compute_score([result(Level.STRONG)], hits) == expected
