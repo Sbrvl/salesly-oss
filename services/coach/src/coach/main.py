@@ -48,7 +48,7 @@ async def production_services(settings: Settings) -> AsyncIterator[Services]:
                     transcription_client(str(settings.stt_base_url), settings.stt_api_key)
                 )
                 transcriber = OpenAICompatibleTranscriber(client, settings.stt_model)
-            repository = PostgresRepository(pool, settings.pending_timeout_seconds)
+            repository = PostgresRepository(pool, settings.effective_pending_timeout_seconds)
             deps = GraphDeps(
                 models=OpenRouterModels(settings),
                 repository=repository,

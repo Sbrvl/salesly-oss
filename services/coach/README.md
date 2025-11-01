@@ -98,6 +98,11 @@ settings, works with a local Ollama model for free, and writes `evals/out/report
 Every variable is documented in the repository's single [.env.example](../../.env.example). The service refuses to start when
 a required one is missing or invalid, and names the variable in the error.
 
+For a slow local model, raising `LLM_TIMEOUT_SECONDS` (say to 300 for Ollama) is the only change
+needed: when `PENDING_TIMEOUT_SECONDS` is unset it follows, as an evaluation's worst case (4
+model calls x 3 tries x `LLM_TIMEOUT_SECONDS`) plus 60 s. Set it explicitly only to go higher;
+a value at or below the worst case is refused with the minimum in the message.
+
 ## API
 
 | Method | Path                 | Notes                                                                         |

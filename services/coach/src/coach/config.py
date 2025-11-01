@@ -82,6 +82,10 @@ SEQUENTIAL_MODEL_CALLS = 4
 MODEL_CALL_TRIES = 3
 
 
+# Added to the worst case when PENDING_TIMEOUT_SECONDS is unset.
+PENDING_MARGIN_SECONDS = 60.0
+
+
 def evaluation_worst_case_seconds(settings: ModelSettings) -> float:
     """The longest an evaluation can take; the coach stops one there and fails it."""
     return SEQUENTIAL_MODEL_CALLS * MODEL_CALL_TRIES * settings.llm_timeout_seconds
@@ -108,8 +112,9 @@ class Settings(StoreSettings, ModelSettings):
     global_daily_attempt_limit: int = Field(default=2000, ge=1)
     max_answer_chars: int = Field(default=6000, ge=1, le=6000)
     # A pending attempt older than this is treated as failed, so a crashed evaluation cannot hold
-    # its round moment for good. Must exceed an evaluation's worst case (see _check_pending).
-    pending_timeout_seconds: float = Field(default=900, gt=0)
+    # its round moment for good. Unset: the worst case plus PENDING_MARGIN_SECONDS, derived from
+    # LLM_TIMEOUT_SECONDS; a value set explicitly must exceed the worst case (see _check_pending).
+    pending_timeout_seconds: float | None = Field(default=None, gt=0, allow_inf_nan=False)
 
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
@@ -127,12 +132,20 @@ class Settings(StoreSettings, ModelSettings):
     @model_validator(mode="after")
     def _check_pending(self) -> Self:
         worst_case = evaluation_worst_case_seconds(self)
-        if self.pending_timeout_seconds <= worst_case:
+        if self.pending_timeout_seconds is not None and self.pending_timeout_seconds <= worst_case:
             raise ValueError(
-                f"PENDING_TIMEOUT_SECONDS must exceed an evaluation's worst case, {worst_case:g} s"
-                " (sequential model calls x tries x LLM_TIMEOUT_SECONDS)"
+                f"PENDING_TIMEOUT_SECONDS must exceed an evaluation's worst case: set it above"
+                f" {worst_case:g} s (4 model calls x 3 tries x LLM_TIMEOUT_SECONDS), or leave it"
+                f" unset to use {worst_case + PENDING_MARGIN_SECONDS:g} s"
             )
         return self
+
+    @property
+    def effective_pending_timeout_seconds(self) -> float:
+        """PENDING_TIMEOUT_SECONDS, or when unset the worst case plus PENDING_MARGIN_SECONDS."""
+        if self.pending_timeout_seconds is not None:
+            return self.pending_timeout_seconds
+        return evaluation_worst_case_seconds(self) + PENDING_MARGIN_SECONDS
 
     @model_validator(mode="after")
     def _check_langfuse(self) -> Self:

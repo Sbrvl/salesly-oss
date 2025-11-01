@@ -27,8 +27,9 @@ from coach.embeddings import Vector, vector_literal
 from coach.memory import MIN_SCENARIO_SIMILARITY, PastAttempt, criterion_levels
 
 POOL_OPEN_TIMEOUT_SECONDS = 10
-# Settings.pending_timeout_seconds; also the default for tools that never create attempts.
-DEFAULT_PENDING_TIMEOUT_SECONDS = 900.0
+# Settings.effective_pending_timeout_seconds at the default LLM_TIMEOUT_SECONDS (720 s worst
+# case + 60 s); also the default for tools that never create attempts.
+DEFAULT_PENDING_TIMEOUT_SECONDS = 780.0
 
 _SET_USER = "select set_config('app.user_id', %s, true)"
 _SCENARIO_COLUMNS = """
