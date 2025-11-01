@@ -5,6 +5,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Protocol
 
+import anyio
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel
@@ -118,6 +119,7 @@ class OpenRouterModels:
         self._streaming_chat = {
             role: _chat_model(settings, role, streaming=True) for role in ModelRole
         }
+        self._slots = anyio.Semaphore(settings.llm_max_concurrency)
 
     def _usage(self, role: ModelRole, message: AIMessage) -> Usage:
         model = self._models[role]
@@ -129,12 +131,14 @@ class OpenRouterModels:
         runnable = self._structured_chat[role].with_structured_output(
             schema, method="json_schema", strict=True, include_raw=True
         )
-        result = await runnable.ainvoke(messages)
+        async with self._slots:
+            result = await runnable.ainvoke(messages)
         parsed, raw = result["parsed"], result["raw"]
         if not isinstance(parsed, schema) or not isinstance(raw, AIMessage):
             raise ModelOutputError(f"{self._models[role]} returned no valid {schema.__name__}")
         return Completion(value=parsed, usage=self._usage(role, raw))
 
     async def text(self, role: ModelRole, messages: list[BaseMessage]) -> Completion[str]:
-        message = await self._streaming_chat[role].ainvoke(messages)
+        async with self._slots:
+            message = await self._streaming_chat[role].ainvoke(messages)
         return Completion(value=message.text.strip(), usage=self._usage(role, message))

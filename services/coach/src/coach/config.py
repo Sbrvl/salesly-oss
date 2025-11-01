@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     coach_model: str = "anthropic/claude-haiku-5.5"
     model_prices: dict[str, ModelPrice] = Field(default_factory=dict)
     app_url: str = "https://github.com/Sbrvl/salesly-oss"
+    # Model calls in flight at once per process; 1 suits a single-request local server (Ollama).
+    llm_max_concurrency: int = Field(default=4, ge=1)
 
     daily_attempt_limit: int = Field(default=30, ge=1)
     # Safety budget across all users, so a flood of new accounts cannot run up the model bill.
