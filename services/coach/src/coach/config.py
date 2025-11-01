@@ -76,6 +76,17 @@ class ModelSettings(BaseSettings):
         return self
 
 
+# An evaluation's longest chain: grade, one regrade, follow-ups, coaching.
+SEQUENTIAL_MODEL_CALLS = 4
+# llm.MAX_RETRIES + 1 (tests/test_config.py keeps them equal; llm imports this module).
+MODEL_CALL_TRIES = 3
+
+
+def evaluation_worst_case_seconds(settings: ModelSettings) -> float:
+    """The longest an evaluation can take; the coach stops one there and fails it."""
+    return SEQUENTIAL_MODEL_CALLS * MODEL_CALL_TRIES * settings.llm_timeout_seconds
+
+
 class Settings(StoreSettings, ModelSettings):
     supabase_url: AnyHttpUrl
     # The `iss` claim, when tokens are issued under another URL than the one the coach reaches,
@@ -96,6 +107,9 @@ class Settings(StoreSettings, ModelSettings):
     # Safety budget across all users, so a flood of new accounts cannot run up the model bill.
     global_daily_attempt_limit: int = Field(default=2000, ge=1)
     max_answer_chars: int = Field(default=6000, ge=1, le=6000)
+    # A pending attempt older than this is treated as failed, so a crashed evaluation cannot hold
+    # its round moment for good. Must exceed an evaluation's worst case (see _check_pending).
+    pending_timeout_seconds: float = Field(default=900, gt=0)
 
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
@@ -109,6 +123,16 @@ class Settings(StoreSettings, ModelSettings):
         if isinstance(origins, str):
             return [origin.strip() for origin in origins.split(",") if origin.strip()]
         return origins
+
+    @model_validator(mode="after")
+    def _check_pending(self) -> Self:
+        worst_case = evaluation_worst_case_seconds(self)
+        if self.pending_timeout_seconds <= worst_case:
+            raise ValueError(
+                f"PENDING_TIMEOUT_SECONDS must exceed an evaluation's worst case, {worst_case:g} s"
+                " (sequential model calls x tries x LLM_TIMEOUT_SECONDS)"
+            )
+        return self
 
     @model_validator(mode="after")
     def _check_langfuse(self) -> Self:

@@ -87,6 +87,9 @@ class NoMemory:
     async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
         self.evaluations[evaluation.attempt_id] = evaluation
 
+    async def attempt_status(self, user_id: UUID, attempt_id: UUID) -> str | None:
+        return "evaluated" if attempt_id in self.evaluations else None
+
     async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None:
         return None
 

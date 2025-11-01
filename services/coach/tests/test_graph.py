@@ -17,7 +17,7 @@ from coach.injection import INSTRUCTIONS_TO_GRADER
 from coach.llm import Completion, ModelOutputError, ModelRole
 from coach.memory import PastAttempt
 from coach.prompts import UserText
-from coach.runner import AdmittedAttempt, stream_evaluation
+from coach.runner import AdmittedAttempt, GradingJobs, stream_evaluation
 from tests.conftest import ANSWER, HONEST_REPORT, SUMMARY, ModelsFactory, grade, report
 from tests.fakes import FakeRepository, ScriptedModels, text_attempt
 
@@ -256,6 +256,95 @@ async def test_client_disconnect_cancels_the_graph_and_fails_the_attempt(
     assert models.cancelled
     assert repository.attempts[attempt.attempt_id].status == "failed"
     assert repository.evaluations == {}
+
+
+class GatedModels(ScriptedModels):
+    """A grader call that waits until the test opens the gate."""
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self.gate = asyncio.Event()
+
+    async def structured[S: BaseModel](
+        self, role: ModelRole, messages: list[BaseMessage], schema: type[S]
+    ) -> Completion[S]:
+        await self.gate.wait()
+        return await super().structured(role, messages, schema)
+
+
+async def until_grading(events: Any) -> None:
+    async for event in events:
+        if event.event == "stage" and event.data["stage"] == "grading":
+            return
+
+
+async def test_a_disconnect_does_not_stop_grading_and_a_reconnect_replays_it(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    scripted = make_models()
+    models = GatedModels(scripted.grade_reports, scripted.follow_ups, scripted.summary)
+    repository = FakeRepository(scenarios={scenario.id: scenario})
+    attempt = await admitted(repository, scenario, ANSWER)
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
+    jobs = GradingJobs(deadline_seconds=30)
+    jobs.start(attempt, stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False))
+
+    first = jobs.follow(attempt.user_id, attempt.attempt_id)
+    assert first is not None
+    await until_grading(first)
+    await first.aclose()  # the client went away mid-grading
+    models.gate.set()
+
+    again = jobs.follow(attempt.user_id, attempt.attempt_id)
+    assert again is not None
+    events = [(event.event or "", event.data) async for event in again]
+    assert names(events)[0] == "attempt"
+    assert names(events)[-3:] == ["score", "evaluation", "done"]
+    assert repository.attempts[attempt.attempt_id].status == "evaluated"
+    assert jobs.follow(uuid4(), attempt.attempt_id) is None  # never another user's
+    await jobs.shutdown()
+
+
+async def test_shutdown_during_grading_fails_the_attempt(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    scripted = make_models()
+    models = HangingModels(scripted.grade_reports, scripted.follow_ups, scripted.summary)
+    repository = FakeRepository(scenarios={scenario.id: scenario})
+    attempt = await admitted(repository, scenario, ANSWER)
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
+    jobs = GradingJobs(deadline_seconds=30)
+    jobs.start(attempt, stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False))
+    follower = jobs.follow(attempt.user_id, attempt.attempt_id)
+    assert follower is not None
+    await until_grading(follower)
+
+    await jobs.shutdown()
+
+    assert models.cancelled
+    assert repository.attempts[attempt.attempt_id].status == "failed"
+    rest = [(event.event or "", event.data) async for event in follower]
+    assert rest[-1] == ("done", {"status": "failed"})
+
+
+async def test_an_evaluation_past_its_deadline_is_stopped_and_failed(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    scripted = make_models()
+    models = HangingModels(scripted.grade_reports, scripted.follow_ups, scripted.summary)
+    repository = FakeRepository(scenarios={scenario.id: scenario})
+    attempt = await admitted(repository, scenario, ANSWER)
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
+    jobs = GradingJobs(deadline_seconds=0.2)
+    jobs.start(attempt, stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False))
+    follower = jobs.follow(attempt.user_id, attempt.attempt_id)
+    assert follower is not None
+
+    events = [(event.event or "", event.data) async for event in follower]
+
+    assert names(events)[-2:] == ["error", "done"]
+    assert models.cancelled
+    assert repository.attempts[attempt.attempt_id].status == "failed"
 
 
 def past(scenario_id: UUID, days_ago: int) -> PastAttempt:

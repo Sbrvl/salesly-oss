@@ -1,10 +1,17 @@
-"""Runs the evaluation graph for one admitted attempt and turns its stream into SSE events."""
+"""Runs the evaluation graph for one admitted attempt and turns its stream into SSE events.
+
+GradingJobs runs each evaluation as a server-side task that outlives the request: a client that
+disconnects (a reload, a dropped network) does not throw away a paid model call, and a reconnect
+replays the stored events. Only a graceful shutdown or the deadline stop an evaluation, and both
+fail the attempt; a crash leaves it pending until the stale-pending timeout fails it.
+"""
 
 import asyncio
 import secrets
 import time
 from collections.abc import AsyncGenerator
-from dataclasses import dataclass
+from contextlib import aclosing
+from dataclasses import dataclass, field
 from typing import cast
 from uuid import UUID
 
@@ -142,3 +149,96 @@ async def stream_evaluation(
         yield ServerSentEvent(event="done", data={"status": "failed"})
         return
     yield ServerSentEvent(event="done", data={"status": "evaluated"})
+
+
+FAILED_EVENTS = (
+    ServerSentEvent(event="error", data={"code": "evaluation_failed", "message": FAILURE_MESSAGE}),
+    ServerSentEvent(event="done", data={"status": "failed"}),
+)
+# A finished evaluation's events stay replayable this long, for a client that reconnects late.
+KEEP_FINISHED_SECONDS = 600.0
+
+
+@dataclass(slots=True)
+class _Job:
+    user_id: UUID
+    events: list[ServerSentEvent] = field(default_factory=list)
+    finished: bool = False
+    # Replaced after every change, so a follower waits on the one it saw last.
+    changed: anyio.Event = field(default_factory=anyio.Event)
+
+    def notify(self) -> None:
+        self.changed.set()
+        self.changed = anyio.Event()
+
+
+class GradingJobs:
+    """The evaluations this process is running, each replayable by its owner while it is kept.
+
+    shortcut: the replay buffer lives in this process; with several coach instances a reconnect
+    that lands on another one gets only the stored status. Move it to Postgres or Redis then.
+    """
+
+    def __init__(self, deadline_seconds: float) -> None:
+        self._deadline = deadline_seconds
+        self._jobs: dict[UUID, _Job] = {}
+        self._tasks: set[asyncio.Task[None]] = set()
+
+    def start(
+        self, attempt: AdmittedAttempt, events: AsyncGenerator[ServerSentEvent]
+    ) -> AsyncGenerator[ServerSentEvent]:
+        """Runs the evaluation in its own task; returns a follower of its events."""
+        job = _Job(attempt.user_id)
+        self._jobs[attempt.attempt_id] = job
+        task = asyncio.create_task(self._run(attempt.attempt_id, job, events))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return self._replay(job)
+
+    async def _run(
+        self, attempt_id: UUID, job: _Job, events: AsyncGenerator[ServerSentEvent]
+    ) -> None:
+        try:
+            # Past the deadline the evaluation is cancelled; stream_evaluation fails the attempt.
+            with anyio.move_on_after(self._deadline) as scope:
+                async with aclosing(events):
+                    async for event in events:
+                        job.events.append(event)
+                        job.notify()
+            if scope.cancelled_caught:
+                _log.error("evaluation_deadline", attempt_id=str(attempt_id))
+        finally:
+            if not job.events or job.events[-1].event != "done":
+                job.events.extend(FAILED_EVENTS)
+            job.finished = True
+            job.notify()
+            asyncio.get_running_loop().call_later(
+                KEEP_FINISHED_SECONDS, self._jobs.pop, attempt_id, None
+            )
+
+    def follow(self, user_id: UUID, attempt_id: UUID) -> AsyncGenerator[ServerSentEvent] | None:
+        """Every event so far, then the rest as they come; None when no job here is the user's."""
+        job = self._jobs.get(attempt_id)
+        if job is None or job.user_id != user_id:
+            return None
+        return self._replay(job)
+
+    @staticmethod
+    async def _replay(job: _Job) -> AsyncGenerator[ServerSentEvent]:
+        sent = 0
+        while True:
+            changed = job.changed
+            while sent < len(job.events):
+                yield job.events[sent]
+                sent += 1
+            if job.finished:
+                return
+            await changed.wait()
+
+    async def shutdown(self) -> None:
+        """Stop every running evaluation; each fails its attempt before this returns."""
+        tasks = list(self._tasks)
+        for task in tasks:
+            task.cancel()
+        with anyio.CancelScope(shield=True):
+            await asyncio.gather(*tasks, return_exceptions=True)

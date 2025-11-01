@@ -6,7 +6,7 @@ import re
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -44,6 +44,7 @@ def text_attempt(user_id: UUID, scenario_id: UUID, answer: str = "An answer.") -
 class StoredAttempt:
     attempt: NewAttempt
     status: str = "pending"
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 @dataclass
@@ -58,12 +59,17 @@ class FakeRepository:
     limit_resets_at: datetime = datetime(2030, 1, 1, tzinfo=UTC)
     # Round id to (owner, scenario ids, completed_at).
     rounds: dict[UUID, tuple[UUID, list[UUID], datetime | None]] = field(default_factory=dict)
+    abandoned_rounds: set[UUID] = field(default_factory=set)
+    pending_timeout: timedelta = timedelta(minutes=15)
 
     async def render_scenario_text(
         self, template: str, product_name: str | None, product_summary: str | None
     ) -> str:
         """Stand-in for public.render_scenario_text, which pgTAP and test_db_postgres test."""
-        filled = template.replace("{product_summary}", product_summary or "what we sell")
+        summary = (product_summary or "").strip() or "what we sell"
+        inside = summary.rstrip(". ") or "what we sell"
+        filled = template.replace("({product_summary})", f"({inside})")
+        filled = filled.replace("{product_summary}", summary)
         return filled.replace("{product}", product_name or "our product")
 
     async def load_round(self, user_id: UUID, round_id: UUID) -> PracticeRound | None:
@@ -76,9 +82,14 @@ class FakeRepository:
             scenario_ids=scenario_ids,
             answered_scenario_ids=self._round_scenarios(round_id, {"pending", "evaluated"}),
             completed_at=completed_at,
+            abandoned_at=datetime.now(UTC) if round_id in self.abandoned_rounds else None,
         )
 
     def _round_scenarios(self, round_id: UUID, statuses: set[str]) -> list[UUID]:
+        stale_before = datetime.now(UTC) - self.pending_timeout
+        for s in self.attempts.values():
+            if s.status == "pending" and s.created_at <= stale_before:
+                s.status = "failed"  # as _EXPIRE_STALE_PENDING and _ROUND treat it
         return [
             s.attempt.scenario_id
             for s in self.attempts.values()
@@ -144,6 +155,10 @@ class FakeRepository:
         assert self.attempts[attempt_id].attempt.user_id == user_id
         if self.attempts[attempt_id].status == "pending":
             self.attempts[attempt_id].status = "failed"
+
+    async def attempt_status(self, user_id: UUID, attempt_id: UUID) -> str | None:
+        stored = self.attempts.get(attempt_id)
+        return stored.status if stored and stored.attempt.user_id == user_id else None
 
     async def recent_evaluated_attempts(
         self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int

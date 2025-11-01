@@ -20,8 +20,8 @@ behind it, with the alternatives considered, are in [decisions.md](decisions.md)
    `/api/attempts` route handler. The handler checks the origin, reads the user's session and
    validates the body.
 2. It forwards the body to the coach's `POST /v1/attempts` with the user's Supabase access token,
-   and pipes the response stream straight back. Closing the tab aborts the request, which cancels
-   the model calls.
+   and pipes the response stream straight back. Closing the tab ends that stream only: the
+   evaluation runs on in the coach (see Streaming).
 3. The coach verifies the token, checks that the user's profile is complete (409 otherwise) and
    holds no text addressed to the grader, that the scenario exists and is not archived, that a
    retry's parent belongs to the same user and scenario, that a round answer is for one of the
@@ -29,8 +29,8 @@ behind it, with the alternatives considered, are in [decisions.md](decisions.md)
    this happens before any model call; failures are plain HTTP errors (401, 403, 404, 409, 422,
    429). It renders the buyer's line for the user's product with `render_scenario_text` and
    stores that exact line on the attempt.
-4. It inserts the attempt as `pending` and runs the evaluation graph, emitting SSE events as it
-   goes: `attempt`, `stage`, `criterion` (graded, then verified), `red_flag`, `score`,
+4. It inserts the attempt as `pending` and runs the evaluation graph as a server-side task,
+   relaying its SSE events as it goes: `attempt`, `stage`, `criterion` (graded, then verified), `red_flag`, `score`,
    `follow_ups`, `summary_delta`, `evaluation`, `error`, `done`.
 5. The browser folds the events into feedback state with a reducer, so criteria fill in as they are
    verified and the summary types itself out. A stored evaluation is read back later through RLS for
@@ -129,8 +129,16 @@ run as the user so row level security limits it to their own history. The web ap
 
 Users may insert only a round's `size` (`start_round(size)` does exactly that). A BEFORE
 INSERT trigger draws the seed with `random()` and fills `scenario_ids` from the pick, so a
-client can neither choose its scenarios nor grind seeds for an easy round. Calling
-`pick_round_scenarios` with any seed stays possible and is harmless: no user can insert a seed.
+client can neither choose its scenarios nor pick a seed. Calling `pick_round_scenarios` with any
+seed stays possible and is harmless: no user can insert a seed.
+
+Re-rolling is bounded. A user has at most one open round (a partial unique index on `user_id`
+where neither `completed_at` nor `abandoned_at` is set). Starting a round first settles the open
+one (`settle_round`, so a round left with only archived moments is completed, not abandoned) and
+marks it `abandoned_at` otherwise; the coach refuses answers to an abandoned round (409) and
+history shows it as abandoned. At most 20 rounds start per user per rolling 24 hours (the
+`round_starts_per_day` constant in `practice_rounds_draw`; error 53400 `daily round limit
+reached`). Re-rolling until an easy round appears is therefore possible but slow and visible.
 
 Answering a round:
 
@@ -140,23 +148,38 @@ Answering a round:
   is not `failed` holds the moment while an answer is pending or evaluated. The coach checks
   first (409) and maps a unique violation from a concurrent request to the same 409, before any
   model call. A failed attempt frees the moment.
-- The coach locks the round row (`FOR UPDATE`) at the start of the evaluation's transaction, then
+- **Stale pending.** A pending attempt older than `PENDING_TIMEOUT_SECONDS` (default 900, which
+  config validates to exceed an evaluation's worst case: 4 sequential model calls x 3 tries x
+  `LLM_TIMEOUT_SECONDS`) counts as failed: the coach marks it failed in the same transaction that
+  inserts the new answer, and ignores it when loading the round. A crashed coach therefore holds
+  a moment for at most that long.
+- The coach locks the round row (`FOR NO KEY UPDATE`: it only blocks other writers of the row,
+  not inserts of attempts whose foreign key points at it) at the start of the evaluation's transaction, then
   marks the attempt evaluated and completes the round when every moment has an evaluated
   attempt. Two evaluations finishing a round together run one after the other, so the second
   sees the first and the round cannot stay open for good.
 - **Retired moments.** A moment whose scenario is archived after the round started is skipped:
   the coach still refuses new attempts on it (422 "scenario is archived"), but completion only
-  counts moments whose scenario is active (`public.settle_round`, which the coach calls). Completion is re-checked on every evaluation, and the
-  scenario migration that archives completes rounds left with only archived moments, so a round
-  never gets stuck.
+  counts moments whose scenario is active (`public.settle_round`). Completion is re-checked on
+  every evaluation and whenever the user starts a round, and the scenario migration that archives
+  completes rounds left with only archived moments, so a round never gets stuck.
 
 ## Streaming
 
 FastAPI streams SSE natively; each graph update is turned into one event. The Next.js route handler
 returns the coach's body unchanged with `Cache-Control: no-transform` and `X-Accel-Buffering: no`
 so proxies do not buffer it. The browser reads it with `fetch` and a small SSE parser rather than
-`EventSource`, because the request is a POST with a body. One request is in flight at a time;
-leaving the page aborts it.
+`EventSource`, because the request is a POST with a body. One request is in flight at a time.
+
+Grading does not depend on the stream. The coach runs each evaluation as a task it owns
+(`GradingJobs`) and stores every event it emits; the POST stream follows that task. A client that
+disconnects (a reload, a dropped network) ends only its own stream, so a paid model call is never
+thrown away. `GET /v1/attempts/{id}/events` (the owner's token; 404 for anyone else) replays the
+stored events and then follows the live ones; finished evaluations stay replayable for ten
+minutes. Without a live job on this instance (after a restart, or on another instance) it sends a
+single `done` event with the stored status, and the result is read from the database. Model calls
+stay bounded by `LLM_MAX_CONCURRENCY`. An evaluation is stopped and its attempt failed at its
+worst-case deadline or on a graceful shutdown; after a crash the stale-pending timeout fails it.
 
 ## Design decisions and trade-offs
 

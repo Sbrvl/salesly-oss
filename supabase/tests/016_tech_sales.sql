@@ -1,5 +1,5 @@
 begin;
-select plan(31);
+select plan(32);
 
 select tests.create_user('alice');
 
@@ -135,6 +135,12 @@ select is(
   public.render_scenario_text('Why {product}?', 'Northwind', 'a vector DB for search'),
   'Why Northwind?',
   'users can call render_scenario_text'
+);
+
+select is(
+  public.render_scenario_text('You sell {product} ({product_summary}). Ask: {product_summary}', 'Northwind', ' Pipeline CRM for agencies. '),
+  'You sell Northwind (Pipeline CRM for agencies). Ask: Pipeline CRM for agencies.',
+  'a summary inside parentheses loses its trailing full stop; elsewhere it is kept'
 );
 
 select lives_ok(

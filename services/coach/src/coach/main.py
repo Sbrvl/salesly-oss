@@ -14,11 +14,12 @@ from langfuse import Langfuse
 
 from coach.api import LimitReachedError, Services, router
 from coach.auth import TokenVerifier
-from coach.config import Settings, load_settings
+from coach.config import Settings, evaluation_worst_case_seconds, load_settings
 from coach.db import PostgresRepository, open_pool
 from coach.graph import GraphDeps, build_graph
 from coach.llm import OpenRouterModels
 from coach.logs import RequestIdMiddleware, configure_logging
+from coach.runner import GradingJobs
 from coach.stt import OpenAICompatibleTranscriber, Transcriber, transcription_client
 from coach.transcriptions import router as transcriptions_router
 
@@ -47,20 +48,26 @@ async def production_services(settings: Settings) -> AsyncIterator[Services]:
                     transcription_client(str(settings.stt_base_url), settings.stt_api_key)
                 )
                 transcriber = OpenAICompatibleTranscriber(client, settings.stt_model)
-            repository = PostgresRepository(pool)
+            repository = PostgresRepository(pool, settings.pending_timeout_seconds)
             deps = GraphDeps(
                 models=OpenRouterModels(settings),
                 repository=repository,
                 grader_model=settings.grader_model,
             )
-            yield Services(
-                settings=settings,
-                repository=repository,
-                verifier=TokenVerifier.from_settings(settings),
-                graph=build_graph(),
-                graph_deps=deps,
-                transcriber=transcriber,
-            )
+            grading = GradingJobs(evaluation_worst_case_seconds(settings))
+            try:
+                yield Services(
+                    settings=settings,
+                    repository=repository,
+                    verifier=TokenVerifier.from_settings(settings),
+                    graph=build_graph(),
+                    graph_deps=deps,
+                    grading=grading,
+                    transcriber=transcriber,
+                )
+            finally:
+                # While the pool is still open: each running evaluation fails its attempt.
+                await grading.shutdown()
     finally:
         if langfuse is not None:
             langfuse.shutdown()

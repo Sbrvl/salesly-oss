@@ -89,6 +89,8 @@ class PracticeRound(BaseModel):
     # Scenarios with a pending or evaluated attempt in this round; a failed one frees its moment.
     answered_scenario_ids: list[UUID]
     completed_at: datetime | None
+    # Set when the user started another round before finishing this one.
+    abandoned_at: datetime | None = None
 
 
 class RoundMomentTakenError(Exception):
