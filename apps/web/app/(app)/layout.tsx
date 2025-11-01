@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { AppShell } from '@/components/shell/app-shell'
 import { requireUser } from '@/lib/auth'
 import { getProfile } from '@/lib/data/profile'
-import { listScenarios } from '@/lib/data/scenarios'
+import { listActiveScenarios } from '@/lib/data/scenarios'
 import { sidebarCookie } from '@/lib/navigation'
 import { isPersonalised } from '@/lib/schemas'
 
@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [profile, scenarios, cookieStore] = await Promise.all([
     getProfile(),
     // Scenario search in the command menu is optional; the practice page reports a real failure.
-    listScenarios().catch(() => []),
+    listActiveScenarios().catch(() => []),
     cookies(),
   ])
   // Server-side gate: no practice, history or settings until all four answers are valid.

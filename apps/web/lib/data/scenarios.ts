@@ -27,6 +27,9 @@ export async function listScenarios(filters: ScenarioFilters = {}) {
   return data
 }
 
+/** Every active scenario, read once per request and shared by the layout, Practice and Up next. */
+export const listActiveScenarios = cache(() => listScenarios())
+
 export type ScenarioSummary = Awaited<ReturnType<typeof listScenarios>>[number]
 
 /**

@@ -6,7 +6,7 @@ import { ScenarioFilterBar } from '@/components/practice/scenario-filter-bar'
 import { ScenarioGrid } from '@/components/practice/scenario-grid'
 import { UpNext } from '@/components/practice/up-next'
 import { recommendNext } from '@/lib/data/recommend'
-import { listScenarios } from '@/lib/data/scenarios'
+import { listActiveScenarios, listScenarios } from '@/lib/data/scenarios'
 import { scenarioFiltersSchema } from '@/lib/schemas'
 
 export const metadata: Metadata = { title: 'Practice' }
@@ -17,7 +17,11 @@ export default async function PracticePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const filters = scenarioFiltersSchema.parse(await searchParams)
-  const [scenarios, next] = await Promise.all([listScenarios(filters), recommendNext()])
+  const filtered = Object.values(filters).some((value) => value !== undefined)
+  const [scenarios, next] = await Promise.all([
+    filtered ? listScenarios(filters) : listActiveScenarios(),
+    recommendNext(),
+  ])
 
   return (
     <>
