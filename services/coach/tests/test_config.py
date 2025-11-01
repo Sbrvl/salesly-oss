@@ -28,6 +28,14 @@ def test_loads_defaults_and_derives_issuer(env: pytest.MonkeyPatch) -> None:
     assert not settings.langfuse_enabled
 
 
+def test_issuer_override_keeps_the_key_set_on_the_supabase_url(env: pytest.MonkeyPatch) -> None:
+    env.setenv("SUPABASE_URL", "http://host.docker.internal:54321")
+    env.setenv("SUPABASE_JWT_ISSUER", "http://127.0.0.1:54321/auth/v1")
+    settings = load_settings()
+    assert settings.supabase_issuer == "http://127.0.0.1:54321/auth/v1"
+    assert settings.supabase_auth_url == "http://host.docker.internal:54321/auth/v1"
+
+
 def test_empty_values_count_as_unset(env: pytest.MonkeyPatch) -> None:
     for name in (
         "SUPABASE_JWT_SECRET",
