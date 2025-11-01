@@ -1,7 +1,7 @@
 # Production image of the web app: the Next.js standalone server. Build from the repository root:
 #   docker build -f apps/web/Dockerfile -t salesly-web .
 # NEXT_PUBLIC_ values are compiled into the bundle, so they are build arguments.
-FROM node:24-slim AS build
+FROM node:25-slim AS build
 RUN corepack enable
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -15,7 +15,7 @@ ENV NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1
 # COACH_URL is read at run time; the build only needs a valid placeholder.
 RUN COACH_URL=http://coach:8000 pnpm --filter @salesly/web build
 
-FROM node:24-slim
+FROM node:25-slim
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
