@@ -1,4 +1,5 @@
 import json
+import unicodedata
 from collections.abc import AsyncIterator
 from typing import Any
 from uuid import UUID, uuid4
@@ -6,10 +7,10 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 
-from coach.api import Services
+from coach.api import GLOBAL_LIMIT_MESSAGE, Services
 from coach.auth import TokenVerifier
 from coach.config import Settings
-from coach.domain import Scenario
+from coach.domain import Evaluation, Scenario
 from coach.graph import GraphDeps, build_graph
 from coach.llm import ModelOutputError
 from coach.main import create_app
@@ -141,26 +142,93 @@ async def test_unknown_scenario_is_404(
     assert response.status_code == 404
 
 
-async def test_parent_attempt_must_be_the_users_own_on_the_same_scenario(
+async def evaluated(repository: FakeRepository, user_id: UUID, scenario: Scenario) -> UUID:
+    """An attempt of the user's, already evaluated with two follow-up questions."""
+    attempt_id = await repository.create_attempt(text_attempt(user_id, scenario.id), daily_limit=9)
+    assert attempt_id is not None
+    repository.evaluations[attempt_id] = Evaluation.model_validate(
+        {
+            "attempt_id": attempt_id,
+            "score": 50,
+            "criteria": [],
+            "red_flags": [],
+            "follow_ups": ["What are you comparing us to?", "Who else decides?"],
+            "summary": "",
+            "model": "m",
+            "prompt_version": "v1",
+            "rubric_version": 1,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cost_usd": 0,
+            "latency_ms": 0,
+            "trace_id": None,
+        }
+    )
+    return attempt_id
+
+
+async def test_parent_attempt_must_be_the_users_and_for_the_same_scenario(
     client: httpx.AsyncClient,
     tokens: TokenFactory,
     user_id: UUID,
     scenario: Scenario,
     repository: FakeRepository,
 ) -> None:
-    others = await repository.create_attempt(text_attempt(uuid4(), scenario.id), daily_limit=5)
-    own = await repository.create_attempt(text_attempt(user_id, scenario.id), daily_limit=5)
+    others = await evaluated(repository, uuid4(), scenario)
+    other_scenario = scenario.model_copy(update={"id": uuid4()})
+    repository.scenarios[other_scenario.id] = other_scenario
+    own = await evaluated(repository, user_id, scenario)
     headers = auth(tokens, user_id)
 
-    forbidden = body(scenario, parent_attempt_id=str(others))
-    assert (await client.post("/v1/attempts", json=forbidden, headers=headers)).status_code == 403
+    not_yours = body(scenario, parent_attempt_id=str(others))
+    other_chain = body(other_scenario, parent_attempt_id=str(own))
+    for forbidden in (not_yours, other_chain):
+        response = await client.post("/v1/attempts", json=forbidden, headers=headers)
+        assert response.status_code == 403
     retry = body(scenario, parent_attempt_id=str(own), prompt="What are you comparing us to?")
     assert (await client.post("/v1/attempts", json=retry, headers=headers)).status_code == 200
 
-    elsewhere = await repository.create_attempt(text_attempt(user_id, uuid4()), daily_limit=5)
-    other_scenario = body(scenario, parent_attempt_id=str(elsewhere))
-    response = await client.post("/v1/attempts", json=other_scenario, headers=headers)
-    assert response.status_code == 403
+
+@pytest.mark.parametrize(
+    ("with_parent", "prompt", "detail"),
+    [
+        (False, "What are you comparing us to?", "prompt is only accepted with parent_attempt_id"),
+        (True, "An easier question?", "prompt must be one of the parent attempt's follow-up"),
+    ],
+)
+async def test_prompt_must_be_a_follow_up_of_the_parent(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    repository: FakeRepository,
+    with_parent: bool,
+    prompt: str,
+    detail: str,
+) -> None:
+    parent = await evaluated(repository, user_id, scenario)
+    overrides = {"prompt": prompt} | ({"parent_attempt_id": str(parent)} if with_parent else {})
+    response = await client.post(
+        "/v1/attempts", json=body(scenario, **overrides), headers=auth(tokens, user_id)
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"].startswith(detail)
+
+
+async def test_answer_is_stored_nfc_normalised(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    repository: FakeRepository,
+) -> None:
+    answer = "The caf\N{LATIN SMALL LETTER E WITH ACUTE} team saves ten hours a week."
+    decomposed = unicodedata.normalize("NFD", answer)
+    response = await client.post(
+        "/v1/attempts", json=body(scenario, answer=decomposed), headers=auth(tokens, user_id)
+    )
+    assert response.status_code == 200
+    assert [stored.attempt.answer for stored in repository.attempts.values()] == [answer]
 
 
 @pytest.mark.parametrize(
@@ -199,3 +267,20 @@ async def test_daily_limit_is_429_before_any_model_call(
     response = await client.post("/v1/attempts", json=body(scenario), headers=auth(tokens, user_id))
     assert response.status_code == 429
     assert models.calls == []
+
+
+async def test_global_budget_is_a_distinct_429_before_any_model_call(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    models: ScriptedModels,
+    repository: FakeRepository,
+) -> None:
+    for _ in range(3):  # the settings fixture allows three a day across all users
+        await repository.create_attempt(text_attempt(uuid4(), scenario.id), daily_limit=1)
+    response = await client.post("/v1/attempts", json=body(scenario), headers=auth(tokens, user_id))
+    assert response.status_code == 429
+    assert response.json()["detail"] == GLOBAL_LIMIT_MESSAGE
+    assert models.calls == []
+    assert len(repository.attempts) == 3

@@ -79,9 +79,9 @@ Each entry records the context, the options, the panel views that weighed in, th
 - Skeptical user: a 0-100 score feels fake; lead with per-skill levels and quotes from my answer.
 - Product designer: show the score last, after the criteria, so people read reasons before the number.
 
-**Decision.** The model grades each criterion on a 0-3 level (Missing, Developing, Solid, Strong) and must quote the answer. Code verifies each quote (normalised, small fuzzy tolerance), re-grades unsupported criteria once, then computes the 0-100 score deterministically with red-flag penalties. The UI leads with per-criterion levels and evidence; the number comes second. Prompt and rubric versions are stored on every evaluation.
+**Decision.** The model grades each criterion on a 0-3 level (Missing, Developing, Solid, Strong) and must quote the answer. Code verifies each quote (exact words after normalising case, punctuation, spacing, curly quotes and NFC; a first draft allowed a small fuzzy tolerance, dropped because it verified "We can guarantee" against "We cannot guarantee"), re-grades unsupported criteria once, then computes the 0-100 score deterministically with red-flag penalties. The UI leads with per-criterion levels and evidence; the number comes second. Prompt and rubric versions are stored on every evaluation.
 
-**Consequences.** Scores are reproducible from stored levels and explainable by quote. A criterion that stays unsupported drops to Missing and is marked unsupported, which can feel harsh when a transcript differs slightly from the model's quote.
+**Consequences.** Scores are reproducible from stored levels and explainable by quote. A criterion that stays unsupported drops to Missing and is marked unsupported, which can feel harsh when a transcript differs slightly from the model's quote. Checking quotes stops invented evidence, not an answer that tells the grader what to quote, so text addressed to the grader is screened in code: it cannot be evidence and it costs a red-flag penalty, and one span can back at most two criteria.
 
 ## D5. Embeddings have a job
 
@@ -304,3 +304,17 @@ Each entry records the context, the options, the panel views that weighed in, th
 **Decision.** Vercel for the web app, Fly.io for the coach container (embedding model baked in), Supabase cloud for Postgres and Auth.
 
 **Consequences.** Three providers to configure; local development stays `supabase start` plus `docker compose up`.
+
+## D17. Database: the coach is the only writer of scores
+
+**Context.** The prototype wrote to every table with the service-role key and let the browser submit attempts. Scores need to be trustworthy, and anonymous users must be able to practise.
+
+**Options considered.**
+
+- Users insert their own attempts, the coach writes evaluations
+- The coach writes both attempts and evaluations through a dedicated role
+- The coach uses the secret (service-role) key
+
+**Decision.** Users can only read their own attempts and evaluations, update whitelisted profile columns, and give feedback on their own evaluations. A `salesly_coach` role (no login in migrations, no RLS bypass) is the only writer of attempts and evaluations, with column-level grants and its own policies. Every coach policy on user data is scoped to the user the coach names per transaction (`app.user_id`), so a coach query missing its user filter returns nothing instead of another user's answers. Reference answers and grading telemetry are not readable by users; `get_reference_answer()` reveals a reference answer only after an evaluated attempt on that scenario. A composite foreign key keeps retry chains within one user and one scenario, and `delete_my_account()` cascades every user row away. Snapshot tests pin every grant, policy and executable function. pgTAP tests in CI prove each rule and fail if a table ever lacks RLS or a policy.
+
+**Consequences.** Every answer goes through the coach, even when grading fails (status `failed`). The coach's password is set per environment; the local one lives in `supabase/seed.sql`. Scenario data is generated into an upsert migration from `supabase/data`; once applied to a hosted project, data changes go into a new migration.

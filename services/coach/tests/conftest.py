@@ -26,6 +26,7 @@ def settings() -> Settings:
         supabase_url="http://127.0.0.1:54321",
         llm_api_key=SecretStr("test-key"),
         daily_attempt_limit=2,
+        global_daily_attempt_limit=3,
     )
 
 

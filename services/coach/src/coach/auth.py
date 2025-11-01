@@ -45,7 +45,9 @@ class TokenVerifier:
     def from_settings(cls, settings: Settings) -> "TokenVerifier":
         key_set = jwt.PyJWKClient(
             f"{settings.supabase_issuer}/.well-known/jwks.json",
-            cache_keys=True,
+            # No per-key cache: it never expires, so a key revoked upstream would stay trusted.
+            # Keys are read from the cached set, which is refetched every lifespan seconds.
+            cache_keys=False,
             lifespan=600,
             timeout=5,
         )
