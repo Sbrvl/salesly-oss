@@ -11,7 +11,7 @@ export function UpNext({
   pick: NextPick
   heading?: string
 }) {
-  const { scenario, reason } = pick
+  const { scenario, reason, note } = pick
   return (
     <section
       aria-labelledby="up-next-heading"
@@ -27,7 +27,10 @@ export function UpNext({
           <h2 id="up-next-heading" className="text-micro text-muted font-mono uppercase">
             {heading}
           </h2>
-          <p className="text-body text-fg font-medium">{scenario.title}</p>
+          <p className="text-body-lg text-fg font-semibold">{scenario.title}</p>
+          {scenario.buyer_persona && (
+            <p className="text-small text-muted">On the line: {scenario.buyer_persona}</p>
+          )}
           <p className="text-small text-muted flex flex-wrap items-center gap-1.5">
             <span>Why this one:</span>
             {reason.split(' · ').map((part) => (
@@ -39,6 +42,7 @@ export function UpNext({
               </span>
             ))}
           </p>
+          {note && <p className="text-small text-muted">{note}</p>}
         </div>
       </div>
       <Button asChild>
