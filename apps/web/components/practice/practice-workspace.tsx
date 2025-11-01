@@ -9,7 +9,13 @@ import { StageStatus } from '@/components/feedback/stage-status'
 import { useAttemptStream } from '@/hooks/use-attempt-stream'
 import { useDraft } from '@/hooks/use-draft'
 import type { Draft } from '@/lib/drafts'
-import type { RubricCriterion } from '@/lib/feedback/reducer'
+import type { EvaluationView } from '@/lib/feedback/events'
+import { attemptError } from '@/lib/feedback/errors'
+import {
+  feedbackFromEvaluation,
+  initialFeedback,
+  type RubricCriterion,
+} from '@/lib/feedback/reducer'
 import { answerForCoach, wordsNeeded, type AttemptRequest } from '@/lib/schemas'
 import { cn } from '@/lib/utils'
 import type { SpeechMetrics } from '@/lib/speech'
@@ -29,6 +35,7 @@ export function PracticeWorkspace({
   isGuest,
   restored,
   resumed,
+  interrupted,
   round,
 }: {
   scenario: WorkspaceScenario
@@ -38,13 +45,21 @@ export function PracticeWorkspace({
   maxChars: number
   isGuest: boolean
   /** An answer still grading when the page loaded: its feedback is replayed, never asked again. */
-  resumed?: { attemptId: string; request: AttemptRequest }
+  resumed?: { attemptId: string; request: AttemptRequest; evaluation?: EvaluationView }
+  /** The answer in `restored` was cut off before grading: say so, and offer to send it again. */
+  interrupted?: boolean
   /** In a round each moment is graded once, so retries give way to the next moment. */
   round?: { id: string; next: React.ReactNode }
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { state, submit, resume, reset } = useAttemptStream()
+  const { state, submit, resume, reset } = useAttemptStream(
+    resumed?.evaluation
+      ? feedbackFromEvaluation(resumed.evaluation)
+      : interrupted
+        ? { ...initialFeedback, phase: 'failed', error: attemptError('interrupted') }
+        : initialFeedback,
+  )
   const { draft, update, clear } = useDraft(scenario.id, restored)
   const defaultMode: AnswerMode = voiceEnabled ? 'voice' : 'text'
   const [mode, setMode] = useState<AnswerMode>(defaultMode)
@@ -68,9 +83,18 @@ export function PracticeWorkspace({
   }, [])
 
   useEffect(() => {
-    if (resumed) void resume(resumed.attemptId)
+    if (resumed && !resumed.evaluation) void resume(resumed.attemptId)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
   }, [])
+
+  // The attempt's id goes in the URL (no navigation), so a reload can reconnect to its grading.
+  useEffect(() => {
+    if (round || !state.attemptId || phase !== 'streaming') return
+    const url = `${pathname}?attempt=${state.attemptId}`
+    if (window.location.pathname + window.location.search !== url) {
+      window.history.replaceState(null, '', url)
+    }
+  }, [round, state.attemptId, phase, pathname])
 
   // Grading runs elsewhere (another server, or after a restart): the stored row will settle it.
   useEffect(() => {

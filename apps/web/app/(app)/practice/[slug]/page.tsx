@@ -13,7 +13,7 @@ import { MAX_ANSWER_CHARS, rubricCriteriaSchema } from '@/lib/schemas'
 
 type Props = {
   params: Promise<{ slug: string }>
-  searchParams: Promise<{ retry?: string | string[] }>
+  searchParams: Promise<{ retry?: string | string[]; attempt?: string | string[] }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -23,12 +23,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ScenarioPage({ params, searchParams }: Props) {
   const { auth } = await requirePersonalised()
-  const { retry } = await searchParams
-  const [scenario, config, retried] = await Promise.all([
+  const { retry, attempt } = await searchParams
+  const [scenario, config, retried, shown] = await Promise.all([
     getScenario((await params).slug),
     getAccessToken(auth).then(fetchCoachConfig),
     // The answer comes from the database under RLS, never from the URL.
     typeof retry === 'string' ? getAttempt(retry) : null,
+    // ?attempt= is set when an answer is sent, so a reload finds its grading again.
+    typeof attempt === 'string' ? getAttempt(attempt) : null,
   ])
   if (!scenario) notFound()
   if (scenario.archived_at) {
@@ -45,22 +47,47 @@ export default async function ScenarioPage({ params, searchParams }: Props) {
       />
     )
   }
-  const restored =
-    retried && retried.scenario.id === scenario.id && retried.status === 'failed'
+  const own = shown?.scenario.id === scenario.id ? shown : null
+  const failed =
+    own?.status === 'failed'
+      ? own
+      : retried?.scenario.id === scenario.id && retried.status === 'failed'
+        ? retried
+        : null
+  const restored = failed
+    ? {
+        answer: failed.answer,
+        // A follow-up keeps the buyer's line it answered; a first answer re-reads the scenario's.
+        ...(failed.parent ? { prompt: failed.prompt, parentAttemptId: failed.parent.id } : {}),
+      }
+    : undefined
+  // Still grading or graded: shown as it is, never offered as a fresh answer box.
+  const resumed =
+    own && own.status !== 'failed'
       ? {
-          answer: retried.answer,
-          // A follow-up keeps the buyer's line it answered; a first answer re-reads the scenario's.
-          ...(retried.parent ? { prompt: retried.prompt, parentAttemptId: retried.parent.id } : {}),
+          attemptId: own.id,
+          request: {
+            scenario_id: scenario.id,
+            answer: own.answer,
+            ...(own.parent ? { prompt: own.prompt, parent_attempt_id: own.parent.id } : {}),
+            ...(own.mode === 'voice' && own.speech
+              ? { mode: 'voice' as const, speech: own.speech }
+              : { mode: 'text' as const }),
+          },
+          ...(own.status === 'evaluated' && own.evaluation ? { evaluation: own.evaluation } : {}),
         }
       : undefined
 
   return (
     <PracticeWorkspace
       // A new scenario starts a fresh workspace rather than reusing the previous one's state.
-      key={scenario.id}
+      // Remounts when the shown attempt settles, so a stored score replaces the waiting state.
+      key={`${scenario.id}:${own?.status ?? ''}`}
       scenario={toWorkspaceScenario(scenario)}
       criteria={rubricCriteriaSchema.parse(scenario.rubric)}
       restored={restored}
+      resumed={resumed}
+      interrupted={own?.status === 'failed'}
       voiceEnabled={config?.voice_enabled ?? false}
       isGuest={auth.isAnonymous}
       maxChars={Math.min(config?.max_answer_chars ?? MAX_ANSWER_CHARS, MAX_ANSWER_CHARS)}

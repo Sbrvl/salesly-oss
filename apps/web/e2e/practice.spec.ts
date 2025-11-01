@@ -229,3 +229,27 @@ test('starting a round with one open warns first, and the old one reads as ended
   await page.goto('/history')
   await expect(page.getByRole('region', { name: 'Random rounds' })).toContainText('Round ended')
 })
+
+test('reloading a scenario mid-grading reconnects to the same attempt', async ({ page }) => {
+  // "second look" makes the mock regrade after a pause, so the reload lands mid-grading.
+  await submitAnswer(
+    page,
+    'Let me take a second look at your usage before we talk price. Platform teams like yours set a hard cap per project.',
+  )
+  const status = page.getByRole('region', { name: 'Feedback' }).getByRole('status')
+  await expect(status).toHaveText(/Taking a second look/)
+  await expect(page).toHaveURL(/\?attempt=[0-9a-f-]{36}$/)
+  await page.reload()
+
+  await expect(status).toHaveText(/Feedback ready/, { timeout: 30_000 })
+  await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveCount(0)
+  // A later reload shows the stored feedback rather than an empty answer box.
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Feedback' }).getByText(/\/\s*100/)).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveCount(0)
+
+  // One attempt, not two.
+  await page.goto('/history')
+  await expect(page.getByRole('table', { name: 'Attempts' })).toContainText('1 attempt')
+  await expect(page.getByRole('table', { name: 'Attempts' })).not.toContainText('2 attempts')
+})
