@@ -120,7 +120,7 @@ async def test_still_unsupported_after_regrade_counts_as_missing(
     events, repository, attempt_id = await run(scenario, make_models(fabricated, again))
 
     discover = next(c for c in repository.evaluations[attempt_id].criteria if c.id == "discover")
-    assert (discover.level, discover.supported, discover.evidence) == (Level.STRONG, False, [])
+    assert (discover.level, discover.supported, discover.evidence) == (Level.MISSING, False, [])
     assert of(events, "score") == [{"score": 40}]  # (2 + 0 + 4) / 15
     assert [s["stage"] for s in of(events, "stage")].count("regrading") == 1
 

@@ -6,15 +6,15 @@ from coach.scoring import compute_score, is_supported
 QUOTE = Evidence(quote="a quote", start=0, end=7)
 
 
-def result(level: Level, weight: float = 1, *, supported: bool = True) -> CriterionResult:
+def result(level: Level, weight: float = 1) -> CriterionResult:
     return CriterionResult(
         id=f"c{weight}{level}",
         label="label",
         weight=weight,
         level=level,
-        evidence=[QUOTE] if supported else [],
+        evidence=[QUOTE],
         rationale="",
-        supported=supported,
+        supported=True,
     )
 
 
@@ -30,11 +30,6 @@ def test_weighted_mean_of_levels() -> None:
 
 def test_rounds_half_up() -> None:
     assert compute_score([result(Level.STRONG, 5), result(Level.MISSING, 3)], 0) == 63  # 62.5
-
-
-def test_unsupported_criterion_counts_as_missing() -> None:
-    criteria = [result(Level.STRONG), result(Level.STRONG, supported=False)]
-    assert compute_score(criteria, 0) == 50
 
 
 @pytest.mark.parametrize(("hits", "expected"), [(0, 100), (1, 90), (3, 70), (5, 70)])

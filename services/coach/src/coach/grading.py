@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from coach.domain import CriterionResult, Level, RedFlagHit, Rubric
 from coach.evidence import verify_quotes
-from coach.scoring import effective_level, is_supported
+from coach.scoring import is_supported
 
 UNGRADED_RATIONALE = "The grader returned no grade for this criterion."
 MAX_FOLLOW_UPS = 3
@@ -45,17 +45,18 @@ def verify_criteria(
     results = []
     for criterion in rubric.criteria:
         grade = grades.get(criterion.id)
-        level = grade.level if grade else Level.MISSING
+        claimed = grade.level if grade else Level.MISSING
         evidence = verify_quotes(grade.quotes, answer) if grade else []
+        supported = is_supported(claimed, len(evidence))
         results.append(
             CriterionResult(
                 id=criterion.id,
                 label=criterion.label,
                 weight=criterion.weight,
-                level=level,
+                level=claimed if supported else Level.MISSING,
                 evidence=evidence,
                 rationale=grade.rationale if grade else UNGRADED_RATIONALE,
-                supported=is_supported(level, len(evidence)),
+                supported=supported,
             )
         )
     return results
@@ -81,8 +82,8 @@ def unsupported_ids(criteria: Sequence[CriterionResult]) -> list[str]:
 
 
 def weakest(criteria: Sequence[CriterionResult], count: int = 2) -> list[CriterionResult]:
-    """Lowest effective level first; heavier criteria first among equals."""
-    return sorted(criteria, key=lambda c: (effective_level(c), -c.weight))[:count]
+    """Lowest level first; heavier criteria first among equals."""
+    return sorted(criteria, key=lambda c: (c.level, -c.weight))[:count]
 
 
 def clean_follow_ups(follow_ups: FollowUpSet) -> list[str]:

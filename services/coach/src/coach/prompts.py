@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from coach.domain import Criterion, CriterionResult, Profile, Scenario
-from coach.scoring import effective_level
 
 PROMPT_VERSION = "v1"
 
@@ -130,7 +129,7 @@ def _graded_lines(criteria: Sequence[CriterionResult]) -> str:
     lines = []
     for result in criteria:
         quotes = "; ".join(f'"{evidence.quote}"' for evidence in result.evidence) or "no evidence"
-        lines.append(f"- {result.label}: {effective_level(result).name.lower()} ({quotes})")
+        lines.append(f"- {result.label}: {result.level.name.lower()} ({quotes})")
     return "\n".join(lines)
 
 
