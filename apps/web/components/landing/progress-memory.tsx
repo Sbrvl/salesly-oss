@@ -5,7 +5,7 @@ import { SectionHeading } from './section-heading'
 
 const skills: { name: string; before: Level; after: Level }[] = [
   { name: 'Discovery', before: 1, after: 3 },
-  { name: 'Handling price', before: 2, after: 2 },
+  { name: 'Pricing pushback', before: 2, after: 2 },
   { name: 'Backing claims', before: 1, after: 1 },
 ]
 
@@ -28,8 +28,8 @@ export function ProgressMemory() {
             <div className="grid gap-1">
               <p className="text-micro text-muted font-mono uppercase">Coach summary</p>
               <p className="text-body text-fg">
-                Last week you named the price before asking about their budget. This time you asked
-                first. Backing claims is still the gap: name one customer and a number.
+                Last week you defended the price before asking about their usage. This time you
+                asked first. Backing claims is still the gap: name one customer and a number.
               </p>
             </div>
             <table className="text-small w-full">

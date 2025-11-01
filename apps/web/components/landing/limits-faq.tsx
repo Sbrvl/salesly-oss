@@ -5,16 +5,24 @@ import { SectionHeading } from './section-heading'
 const limits = [
   ['No live call help', 'It does not listen to real calls or whisper lines to you during them.'],
   [
-    'No multi-turn roleplay yet',
-    'Each rep is one answer and one follow-up, not a full conversation.',
+    'One moment at a time, not a live roleplay yet',
+    'Each rep is one line from the buyer, your answer, and their next line to try. A full back-and-forth call is not built yet.',
   ],
   [
     'Not a replacement for people',
-    'It sharpens answers. A manager or a mock interviewer still matters.',
+    'It sharpens what you say. Call reviews with your manager and real calls still matter.',
   ],
 ]
 
 const faqs = [
+  [
+    'Who is it for?',
+    'SDRs and BDRs, account executives, sales engineers and founders selling technical products: software, AI models and APIs, data, security, developer tools and cloud.',
+  ],
+  [
+    'Does it know my product?',
+    'You give it a name and one line about what it does when you start. Scenarios put your product into the buyer’s lines; the rubric and the scoring never change with it.',
+  ],
   [
     'Do I need an account?',
     'No. Your first answer runs as a guest. Add an email afterwards if you want to keep your history.',
@@ -29,7 +37,7 @@ const faqs = [
   ],
   [
     'Do I have to use my voice?',
-    'No. Text works just as well. Voice adds pace, fillers and pauses, and the microphone is only requested when you choose it.',
+    'It is recommended, since these are phone calls, but not required: typing works too. Voice adds pace, fillers and pauses, and the microphone is only requested when you choose it.',
   ],
   [
     'Where does my data go?',

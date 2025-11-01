@@ -12,7 +12,7 @@ export function ClosingCta() {
         <Reveal className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 sm:px-8 lg:grid-cols-[1fr_auto] lg:py-24">
           <div className="grid justify-items-start gap-8">
             <h2 id="closing-title" className="text-display max-w-[20ch]">
-              Your next hard conversation is coming. Practise it first.
+              Your next call is already on the calendar. Practise it first.
             </h2>
             <Button asChild size="lg" variant="ink">
               <Link href="/onboarding">Try one answer, no sign-up</Link>

@@ -4,18 +4,18 @@ import { SectionHeading } from './section-heading'
 
 const steps = [
   {
-    title: 'Pick a scenario',
-    body: 'A buyer pushing back on price, or an interviewer asking about a failure. Start with an easy one.',
+    title: 'Tell it what you sell',
+    body: 'Your product, in one line, and your role. Buyers on every call ask about it by name.',
     tone: 'bg-mint',
   },
   {
-    title: 'Answer in writing or out loud',
-    body: 'Type it, or speak it and also get your pace, filler words and long pauses.',
+    title: 'Take the moment',
+    body: 'A gatekeeper, a CISO’s security question, a usage-pricing pushback. Say it like you would on the call, or type it.',
     tone: 'bg-sky',
   },
   {
     title: 'Read the evidence',
-    body: 'Each criterion gets a level and the quotes that earned it, then a follow-up question to try again.',
+    body: 'Each criterion gets a level and the quotes that earned it, then the buyer’s next line to try.',
     tone: 'bg-peach',
   },
 ]
@@ -27,7 +27,7 @@ export function HowItWorks() {
         <SectionHeading
           id="how-title"
           eyebrow="How it works"
-          title="One answer, about five minutes."
+          title="One moment of the call, about five minutes."
         />
         <ol className="grid gap-4 md:grid-cols-3">
           {steps.map((step, index) => (

@@ -16,15 +16,16 @@ export function Hero() {
         <Pip className="absolute top-6 right-8 hidden size-20 lg:block" />
         <div className="mx-auto grid max-w-6xl gap-6 sm:px-8">
           <h1 id="hero-title" className="text-hero">
-            Practise the hard conversations.{' '}
+            Practise the tech sales call before you’re on it.{' '}
             <span className="mt-2 block text-[0.56em] leading-[1.1] tracking-[-0.02em]">
-              See <span className="swipe swipe-in [--swipe:oklch(1_0_0)]">exactly why</span> you
-              scored what you did.
+              See <span className="swipe swipe-in [--swipe:oklch(1_0_0)]">exactly why</span> each
+              answer scored what it did.
             </span>
           </h1>
           <p className="text-body-lg max-w-[52ch]">
-            Answer a sales objection or an interview question by text or voice. Every level comes
-            with the words from your answer that earned it, and a follow-up to try next.
+            A Head of Platform balks at usage pricing. A CISO wants your subprocessor list. Say what
+            you would say on the call, out loud or typed, and see the words that earned each level,
+            then the buyer’s next line to try.
           </p>
           <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">
             <Button asChild size="lg" variant="ink">

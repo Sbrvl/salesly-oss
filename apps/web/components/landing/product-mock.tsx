@@ -7,20 +7,20 @@ import type { Level } from '@/lib/levels'
 type Criterion = { id: string; name: string; level: Level; note: string }
 
 const criteria: Criterion[] = [
-  { id: 'ack', name: 'Acknowledges the concern', level: 3, note: 'Names the cost of switching.' },
-  { id: 'discover', name: 'Finds the real need', level: 3, note: 'Asks about their process.' },
-  { id: 'proof', name: 'Backs the claim', level: 1, note: 'No customer or source named.' },
+  { id: 'ack', name: 'Takes the risk seriously', level: 3, note: 'Names the bill shock.' },
+  { id: 'discover', name: 'Asks about their usage', level: 3, note: 'Asks for real volumes.' },
+  { id: 'proof', name: 'Backs the claim', level: 1, note: 'No customer or number named.' },
 ]
 
 // The answer as plain text and quoted spans; each quote is evidence for one criterion.
 const answer: (string | [string, string])[] = [
-  'That makes sense, ',
-  ['switching tools is a real cost and nobody wants to retrain a front desk', 'ack'],
+  'Fair, ',
+  ['a surprise inference bill is a real risk for a platform team', 'ack'],
   '. Can I ask ',
-  ['how your team handles no-shows today', 'discover'],
-  '? Clinics like yours ',
-  ['usually cut no-shows by about a fifth', 'proof'],
-  ' with automatic reminders. Worth 15 minutes to see if that holds for you?',
+  ['what your monthly token volume looks like today', 'discover'],
+  '? Teams like yours ',
+  ['usually land within ten percent of forecast', 'proof'],
+  ' once caps and alerts are on. Worth fifteen minutes on your numbers?',
 ]
 
 const indexOf = (id: string) => criteria.findIndex((criterion) => criterion.id === id)
@@ -65,7 +65,7 @@ export function ProductMock() {
     <figure className="border-border bg-surface shadow-overlay overflow-hidden rounded-lg border text-left">
       <div className="border-border bg-sunken flex items-center justify-between gap-3 border-b px-4 py-2.5 sm:px-5">
         <span className="text-micro text-muted truncate font-mono uppercase">
-          Sales · Objection · Easy
+          Pricing · AI · Head of Platform
         </span>
         <span className="text-small text-muted hidden sm:inline">Attempt 2</span>
       </div>
@@ -73,7 +73,9 @@ export function ProductMock() {
         <div className="border-border grid content-start gap-4 p-5 sm:p-6 md:border-r">
           <p className="text-small text-muted">
             They say:{' '}
-            <span className="text-fg">“We already use another tool and it works fine.”</span>
+            <span className="text-fg">
+              “Usage pricing scares me. One bad month and our inference bill doubles.”
+            </span>
           </p>
           <p className="text-body-lg text-fg">
             {answer.map((part) => {
@@ -98,7 +100,7 @@ export function ProductMock() {
           <div className="bg-accent-soft rounded-md p-3">
             <p className="text-micro text-accent-text font-mono uppercase">Try next</p>
             <p className="text-small text-fg mt-1">
-              Which clinic saw that drop, and over what period?
+              Which team landed within ten percent, and at what volume?
             </p>
           </div>
         </div>
@@ -133,8 +135,8 @@ export function ProductMock() {
         </div>
       </div>
       <figcaption className="sr-only">
-        An example report: an answer with three quotes, numbered 1 to 3. Each number matches the
-        criterion the quote earned a level for.
+        An example report for a pricing objection on a call about an AI API: an answer with three
+        quotes, numbered 1 to 3. Each number matches the criterion the quote earned a level for.
       </figcaption>
     </figure>
   )

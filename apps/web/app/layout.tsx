@@ -20,10 +20,18 @@ const display = Bricolage_Grotesque({
   display: 'swap',
 })
 
+const description =
+  'Practise the moments of a tech sales call, from the cold open to the close, out loud or typed, and get feedback backed by quotes from your own answer.'
+
 export const metadata: Metadata = {
   title: { default: 'Salesly', template: '%s · Salesly' },
-  description:
-    'Rehearse sales objections and interview questions by text or voice, and get feedback backed by quotes from your own answer.',
+  description,
+  openGraph: {
+    title: 'Salesly: practise the tech sales call before you’re on it',
+    description,
+    siteName: 'Salesly',
+    type: 'website',
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -10,7 +10,7 @@ import { ClosingCta, SiteFooter } from '@/components/landing/site-footer'
 import { SiteNav } from '@/components/landing/site-nav'
 
 export const metadata: Metadata = {
-  title: { absolute: 'Salesly: practise the hard conversations' },
+  title: { absolute: 'Salesly: practise the tech sales call before you’re on it' },
 }
 
 export default function LandingPage() {

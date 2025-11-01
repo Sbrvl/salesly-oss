@@ -6,15 +6,15 @@ import { SectionHeading } from './section-heading'
 const transcript: (string | { filler: string } | { pause: string })[] = [
   'So, ',
   { filler: 'um' },
-  ' the reminders go out on their own',
+  ' you set a hard cap per project',
   { pause: '1.8s' },
   ' and ',
   { filler: 'uh' },
-  ' most clinics, ',
+  ' most platform teams, ',
   { filler: 'you know' },
-  ', see fewer no-shows',
+  ', stay inside forecast',
   { pause: '2.1s' },
-  ' in the first month.',
+  ' from the first month.',
 ]
 
 const metrics = [
@@ -37,10 +37,14 @@ export function Delivery() {
   return (
     <section aria-labelledby="delivery-title">
       <Reveal className="mx-auto grid max-w-6xl gap-12 px-5 py-10 sm:px-8 lg:py-14">
-        <SectionHeading id="delivery-title" eyebrow="Voice" title="How you said it, not only what.">
+        <SectionHeading
+          id="delivery-title"
+          eyebrow="Voice"
+          title="On a call, how you say it counts."
+        >
           <p>
-            Answer out loud and you also get delivery: measured from the recording, so the numbers
-            are the same every time you look.
+            Say your answer like you would on the phone and you also get delivery: measured from the
+            recording, so the numbers are the same every time you look.
           </p>
         </SectionHeading>
         <div className="border-border bg-surface shadow-raised grid gap-8 rounded-lg border p-5 sm:p-8">
