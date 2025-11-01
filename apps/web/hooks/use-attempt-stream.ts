@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 import { attemptError, errorForStatus } from '@/lib/feedback/errors'
-import { feedbackReducer, initialFeedback } from '@/lib/feedback/reducer'
+import { feedbackReducer, initialFeedback, type FeedbackState } from '@/lib/feedback/reducer'
 import { createSseParser, toCoachEvent } from '@/lib/feedback/sse'
 import type { AttemptRequest } from '@/lib/schemas'
 
@@ -11,8 +11,8 @@ import type { AttemptRequest } from '@/lib/schemas'
  * feedback state. One request at a time: a second call while one is in flight is ignored. Leaving
  * the page closes the stream; the grading itself carries on in the coach.
  */
-export function useAttemptStream() {
-  const [state, dispatch] = useReducer(feedbackReducer, initialFeedback)
+export function useAttemptStream(initial: FeedbackState = initialFeedback) {
+  const [state, dispatch] = useReducer(feedbackReducer, initial)
   const inFlight = useRef<AbortController | null>(null)
 
   useEffect(() => () => inFlight.current?.abort(), [])

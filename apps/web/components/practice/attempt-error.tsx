@@ -56,6 +56,7 @@ export function AttemptErrorNotice({
       title={error.title}
       description={error.message}
       onRetry={retryable ? onRetry : undefined}
+      retryLabel={error.kind === 'interrupted' ? 'Try again with this answer' : undefined}
     />
   )
 }

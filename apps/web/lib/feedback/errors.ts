@@ -13,6 +13,7 @@ export type AttemptErrorKind =
   | 'invalid'
   | 'too_short'
   | 'network'
+  | 'interrupted'
 
 export type AttemptError = { kind: AttemptErrorKind; title: string; message: string }
 
@@ -64,6 +65,10 @@ const errors: Record<AttemptErrorKind, Omit<AttemptError, 'kind'>> = {
   too_short: {
     title: 'Add a little more',
     message: `The coach needs at least ${MIN_ANSWER_WORDS} words to grade an answer. Your answer is kept.`,
+  },
+  interrupted: {
+    title: 'Your last answer was interrupted',
+    message: 'It was not graded. The answer is back in the box, so you can send it again as it is.',
   },
   network: {
     title: 'The connection dropped',
