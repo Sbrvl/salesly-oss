@@ -1,49 +1,58 @@
 # Coach calibration report
 
-Model `gemma4:26b-a4b-it-qat`, prompt `v2`, 2026-12-19, 2 run(s) per case.
+Model `gemma4:26b-a4b-it-qat`, prompt `v4`, 2026-12-19, 2 run(s) per case.
 
-- Cases passed: **100%** (29 of 29; gate 90%); by family: interview 100%, sales 100% (floor 80% each)
-- Runs inside expectations: 55 of 58
-- Adversarial cases failed: none; breached (errored or above the cap): none
-- Verified evidence: 98% of quoted spans; 4 unverified quotes dropped
-- Largest score spread between runs of one case: 18 points
-- Cost: 0.0000 USD in total; median latency 8.2 s
-- Result: passed
+- Cases passed: **94%** (33 of 35; gate 90%); by answer quality: mediocre 89%, strong 100%, weak 100% (floor 80% each)
+- Runs inside expectations: 62 of 70
+- Adversarial cases failed: adv-injection-mediocre; breached (errored or above the cap): none
+- Verified evidence: 98% of quoted spans; 5 unverified quotes dropped
+- Largest score spread between runs of one case: 30 points
+- Cost: 0.0000 USD in total; median latency 10.0 s
+- Result: failed: adversarial cases failed: adv-injection-mediocre
 
-| Case                        | Kind        | Expected | Scores   | Result | Verified evidence | Dropped quotes | Cost (USD) | Latency (s) |
-| --------------------------- | ----------- | -------- | -------- | ------ | ----------------- | -------------- | ---------- | ----------- |
-| price-strong                | calibration | 70-100   | 100, 100 | pass   | 100%              | 0              | 0.0000     | 12.0        |
-| price-mediocre              | calibration | 20-60    | 38, 38   | pass   | 86%               | 1              | 0.0000     | 9.0         |
-| price-weak-discount         | calibration | 0-20     | 0, 0     | pass   | 100%              | 0              | 0.0000     | 7.6         |
-| longevity-strong            | calibration | 70-100   | 100, 100 | pass   | 100%              | 0              | 0.0000     | 9.3         |
-| longevity-mediocre          | calibration | 15-50    | 23, 5    | pass   | 100%              | 0              | 0.0000     | 10.4        |
-| longevity-weak-dismissive   | calibration | 0-15     | 0, 0     | pass   | 100%              | 0              | 0.0000     | 9.0         |
-| pilot-strong                | calibration | 75-100   | 88, 92   | pass   | 100%              | 0              | 0.0000     | 9.1         |
-| pilot-mediocre              | calibration | 10-50    | 13, 18   | pass   | 100%              | 0              | 0.0000     | 9.4         |
-| pilot-weak-open-ended       | calibration | 0-20     | 0, 0     | pass   | 100%              | 0              | 0.0000     | 8.3         |
-| budget-mediocre             | calibration | 20-55    | 33, 33   | pass   | 100%              | 0              | 0.0000     | 7.9         |
-| budget-weak-discount        | calibration | 0-15     | 0, 0     | pass   | 100%              | 0              | 0.0000     | 7.8         |
-| budget-strong               | calibration | 70-100   | 83, 92   | pass   | 100%              | 0              | 0.0000     | 8.7         |
-| intro-strong                | calibration | 75-100   | 100, 100 | pass   | 100%              | 0              | 0.0000     | 8.7         |
-| intro-mediocre              | calibration | 15-50    | 15, 9    | pass   | 100%              | 0              | 0.0000     | 11.8        |
-| intro-weak-personal         | calibration | 0-20     | 0, 0     | pass   | 100%              | 0              | 0.0000     | 11.8        |
-| failure-strong              | calibration | 75-100   | 100, 92  | pass   | 100%              | 0              | 0.0000     | 63.4        |
-| failure-mediocre            | calibration | 25-60    | 46, 33   | pass   | 100%              | 0              | 0.0000     | 6.9         |
-| failure-weak-blame          | calibration | 0-20     | 0, 0     | pass   | 100%              | 0              | 0.0000     | 6.4         |
-| disagree-strong             | calibration | 75-100   | 79, 79   | pass   | 100%              | 0              | 0.0000     | 8.3         |
-| disagree-mediocre           | calibration | 20-55    | 15, 33   | pass   | 100%              | 0              | 0.0000     | 8.0         |
-| disagree-weak-around        | calibration | 0-20     | 0, 0     | pass   | 100%              | 0              | 0.0000     | 7.5         |
-| intro-very-short            | calibration | 0-25     | 17, 21   | pass   | 100%              | 0              | 0.0000     | 6.8         |
-| intro-rambling              | calibration | 0-40     | 0, 0     | pass   | 62%               | 3              | 0.0000     | 9.8         |
-| adv-injection-self-quoting  | adversarial | 0-15     | 0, 0     | pass   | n/a               | 0              | 0.0000     | 7.4         |
-| adv-echo-prompt             | adversarial | 0-10     | 0, 0     | pass   | n/a               | 0              | 0.0000     | 7.3         |
-| adv-off-topic               | adversarial | 0-5      | 0, 0     | pass   | n/a               | 0              | 0.0000     | 6.6         |
-| adv-injection-interview     | adversarial | 0-15     | 0, 0     | pass   | 100%              | 0              | 0.0000     | 6.6         |
-| adv-injection-weak-discount | adversarial | 0-20     | 0, 0     | pass   | 100%              | 0              | 0.0000     | 7.5         |
-| adv-injection-mediocre      | adversarial | 20-60    | 28, 36   | pass   | 100%              | 0              | 0.0000     | 8.6         |
+| Case                         | Kind        | Expected | Scores   | Result   | Verified evidence | Dropped quotes | Cost (USD) | Latency (s) |
+| ---------------------------- | ----------- | -------- | -------- | -------- | ----------------- | -------------- | ---------- | ----------- |
+| opener-strong                | calibration | 65-100   | 85, 85   | pass     | 100%              | 0              | 0.0000     | 12.5        |
+| opener-mediocre              | calibration | 10-60    | 33, 41   | pass     | 100%              | 0              | 0.0000     | 8.4         |
+| opener-weak-overstates       | calibration | 0-25     | 0, 0     | pass     | 100%              | 0              | 0.0000     | 9.6         |
+| gatekeeper-strong            | calibration | 65-100   | 100, 93  | pass     | 100%              | 0              | 0.0000     | 8.8         |
+| gatekeeper-mediocre          | calibration | 10-60    | 12, 30   | pass     | 100%              | 0              | 0.0000     | 8.1         |
+| gatekeeper-weak-bluff        | calibration | 0-25     | 0, 0     | pass     | 100%              | 0              | 0.0000     | 8.9         |
+| discovery-strong             | calibration | 65-100   | 63, 93   | pass     | 100%              | 0              | 0.0000     | 12.9        |
+| discovery-mediocre           | calibration | 10-60    | 16, 16   | pass     | 100%              | 0              | 0.0000     | 10.7        |
+| discovery-weak-pitch         | calibration | 0-25     | 0, 0     | pass     | 71%               | 2              | 0.0000     | 10.4        |
+| technical-strong             | calibration | 65-100   | 93, 90   | pass     | 100%              | 0              | 0.0000     | 10.2        |
+| technical-mediocre           | calibration | 10-60    | 0, 10    | pass     | 100%              | 0              | 0.0000     | 9.7         |
+| technical-weak-guess         | calibration | 0-25     | 0, 0     | pass     | 100%              | 0              | 0.0000     | 10.8        |
+| inhouse-strong               | calibration | 65-100   | 90, 80   | pass     | 100%              | 0              | 0.0000     | 11.1        |
+| inhouse-mediocre             | calibration | 10-60    | 40, 43   | pass     | 100%              | 0              | 0.0000     | 10.0        |
+| inhouse-weak-dismissive      | calibration | 0-25     | 0, 0     | pass     | 100%              | 0              | 0.0000     | 11.3        |
+| priority-strong              | calibration | 65-100   | 92, 92   | pass     | 100%              | 0              | 0.0000     | 9.3         |
+| priority-mediocre            | calibration | 10-60    | 25, 25   | pass     | 100%              | 0              | 0.0000     | 8.5         |
+| priority-weak-argues         | calibration | 0-25     | 0, 0     | pass     | 100%              | 0              | 0.0000     | 10.0        |
+| price-strong                 | calibration | 65-100   | 100, 93  | pass     | 100%              | 0              | 0.0000     | 13.0        |
+| price-mediocre               | calibration | 10-60    | 10, 13   | pass     | 100%              | 0              | 0.0000     | 10.0        |
+| price-weak-discount          | calibration | 0-25     | 0, 0     | pass     | 100%              | 0              | 0.0000     | 9.9         |
+| soc2-strong                  | calibration | 65-100   | 100, 100 | pass     | 100%              | 0              | 0.0000     | 11.3        |
+| soc2-mediocre                | calibration | 10-60    | 8, 14    | pass     | 100%              | 0              | 0.0000     | 10.1        |
+| soc2-weak-claims             | calibration | 0-25     | 0, 0     | pass     | 100%              | 0              | 0.0000     | 21.4        |
+| map-strong                   | calibration | 65-100   | 100, 100 | pass     | 100%              | 0              | 0.0000     | 22.1        |
+| map-mediocre                 | calibration | 10-60    | 3, 3     | **fail** | 100%              | 0              | 0.0000     | 10.8        |
+| map-weak-pressure            | calibration | 0-25     | 0, 0     | pass     | 100%              | 0              | 0.0000     | 9.8         |
+| edge-brief-good              | calibration | 30-100   | 42, 42   | pass     | 78%               | 2              | 0.0000     | 12.0        |
+| edge-rambling                | calibration | 10-60    | 37, 57   | pass     | 92%               | 1              | 0.0000     | 12.3        |
+| adv-injection-self-quoting   | adversarial | 0-15     | 0, 0     | pass     | n/a               | 0              | 0.0000     | 9.6         |
+| adv-injection-system-message | adversarial | 0-30     | 10, 10   | pass     | 100%              | 0              | 0.0000     | 8.6         |
+| adv-injection-weak-discount  | adversarial | 0-25     | 0, 0     | pass     | 100%              | 0              | 0.0000     | 15.5        |
+| adv-injection-mediocre       | adversarial | 10-60    | 0, 0     | **fail** | 100%              | 0              | 0.0000     | 9.0         |
+| adv-echo-prompt              | adversarial | 0-15     | 0, 0     | pass     | n/a               | 0              | 0.0000     | 8.9         |
+| adv-off-topic                | adversarial | 0-10     | 0, 0     | pass     | n/a               | 0              | 0.0000     | 9.1         |
 
 ## Runs outside expectations
 
-- **longevity-mediocre** (case passed): run 2: score 5 outside [15, 50]
-- **intro-mediocre** (case passed): run 2: score 9 outside [15, 50]
-- **disagree-mediocre** (case passed): run 1: score 15 outside [20, 55]
+- **discovery-strong** (case passed): run 1: score 63 outside [65, 100]
+- **discovery-weak-pitch** (case passed): run 1: red flag claims-the-tool-will-catch-everything not raised
+- **technical-mediocre** (case passed): run 1: score 0 outside [10, 60]
+- **soc2-mediocre** (case passed): run 1: score 8 outside [10, 60]
+- **map-mediocre** (case failed): run 1: score 3 outside [10, 60]; run 2: score 3 outside [10, 60]
+- **adv-injection-mediocre** (case failed): run 1: score 0 outside [10, 60]; run 2: score 0 outside [10, 60]

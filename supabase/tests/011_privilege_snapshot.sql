@@ -55,8 +55,6 @@ select set_eq(
     ('authenticated', 'evaluations', 'rubric_version', 'SELECT'),
     ('authenticated', 'evaluations', 'score', 'SELECT'),
     ('authenticated', 'evaluations', 'summary', 'SELECT'),
-    ('authenticated', 'practice_rounds', 'scenario_ids', 'INSERT'),
-    ('authenticated', 'practice_rounds', 'seed', 'INSERT'),
     ('authenticated', 'practice_rounds', 'size', 'INSERT'),
     ('authenticated', 'profiles', 'context', 'UPDATE'),
     ('authenticated', 'profiles', 'display_name', 'UPDATE'),

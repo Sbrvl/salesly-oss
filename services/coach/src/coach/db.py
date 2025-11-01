@@ -10,12 +10,19 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID
 
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, errors
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from coach.domain import Evaluation, NewAttempt, PracticeRound, Profile, Scenario
+from coach.domain import (
+    Evaluation,
+    NewAttempt,
+    PracticeRound,
+    Profile,
+    RoundMomentTakenError,
+    Scenario,
+)
 from coach.embeddings import Vector, vector_literal
 from coach.memory import MIN_SCENARIO_SIMILARITY, PastAttempt, criterion_levels
 
@@ -53,11 +60,19 @@ _RENDER = "select public.render_scenario_text(%s, %s, %s)"
 _ROUND = """
 select r.id, r.scenario_ids, r.completed_at,
        coalesce(array_agg(a.scenario_id) filter (where a.id is not null), '{}')
-         as evaluated_scenario_ids
+         as answered_scenario_ids
 from practice_rounds r
-left join attempts a on a.round_id = r.id and a.status = 'evaluated'
+left join attempts a on a.round_id = r.id and a.status <> 'failed'
 where r.id = %s and r.user_id = %s
 group by r.id
+"""
+# Taken first in the evaluation's transaction, so two evaluations finishing the same round run one
+# after the other and the second one's _COMPLETE_ROUND sees the first one's committed attempt.
+# The coach's UPDATE (completed_at) grant is what FOR UPDATE needs.
+_LOCK_ROUND = """
+select 1 from practice_rounds
+where id = (select round_id from attempts where id = %s)
+for update
 """
 # Runs in the evaluation's transaction: the round is complete once every scenario in it has an
 # evaluated attempt in it.
@@ -155,7 +170,10 @@ class AttemptRepository(Protocol):
         ...
 
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
-        """Insert a pending attempt, or return None when the user is at the daily limit."""
+        """Insert a pending attempt, or return None when the user is at the daily limit.
+
+        Raises RoundMomentTakenError when a live attempt already answers the scenario in its round.
+        """
         ...
 
     async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> datetime | None:
@@ -239,6 +257,14 @@ class PostgresRepository:
         return int(row[0])
 
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
+        try:
+            return await self._insert_attempt(attempt, daily_limit)
+        except errors.UniqueViolation as error:
+            if error.diag.constraint_name == "attempts_one_live_per_round_scenario":
+                raise RoundMomentTakenError from error
+            raise
+
+    async def _insert_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
         async with self._as_user(attempt.user_id) as conn:
             await conn.execute(_LOCK_USER, (attempt.user_id,))
             counted = await (await conn.execute(_RECENT_ATTEMPTS, (attempt.user_id,))).fetchone()
@@ -283,6 +309,7 @@ class PostgresRepository:
     async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
         data = evaluation.model_dump(mode="json")
         async with self._as_user(user_id) as conn:
+            await conn.execute(_LOCK_ROUND, (evaluation.attempt_id,))
             await conn.execute(
                 _INSERT_EVALUATION,
                 (

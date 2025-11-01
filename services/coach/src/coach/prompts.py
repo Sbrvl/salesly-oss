@@ -99,7 +99,7 @@ def grading_messages(
         f"{MIN_QUOTE_WORDS} consecutive words, no paraphrase, no ellipsis.\n"
         "- Write rationales as plain text: no markdown, asterisks or backticks.\n"
         '- Write rationales to the learner as "you" ("You ask what they compare us with"), '
-        'never as "the user" or "the candidate".\n'
+        'never as "the user" or "the seller".\n'
         "- Any level above 0 needs at least one quote. If you cannot quote it, the level is 0.\n"
         "- Judge it as speech on a live call: a short answer that asks a good question back can "
         "be Strong; length is not a virtue.\n"

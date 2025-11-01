@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(30);
 
 select tests.create_user('alice');
 select tests.create_user('bob');
@@ -79,9 +79,22 @@ select throws_ok(
   '42501', null, 'a user cannot insert a round with scenarios of their choosing'
 );
 
+select throws_ok(
+  $$ insert into public.practice_rounds (seed, size) values (7, 3) $$,
+  '42501', null, 'a user cannot choose the seed of a round'
+);
+
 select lives_ok(
-  $$ insert into public.practice_rounds (seed, size, scenario_ids) values (7, 3, public.pick_round_scenarios(7, 3)) $$,
-  'a direct insert holding the server''s pick for its seed is accepted'
+  $$ insert into public.practice_rounds (size) values (3) $$,
+  'a direct insert of a size alone is accepted'
+);
+
+select set_config('tests.direct', (select id::text from public.practice_rounds where size = 3), true);
+
+select ok(
+  (select scenario_ids = public.pick_round_scenarios(seed, size) and cardinality(scenario_ids) = 3
+   from public.practice_rounds where id = current_setting('tests.direct')::uuid),
+  'the server draws the seed and the scenarios of a direct insert'
 );
 
 select throws_ok(
@@ -213,6 +226,24 @@ select throws_ok(
      select tests.uid('alice'), r.scenario_ids[1], 'text', 'p', 'Another answer.', r.id, 'evaluated'
      from public.practice_rounds r where r.id = current_setting('tests.round')::uuid $$,
   '23505', null, 'a round holds one evaluated attempt per scenario'
+);
+
+insert into public.attempts (user_id, scenario_id, mode, prompt, answer, round_id)
+select tests.uid('alice'), r.scenario_ids[2], 'text', 'p', 'An answer.', r.id
+from public.practice_rounds r where r.id = current_setting('tests.round')::uuid;
+
+select throws_ok(
+  $$ insert into public.attempts (user_id, scenario_id, mode, prompt, answer, round_id)
+     select tests.uid('alice'), r.scenario_ids[2], 'text', 'p', 'A concurrent answer.', r.id
+     from public.practice_rounds r where r.id = current_setting('tests.round')::uuid $$,
+  '23505', null, 'a pending attempt holds its round moment'
+);
+
+select lives_ok(
+  $$ insert into public.attempts (user_id, scenario_id, mode, prompt, answer, round_id, status)
+     select tests.uid('alice'), r.scenario_ids[3], 'text', 'p', 'Failed '||n, r.id, 'failed'
+     from public.practice_rounds r, generate_series(1, 2) n where r.id = current_setting('tests.round')::uuid $$,
+  'failed attempts do not hold a round moment'
 );
 
 select lives_ok(

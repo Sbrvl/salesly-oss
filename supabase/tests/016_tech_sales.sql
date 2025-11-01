@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(31);
 
 select tests.create_user('alice');
 
@@ -162,6 +162,40 @@ select throws_ok(
 select throws_ok(
   $$ update public.profiles set product_name = repeat('n', 61) where id = tests.uid('alice') $$,
   '23514', null, 'a product name is at most 60 characters'
+);
+
+select throws_ok(
+  $$ update public.profiles set product_name = 'ab' || repeat(' ', 100) where id = tests.uid('alice') $$,
+  '23514', null, 'a product name cannot pass the length limit by padding'
+);
+
+select throws_ok(
+  $$ update public.profiles set product_summary = ' A vector database for search' where id = tests.uid('alice') $$,
+  '23514', null, 'a product summary is stored trimmed'
+);
+
+select throws_ok(
+  $$ update public.profiles set role_title = repeat('r', 61) where id = tests.uid('alice') $$,
+  '23514', null, 'a role title is at most 60 characters'
+);
+
+select throws_ok(
+  $$ update public.profiles set role_title = E'Account\nexecutive' where id = tests.uid('alice') $$,
+  '23514', null, 'a role title cannot hold control characters'
+);
+
+reset role;
+select set_config('tests.answered', (
+  select slug from public.scenarios
+  where archived_at is null and reference_answer like '%{product}%' order by slug limit 1
+), true);
+select tests.create_attempt(tests.uid('alice'), 70::smallint, now(), current_setting('tests.answered'));
+select tests.authenticate_as('alice');
+
+select ok(
+  (select r like '%Northwind%' and r !~ '[{}]' from public.get_reference_answer(
+     (select id from public.scenarios where slug = current_setting('tests.answered'))) r),
+  'the reference answer is rendered with the caller''s product'
 );
 
 select tests.authenticate_as_coach('alice');

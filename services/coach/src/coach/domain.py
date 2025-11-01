@@ -86,8 +86,13 @@ class Profile(BaseModel):
 class PracticeRound(BaseModel):
     id: UUID
     scenario_ids: list[UUID]
-    evaluated_scenario_ids: list[UUID]
+    # Scenarios with a pending or evaluated attempt in this round; a failed one frees its moment.
+    answered_scenario_ids: list[UUID]
     completed_at: datetime | None
+
+
+class RoundMomentTakenError(Exception):
+    """Another live attempt already answers this scenario in this round."""
 
 
 class Evidence(BaseModel):
