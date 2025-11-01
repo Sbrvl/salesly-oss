@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { Constants } from './database.types'
+import { speechMetricsSchema } from './speech'
 
 const practiceKinds = Constants.public.Enums.scenario_kind
 
@@ -33,15 +34,40 @@ export const scoreFeedbackSchema = z.object({
 })
 export type ScoreFeedbackInput = z.input<typeof scoreFeedbackSchema>
 
+/** Shortest answer the coach grades (MIN_ANSWER_WORDS in the coach); shorter ones get a 422. */
+export const MIN_ANSWER_WORDS = 12
+
+/** Words still missing before an answer can be graded; words are split on whitespace, as the coach does. */
+export function wordsNeeded(answer: string): number {
+  const words = answer.split(/\s+/).filter(Boolean).length
+  return Math.max(0, MIN_ANSWER_WORDS - words)
+}
+
+/** The answer as the coach stores and measures it: NFC, otherwise exactly as typed. */
+export const answerForCoach = (answer: string) => answer.normalize('NFC')
+
+/** Longest answer the database accepts; the coach may set a lower limit in its config. */
+export const MAX_ANSWER_CHARS = 6000
+
 /** Body of POST /api/attempts, forwarded to the coach's POST /v1/attempts. */
-export const attemptRequestSchema = z.strictObject({
-  scenario_id: z.uuid(),
-  mode: z.enum(Constants.public.Enums.answer_mode),
-  answer: z.string().trim().min(1).max(4000),
-  speech: z.record(z.string(), z.unknown()).optional(),
-  prompt: z.string().trim().min(1).max(2000).optional(),
-  parent_attempt_id: z.uuid().optional(),
-})
+export const attemptRequestSchema = z
+  .strictObject({
+    scenario_id: z.uuid(),
+    mode: z.enum(Constants.public.Enums.answer_mode),
+    // Not trimmed: evidence offsets index the exact text the coach stores.
+    answer: z
+      .string()
+      .max(MAX_ANSWER_CHARS)
+      .refine((answer) => answer.trim().length > 0, 'must not be blank'),
+    speech: speechMetricsSchema.optional(),
+    prompt: z.string().trim().min(1).max(2000).optional(),
+    parent_attempt_id: z.uuid().optional(),
+  })
+  // The coach requires delivery metrics on voice answers and refuses them on text answers.
+  .refine(({ mode, speech }) => (mode === 'voice') === (speech !== undefined), {
+    path: ['speech'],
+    message: 'speech is required for voice answers and not allowed for text answers',
+  })
 export type AttemptRequest = z.infer<typeof attemptRequestSchema>
 
 /** Response of the coach's GET /v1/config (`CoachConfig` in services/coach/src/coach/api.py). */

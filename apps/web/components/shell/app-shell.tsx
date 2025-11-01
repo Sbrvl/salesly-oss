@@ -42,7 +42,11 @@ export function AppShell({
           <Sidebar user={user} collapsed={collapsed} />
           <div className="bg-bg md:border-border md:shadow-raised flex min-w-0 flex-1 flex-col overflow-hidden md:my-2 md:mr-2 md:rounded-lg md:border">
             <TopBar collapsed={collapsed} onToggleSidebar={toggleSidebar} />
-            <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto outline-none">
+            <main
+              id="main"
+              tabIndex={-1}
+              className="flex-1 [scrollbar-gutter:stable] overflow-y-auto outline-none"
+            >
               <div className="mx-auto w-full max-w-6xl px-6 py-8">{children}</div>
             </main>
           </div>

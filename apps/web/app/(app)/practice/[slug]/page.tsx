@@ -1,41 +1,58 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { PageHeader } from '@/components/page-header'
-import { DifficultyMeter } from '@/components/practice/difficulty-meter'
-import { Badge } from '@/components/ui/badge'
+import { z } from 'zod'
+import { PracticeWorkspace } from '@/components/practice/practice-workspace'
+import { getAccessToken, requireUser } from '@/lib/auth'
+import { fetchCoachConfig } from '@/lib/coach'
+import { getAttempt } from '@/lib/data/attempts'
 import { getScenario } from '@/lib/data/scenarios'
-import { kindLabels } from '@/lib/scenarios'
+import { MAX_ANSWER_CHARS } from '@/lib/schemas'
 
-type Props = { params: Promise<{ slug: string }> }
+type Props = {
+  params: Promise<{ slug: string }>
+  searchParams: Promise<{ retry?: string | string[] }>
+}
+
+const rubricCriteria = z
+  .object({ criteria: z.array(z.object({ id: z.string(), label: z.string() })) })
+  .transform(({ criteria }) => criteria.map(({ id, label }) => ({ id, label })))
+  .catch([])
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const scenario = await getScenario((await params).slug)
   return { title: scenario?.title ?? 'Scenario' }
 }
 
-export default async function ScenarioPage({ params }: Props) {
-  const scenario = await getScenario((await params).slug)
+export default async function ScenarioPage({ params, searchParams }: Props) {
+  const auth = await requireUser()
+  const { retry } = await searchParams
+  const [scenario, config, retried] = await Promise.all([
+    getScenario((await params).slug),
+    getAccessToken(auth).then(fetchCoachConfig),
+    // The answer comes from the database under RLS, never from the URL.
+    typeof retry === 'string' ? getAttempt(retry) : null,
+  ])
   if (!scenario) notFound()
+  const restored =
+    retried && retried.scenario.id === scenario.id && retried.status === 'failed'
+      ? {
+          answer: retried.answer,
+          ...(retried.prompt !== scenario.prompt ? { prompt: retried.prompt } : {}),
+          ...(retried.parent ? { parentAttemptId: retried.parent.id } : {}),
+        }
+      : undefined
+  const { id, slug, kind, title, topic, skill, difficulty, situation, prompt } = scenario
 
   return (
-    <article className="max-w-[68ch]">
-      <div className="mb-3 flex items-center gap-2">
-        <Badge>{kindLabels[scenario.kind]}</Badge>
-        <DifficultyMeter difficulty={scenario.difficulty} />
-      </div>
-      <PageHeader title={scenario.title} description={`${scenario.topic} · ${scenario.skill}`} />
-      <section aria-labelledby="situation" className="mb-8">
-        <h2 id="situation" className="text-micro text-muted mb-2 uppercase">
-          Situation
-        </h2>
-        <p className="text-body text-fg">{scenario.situation}</p>
-      </section>
-      <section aria-labelledby="prompt" className="bg-sunken rounded-lg p-5">
-        <h2 id="prompt" className="text-micro text-muted mb-2 uppercase">
-          {scenario.kind === 'sales' ? 'They say' : 'They ask'}
-        </h2>
-        <p className="text-h3 text-fg">{scenario.prompt}</p>
-      </section>
-    </article>
+    <PracticeWorkspace
+      // A new scenario starts a fresh workspace rather than reusing the previous one's state.
+      key={scenario.id}
+      scenario={{ id, slug, kind, title, topic, skill, difficulty, situation, prompt }}
+      criteria={rubricCriteria.parse(scenario.rubric)}
+      restored={restored}
+      voiceEnabled={config?.voice_enabled ?? false}
+      isGuest={auth.isAnonymous}
+      maxChars={Math.min(config?.max_answer_chars ?? MAX_ANSWER_CHARS, MAX_ANSWER_CHARS)}
+    />
   )
 }

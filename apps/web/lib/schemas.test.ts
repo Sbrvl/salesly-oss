@@ -6,7 +6,9 @@ import {
   escapeLike,
   profileSchema,
   scenarioFiltersSchema,
+  MIN_ANSWER_WORDS,
   scoreFeedbackSchema,
+  wordsNeeded,
 } from './schemas'
 
 const id = '6f1c5a4e-8f6b-4c1e-9d3a-2b7e4f0a9c11'
@@ -40,11 +42,11 @@ describe('profileSchema', () => {
 })
 
 describe('attemptRequestSchema', () => {
-  it('accepts a text answer', () => {
+  it('keeps a text answer exactly as typed, since evidence offsets index it', () => {
     expect(attemptRequestSchema.parse({ scenario_id: id, mode: 'text', answer: ' Hi ' })).toEqual({
       scenario_id: id,
       mode: 'text',
-      answer: 'Hi',
+      answer: ' Hi ',
     })
   })
 
@@ -60,9 +62,44 @@ describe('attemptRequestSchema', () => {
       attemptRequestSchema.safeParse({ scenario_id: id, mode: 'text', answer: '  ' }).success,
     ).toBe(false)
     expect(
-      attemptRequestSchema.safeParse({ scenario_id: id, mode: 'text', answer: 'a'.repeat(4001) })
+      attemptRequestSchema.safeParse({ scenario_id: id, mode: 'text', answer: 'a'.repeat(6001) })
         .success,
     ).toBe(false)
+  })
+})
+
+describe('attemptRequestSchema speech', () => {
+  const speech = {
+    word_count: 40,
+    speaking_seconds: 20,
+    words_per_minute: 120,
+    filler_count: 1,
+    fillers_per_100_words: 2.5,
+    fillers: { um: 1 },
+    long_pauses: [],
+    longest_monologue_seconds: 20,
+  }
+
+  it('requires delivery metrics on voice answers and refuses them on text answers', () => {
+    const base = { scenario_id: id, answer: 'Hi' }
+    expect(attemptRequestSchema.safeParse({ ...base, mode: 'voice', speech }).success).toBe(true)
+    expect(attemptRequestSchema.safeParse({ ...base, mode: 'voice' }).success).toBe(false)
+    expect(attemptRequestSchema.safeParse({ ...base, mode: 'text', speech }).success).toBe(false)
+  })
+})
+
+describe('coachConfigSchema', () => {
+  it('reads the coach config, including the cost as a decimal string', () => {
+    expect(
+      coachConfigSchema.parse({
+        grader_model: 'g',
+        coach_model: 'c',
+        voice_enabled: false,
+        daily_attempt_limit: 30,
+        max_answer_chars: 6000,
+        estimated_cost_usd_per_attempt: '0.0042',
+      }).estimated_cost_usd_per_attempt,
+    ).toBe(0.0042)
   })
 })
 
@@ -140,5 +177,18 @@ describe('coachConfigSchema', () => {
     expect(
       coachConfigSchema.safeParse({ ...body, estimated_cost_usd_per_attempt: 'free' }).success,
     ).toBe(false)
+  })
+})
+
+describe('wordsNeeded', () => {
+  it('counts the words still missing before the minimum', () => {
+    expect(MIN_ANSWER_WORDS).toBe(12)
+    expect(wordsNeeded('')).toBe(12)
+    expect(wordsNeeded('   ')).toBe(12)
+    expect(wordsNeeded('one  two\nthree\tfour')).toBe(8)
+  })
+  it('is zero at or past the minimum', () => {
+    expect(wordsNeeded(Array(12).fill('word').join(' '))).toBe(0)
+    expect(wordsNeeded(Array(40).fill('word').join(' '))).toBe(0)
   })
 })

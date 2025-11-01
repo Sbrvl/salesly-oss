@@ -10,6 +10,7 @@ select set_eq(
      where table_schema = 'public' and grantee in ('anon', 'authenticated', 'salesly_coach')
   $$,
   $$ values
+    ('authenticated', 'attempt_history', 'SELECT'),
     ('authenticated', 'attempts', 'SELECT'),
     ('authenticated', 'evaluation_feedback', 'SELECT'),
     ('authenticated', 'profiles', 'SELECT'),

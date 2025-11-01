@@ -28,7 +28,6 @@ export type Database = {
         Row: {
           answer: string
           created_at: string
-          embedding: string | null
           id: string
           mode: Database['public']['Enums']['answer_mode']
           parent_attempt_id: string | null
@@ -42,7 +41,6 @@ export type Database = {
         Insert: {
           answer: string
           created_at?: string
-          embedding?: string | null
           id?: string
           mode: Database['public']['Enums']['answer_mode']
           parent_attempt_id?: string | null
@@ -55,7 +53,6 @@ export type Database = {
         Update: {
           answer?: string
           created_at?: string
-          embedding?: string | null
           id?: string
           mode?: Database['public']['Enums']['answer_mode']
           parent_attempt_id?: string | null
@@ -66,6 +63,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: 'attempts_parent_attempt_id_user_id_scenario_id_fkey'
+            columns: ['parent_attempt_id', 'user_id', 'scenario_id']
+            isOneToOne: false
+            referencedRelation: 'attempt_history'
+            referencedColumns: ['id', 'user_id', 'scenario_id']
+          },
           {
             foreignKeyName: 'attempts_parent_attempt_id_user_id_scenario_id_fkey'
             columns: ['parent_attempt_id', 'user_id', 'scenario_id']
@@ -173,6 +177,13 @@ export type Database = {
             foreignKeyName: 'evaluations_attempt_id_fkey'
             columns: ['attempt_id']
             isOneToOne: true
+            referencedRelation: 'attempt_history'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'evaluations_attempt_id_fkey'
+            columns: ['attempt_id']
+            isOneToOne: true
             referencedRelation: 'attempts'
             referencedColumns: ['id']
           },
@@ -267,8 +278,69 @@ export type Database = {
         }
         Relationships: []
       }
+      usage_events: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
+      attempt_history: {
+        Row: {
+          created_at: string
+          id: string
+          is_first: boolean | null
+          levels: NonNullable<Json>
+          mode: Database['public']['Enums']['answer_mode']
+          parent_attempt_id: string | null
+          previous_score: number | null
+          scenario_id: string
+          score: number | null
+          status: Database['public']['Enums']['attempt_status']
+          user_id: string
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: 'attempts_parent_attempt_id_user_id_scenario_id_fkey'
+            columns: ['parent_attempt_id', 'user_id', 'scenario_id']
+            isOneToOne: false
+            referencedRelation: 'attempt_history'
+            referencedColumns: ['id', 'user_id', 'scenario_id']
+          },
+          {
+            foreignKeyName: 'attempts_parent_attempt_id_user_id_scenario_id_fkey'
+            columns: ['parent_attempt_id', 'user_id', 'scenario_id']
+            isOneToOne: false
+            referencedRelation: 'attempts'
+            referencedColumns: ['id', 'user_id', 'scenario_id']
+          },
+          {
+            foreignKeyName: 'attempts_scenario_id_fkey'
+            columns: ['scenario_id']
+            isOneToOne: false
+            referencedRelation: 'scenarios'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       skill_progress: {
         Row: {
           attempts: number
@@ -284,6 +356,7 @@ export type Database = {
       }
     }
     Functions: {
+      count_attempts_last_24h: { Args: Record<PropertyKey, never>; Returns: number }
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined }
       get_reference_answer: { Args: { p_scenario_id: string }; Returns: string }
     }

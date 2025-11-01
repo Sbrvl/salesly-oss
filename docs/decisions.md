@@ -349,3 +349,18 @@ Each entry records the context, the options, the panel views that weighed in, th
 **Decision.** The anonymous session is created by the `completeOnboarding` server action, at the end, so a visitor who leaves halfway leaves no empty account. It saves focus, role, context, weekly goal and `onboarded_at`, then opens the easiest scenario of the chosen kind, preferring one whose title, topic or skill shares words with the role (`/practice/<slug>?first=1`). The onboarding gate lives in the `(app)` layout. The hero report is HTML with linked quote and criterion hover. Instrument Serif is loaded by the landing page only; the app stays in Geist. Guests upgrade with `auth.updateUser({ email })` from a reusable `SaveProgressCard`; when email confirmation is off (local), the account is upgraded at once and the session is refreshed so it stops reading as a guest.
 
 **Consequences.** Anonymous sign-ins depend on Supabase's per-IP limit; add a CAPTCHA before a public launch. The workspace (PR 8) shows `SaveProgressCard` after the first evaluation and can respect `sessionStorage['salesly:save-progress-later']`.
+
+## D19. Practice workspace: the score comes last, evidence is the interface
+
+**Context.** PR 8 turns the coach's event stream into the main screen of the product. The panels asked for reasons before the number, two-way evidence hover, a retry loop that proves improvement, and no lost answers.
+
+**Options considered.**
+
+- Show the `score` event as soon as it arrives, or hold it until the evaluation is saved
+- Highlight evidence by searching for the quote text, or by the coach's offsets
+- History as a flat list by date, or grouped by scenario
+- A browser Supabase client for the stream, or the existing route-handler proxy
+
+**Decision.** The reducer keeps the score aside and reveals it only on `done: evaluated`, after every criterion, the coach note and the follow-ups, with a count-up that is skipped under reduced motion; a failed save never shows a number. Evidence uses the coach's offsets converted from code points (Python) to UTF-16 (JavaScript), and falls back to the quote text when they disagree. History groups by scenario by default so the change column compares like with like, with a flat view one click away and a side peek instead of navigation. The stream stays on the PR 7 proxy; no browser client ships. Drafts live in sessionStorage per scenario and are cleared only once an evaluation is saved. The weekly goal counts graded attempts in UTC weeks.
+
+**Consequences.** All stream logic is pure and unit-tested (parser, reducer, offsets, deltas, drafts, progress). A UTC week can end a few hours early or late for the user; a profile timezone fixes it when needed. Voice is wired end to end in the web app but was verified only up to the coach's 503 when speech-to-text is off.

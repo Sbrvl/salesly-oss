@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { attemptColumns, profileColumns, scenarioColumns } from './columns'
+import { attemptColumns, attemptListColumns, profileColumns, scenarioColumns } from './columns'
 
 const migrations = join(import.meta.dirname, '../../../../supabase/migrations')
 const sql = readdirSync(migrations)
@@ -38,6 +38,7 @@ describe('select projections', () => {
     ['profiles', profileColumns],
     ['scenarios', scenarioColumns],
     ['attempts', attemptColumns],
+    ['attempt_history', attemptListColumns],
   ])('%s only names columns granted to users', (table, select) => {
     expect(select).not.toContain('*')
     for (const [name, columns] of projection(table, select)) {
@@ -46,7 +47,7 @@ describe('select projections', () => {
     }
   })
 
-  it('keeps reference answers, embeddings and grading telemetry out', () => {
+  it('keeps reference answers, scenario embeddings and grading telemetry out', () => {
     for (const secret of ['reference_answer', 'embedding', 'trace_id', 'cost_usd', 'latency_ms']) {
       expect(scenarioColumns + attemptColumns).not.toContain(secret)
     }

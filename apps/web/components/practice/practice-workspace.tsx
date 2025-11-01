@@ -1,0 +1,205 @@
+'use client'
+
+import { usePathname } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
+import { FeedbackBody, type ParentSnapshot } from '@/components/feedback/feedback-body'
+import { HighlightProvider } from '@/components/feedback/highlight-context'
+import { SaveProgressCard, saveProgressLaterKey } from '@/components/save-progress-card'
+import { StageStatus } from '@/components/feedback/stage-status'
+import { useAttemptStream } from '@/hooks/use-attempt-stream'
+import { useDraft } from '@/hooks/use-draft'
+import type { Draft } from '@/lib/drafts'
+import type { RubricCriterion } from '@/lib/feedback/reducer'
+import { answerForCoach, wordsNeeded, type AttemptRequest } from '@/lib/schemas'
+import { cn } from '@/lib/utils'
+import type { SpeechMetrics } from '@/lib/speech'
+import { AnswerComposer } from './answer-composer'
+import { AttemptErrorNotice } from './attempt-error'
+import { GradingPreview } from './grading-preview'
+import { ModeSwitch, type AnswerMode } from './mode-switch'
+import { FollowUpPrompt, ScenarioHeader, type WorkspaceScenario } from './scenario-header'
+import { SubmittedAnswer } from './submitted-answer'
+import { VoiceRecorder } from './voice-recorder'
+
+export function PracticeWorkspace({
+  scenario,
+  criteria,
+  voiceEnabled,
+  maxChars,
+  isGuest,
+  restored,
+}: {
+  scenario: WorkspaceScenario
+  criteria: RubricCriterion[]
+  restored?: Draft
+  voiceEnabled: boolean
+  maxChars: number
+  isGuest: boolean
+}) {
+  const pathname = usePathname()
+  const { state, submit, reset } = useAttemptStream()
+  const { draft, update, clear } = useDraft(scenario.id, restored)
+  const [mode, setMode] = useState<AnswerMode>('text')
+  const [speech, setSpeech] = useState<SpeechMetrics | null>(null)
+  const [submitted, setSubmitted] = useState<AttemptRequest | null>(null)
+  const [parent, setParent] = useState<ParentSnapshot | null>(null)
+  const answerHeading = useRef<HTMLHeadingElement>(null)
+  const answerColumn = useRef<HTMLElement>(null)
+  const stickyFits = useFitsScrollport(answerColumn)
+
+  const { phase } = state
+  const showSaveProgress = useSaveProgressPrompt(isGuest && phase === 'evaluated')
+  const composing = phase === 'idle' || phase === 'failed'
+  const prompt = composing ? draft.prompt : submitted?.prompt
+
+  // The answer is in the draft now; drop ?retry so a reload does not overwrite later edits.
+  useEffect(() => {
+    if (restored) window.history.replaceState(null, '', pathname)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the restore
+  }, [])
+
+  // A graded answer is safe in the database, so its draft can go.
+  useEffect(() => {
+    if (phase === 'evaluated') clear()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clear is recreated each render
+  }, [phase])
+
+  function send() {
+    // Sent and shown as the same NFC text, so the coach's offsets index what is on screen.
+    const answer = answerForCoach(draft.answer)
+    if (wordsNeeded(answer) > 0 || !composing) return
+    const body: AttemptRequest = {
+      scenario_id: scenario.id,
+      answer,
+      ...(mode === 'voice' && speech ? { mode: 'voice', speech } : { mode: 'text' }),
+      ...(draft.prompt ? { prompt: draft.prompt } : {}),
+      ...(draft.parentAttemptId ? { parent_attempt_id: draft.parentAttemptId } : {}),
+    }
+    setSubmitted(body)
+    void submit(body)
+    requestAnimationFrame(() => answerHeading.current?.focus())
+  }
+
+  function startRetry(question?: string) {
+    if (!state.attemptId || !submitted) return
+    setParent({
+      attemptId: state.attemptId,
+      answer: submitted.answer,
+      score: state.score,
+      criteria: state.criteria,
+    })
+    reset()
+    setSubmitted(null)
+    setSpeech(null)
+    setMode('text')
+    clear({ answer: '', prompt: question, parentAttemptId: state.attemptId })
+    document.getElementById('main')?.scrollTo({ top: 0 })
+  }
+
+  return (
+    <HighlightProvider>
+      <div className="grid grid-cols-1 gap-8">
+        <ScenarioHeader
+          scenario={scenario}
+          compact={!composing || draft.answer.length > 0 || !!parent}
+        />
+        {prompt && <FollowUpPrompt question={prompt} kind={scenario.kind} />}
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
+          <section
+            ref={answerColumn}
+            aria-label="Your answer"
+            // Sticky keeps quotes beside their criteria; only when it fits, or its end is unreachable.
+            className={cn('grid gap-4', !composing && stickyFits && 'lg:sticky lg:top-6')}
+          >
+            {composing ? (
+              <>
+                {state.error && (
+                  <AttemptErrorNotice error={state.error} onRetry={send} returnTo={pathname} />
+                )}
+                <ModeSwitch
+                  mode={mode}
+                  onChange={(next) => {
+                    setMode(next)
+                    setSpeech(null)
+                  }}
+                  voiceEnabled={voiceEnabled}
+                />
+                {mode === 'voice' && !speech ? (
+                  <VoiceRecorder
+                    onTranscript={({ transcript, metrics }) => {
+                      setSpeech(metrics)
+                      update({ ...draft, answer: transcript })
+                    }}
+                  />
+                ) : (
+                  <AnswerComposer
+                    value={draft.answer}
+                    onChange={(answer) => update({ ...draft, answer })}
+                    onSubmit={send}
+                    maxChars={maxChars}
+                    busy={false}
+                    transcribed={mode === 'voice'}
+                  />
+                )}
+              </>
+            ) : (
+              submitted && (
+                <SubmittedAnswer
+                  ref={answerHeading}
+                  answer={submitted.answer}
+                  state={state}
+                  onRetry={() => startRetry()}
+                />
+              )
+            )}
+            {showSaveProgress && <SaveProgressCard />}
+          </section>
+          <section aria-label="Feedback" className="grid grid-cols-1 gap-3">
+            <StageStatus phase={phase} stage={state.stage} score={state.score} />
+            {composing ? (
+              <GradingPreview criteria={criteria.map(({ label }) => label)} />
+            ) : (
+              <FeedbackBody
+                live
+                state={state}
+                rubric={criteria}
+                answer={submitted?.answer ?? ''}
+                scenarioId={scenario.id}
+                speech={submitted?.speech}
+                parent={parent}
+                onAnswerFollowUp={startRetry}
+              />
+            )}
+          </section>
+        </div>
+      </div>
+    </HighlightProvider>
+  )
+}
+
+/** Whether an element, plus the sticky offset, fits the app's scroll container (`#main`). */
+function useFitsScrollport(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [fits, setFits] = useState(true)
+  useEffect(() => {
+    const element = ref.current
+    const scroller = document.getElementById('main')
+    if (!element || !scroller) return
+    const check = () => setFits(element.offsetHeight + 48 <= scroller.clientHeight)
+    const observer = new ResizeObserver(check)
+    observer.observe(element)
+    observer.observe(scroller)
+    return () => observer.disconnect()
+  }, [ref])
+  return fits
+}
+
+/** Guests see "Save your progress" after a graded answer, unless they chose Later this session. */
+function useSaveProgressPrompt(eligible: boolean): boolean {
+  const [dismissed, setDismissed] = useState(true)
+  useEffect(() => {
+    if (!eligible) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage exists only after mount
+    setDismissed(window.sessionStorage.getItem(saveProgressLaterKey) === '1')
+  }, [eligible])
+  return eligible && !dismissed
+}
