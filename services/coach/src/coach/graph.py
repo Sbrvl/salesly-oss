@@ -16,6 +16,7 @@ from enum import StrEnum
 from typing import Annotated, Literal, TypedDict
 from uuid import UUID
 
+import anyio
 import structlog
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
@@ -24,7 +25,6 @@ from langgraph.runtime import Runtime
 
 from coach.db import AttemptRepository
 from coach.domain import CriterionResult, Evaluation, RedFlagHit, Scenario, Usage
-from coach.embeddings import Embedder
 from coach.grading import (
     CriterionGrade,
     FollowUpSet,
@@ -38,13 +38,7 @@ from coach.grading import (
     weakest,
 )
 from coach.llm import LanguageModels, ModelRole
-from coach.memory import (
-    CANDIDATE_POOL,
-    PastAttempt,
-    ReferenceAnswer,
-    choose_memory,
-    useful_reference,
-)
+from coach.memory import MEMORY_SIZE, PastAttempt
 from coach.prompts import (
     PROMPT_VERSION,
     UserText,
@@ -53,6 +47,8 @@ from coach.prompts import (
     grading_messages,
 )
 from coach.scoring import compute_score
+
+RETRIEVAL_TIMEOUT_SECONDS = 2.0
 
 _log = structlog.get_logger()
 
@@ -72,7 +68,6 @@ class Stage(StrEnum):
 class GraphDeps:
     models: LanguageModels
     repository: AttemptRepository
-    embedder: Embedder
     grader_model: str
 
 
@@ -84,7 +79,6 @@ class EvaluationState(TypedDict, total=False):
     nonce: str
     started_at: float
     trace_id: str | None
-    reference: ReferenceAnswer | None
     memory: list[PastAttempt]
     grades: dict[str, CriterionGrade]
     red_flag_findings: list[RedFlagFinding]
@@ -121,38 +115,27 @@ def _emit_graded(scenario: Scenario, grades: dict[str, CriterionGrade]) -> None:
             )
 
 
-async def _recall(state: EvaluationState, deps: GraphDeps) -> EvaluationState:
-    scenario, attempt_id = state["scenario"], state["attempt_id"]
-    [vector] = await deps.embedder.embed([state["user_text"].answer])
-    await deps.repository.store_attempt_embedding(state["user_id"], attempt_id, vector)
-    reference = await deps.repository.closest_reference(vector, scenario.kind, scenario.id)
-    candidates = await deps.repository.recent_evaluated_attempts(
-        state["user_id"], scenario.id, attempt_id, CANDIDATE_POOL
-    )
-    return {
-        "reference": useful_reference(reference),
-        "memory": choose_memory(candidates, scenario.id),
-    }
-
-
 async def retrieve(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
-    """Memory makes feedback better but is never required: on failure, grade without it."""
+    """Memory makes feedback better but is never required: on failure or slowness, grade
+    without it."""
     _emit("stage", {"stage": Stage.RETRIEVING})
     try:
-        return await _recall(state, runtime.context)
+        with anyio.fail_after(RETRIEVAL_TIMEOUT_SECONDS):
+            memory = await runtime.context.repository.recent_evaluated_attempts(
+                state["user_id"], state["scenario"].id, state["attempt_id"], MEMORY_SIZE
+            )
     except Exception as error:  # noqa: BLE001  # degrade to grading without memory
         _log.warning(
             "retrieval_failed", attempt_id=str(state["attempt_id"]), error=type(error).__name__
         )
-        return {"reference": None, "memory": []}
+        return {"memory": []}
+    return {"memory": memory}
 
 
 async def grade(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
     _emit("stage", {"stage": Stage.GRADING})
     scenario = state["scenario"]
-    messages = grading_messages(
-        scenario, state["user_text"], state["nonce"], reference=state["reference"]
-    )
+    messages = grading_messages(scenario, state["user_text"], state["nonce"])
     completion = await runtime.context.models.structured(ModelRole.GRADER, messages, GradeReport)
     grades = grades_by_criterion(completion.value, scenario.rubric)
     _emit_graded(scenario, grades)
@@ -184,9 +167,7 @@ def after_verify(state: EvaluationState) -> Literal["regrade", "score"]:
 async def regrade(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
     _emit("stage", {"stage": Stage.REGRADING})
     scenario, ids = state["scenario"], unsupported_ids(state["criteria"])
-    messages = grading_messages(
-        scenario, state["user_text"], state["nonce"], regrade_ids=ids, reference=state["reference"]
-    )
+    messages = grading_messages(scenario, state["user_text"], state["nonce"], regrade_ids=ids)
     completion = await runtime.context.models.structured(ModelRole.GRADER, messages, GradeReport)
     regrades = {
         key: grade

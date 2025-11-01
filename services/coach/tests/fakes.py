@@ -17,7 +17,7 @@ from coach.domain import Evaluation, NewAttempt, Profile, Scenario, Usage
 from coach.embeddings import EMBEDDING_DIMENSIONS, Vector
 from coach.grading import FollowUpSet, GradeReport
 from coach.llm import Completion, ModelRole
-from coach.memory import PastAttempt, ReferenceAnswer
+from coach.memory import PastAttempt
 
 
 def text_attempt(user_id: UUID, scenario_id: UUID, answer: str = "An answer.") -> NewAttempt:
@@ -43,8 +43,6 @@ class FakeRepository:
     profiles: dict[UUID, Profile] = field(default_factory=dict)
     attempts: dict[UUID, StoredAttempt] = field(default_factory=dict)
     evaluations: dict[UUID, Evaluation] = field(default_factory=dict)
-    attempt_embeddings: dict[UUID, Vector] = field(default_factory=dict)
-    reference: ReferenceAnswer | None = None
     past_attempts: list[PastAttempt] = field(default_factory=list)
     retrieval_failure: Exception | None = None
 
@@ -87,22 +85,12 @@ class FakeRepository:
         if self.attempts[attempt_id].status == "pending":
             self.attempts[attempt_id].status = "failed"
 
-    async def store_attempt_embedding(
-        self, user_id: UUID, attempt_id: UUID, vector: Vector
-    ) -> None:
-        assert self.attempts[attempt_id].attempt.user_id == user_id
-        self.attempt_embeddings[attempt_id] = vector
-
-    async def closest_reference(
-        self, vector: Vector, kind: str, exclude_scenario_id: UUID
-    ) -> ReferenceAnswer | None:
-        if self.retrieval_failure is not None:
-            raise self.retrieval_failure
-        return self.reference
-
     async def recent_evaluated_attempts(
         self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
     ) -> list[PastAttempt]:
+        """Filtering by scenario similarity happens in SQL; see test_db_postgres.py."""
+        if self.retrieval_failure is not None:
+            raise self.retrieval_failure
         return self.past_attempts[:limit]
 
 

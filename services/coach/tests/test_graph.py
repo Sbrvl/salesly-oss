@@ -1,5 +1,4 @@
 import asyncio
-from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -12,16 +11,15 @@ from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
 
 from coach.domain import Evaluation, Level, Scenario
-from coach.embeddings import Embedder, Vector
 from coach.grading import GradeReport, RedFlagFinding
 from coach.graph import GraphDeps, build_graph
 from coach.injection import INSTRUCTIONS_TO_GRADER
 from coach.llm import Completion, ModelOutputError, ModelRole
-from coach.memory import PastAttempt, ReferenceAnswer
+from coach.memory import PastAttempt
 from coach.prompts import UserText
 from coach.runner import AdmittedAttempt, stream_evaluation
 from tests.conftest import ANSWER, HONEST_REPORT, SUMMARY, ModelsFactory, grade, report
-from tests.fakes import FakeRepository, HashingEmbedder, ScriptedModels, text_attempt
+from tests.fakes import FakeRepository, ScriptedModels, text_attempt
 
 type Events = list[tuple[str, Any]]
 
@@ -40,16 +38,10 @@ async def run(
     models: ScriptedModels,
     answer: str = ANSWER,
     repository: FakeRepository | None = None,
-    embedder: Embedder | None = None,
 ) -> tuple[Events, FakeRepository, UUID]:
     repository = repository or FakeRepository(scenarios={scenario.id: scenario})
     attempt = await admitted(repository, scenario, answer)
-    deps = GraphDeps(
-        models=models,
-        repository=repository,
-        embedder=embedder or HashingEmbedder(),
-        grader_model="grader/model",
-    )
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
     events = [
         (event.event or "", event.data)
         async for event in stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False)
@@ -235,12 +227,7 @@ async def test_client_disconnect_cancels_the_graph_and_fails_the_attempt(
     models = HangingModels(scripted.grade_reports, scripted.follow_ups, scripted.summary)
     repository = FakeRepository(scenarios={scenario.id: scenario})
     attempt = await admitted(repository, scenario, ANSWER)
-    deps = GraphDeps(
-        models=models,
-        repository=repository,
-        embedder=HashingEmbedder(),
-        grader_model="grader/model",
-    )
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
     grading_started = asyncio.Event()
 
     async def consume() -> None:
@@ -258,22 +245,13 @@ async def test_client_disconnect_cancels_the_graph_and_fails_the_attempt(
     assert repository.evaluations == {}
 
 
-REFERENCE = ReferenceAnswer(
-    scenario_title="We already use a competitor",
-    answer="Totally fair. What made you choose them, and what would you change if you could?",
-    similarity=0.82,
-)
-
-
-def past(scenario_id: UUID, days_ago: int, similarity: float | None, score: int) -> PastAttempt:
+def past(scenario_id: UUID, days_ago: int) -> PastAttempt:
     return PastAttempt(
         attempt_id=uuid4(),
         scenario_id=scenario_id,
         scenario_title="Budget objection",
-        score=score,
         created_at=datetime(2026, 12, 18, tzinfo=UTC) - timedelta(days=days_ago),
-        similarity=similarity,
-        weakest=["Discover"],
+        levels={"Acknowledge": Level.SOLID, "Discover": Level.DEVELOPING},
     )
 
 
@@ -281,68 +259,67 @@ def system_prompts(models: ScriptedModels, kind: str) -> list[str]:
     return [messages[0].text for _, call, messages in models.calls if call == kind]
 
 
-async def test_retrieval_feeds_reference_to_grader_and_memory_to_coach(
+async def test_memory_reaches_the_coach_as_levels_never_scores(
     scenario: Scenario, make_models: ModelsFactory
 ) -> None:
     repository = FakeRepository(
-        scenarios={scenario.id: scenario},
-        reference=REFERENCE,
-        past_attempts=[past(scenario.id, 1, None, 55), past(uuid4(), 2, 0.2, 90)],
+        scenarios={scenario.id: scenario}, past_attempts=[past(scenario.id, 1)]
     )
     models = make_models()
-    embedder = HashingEmbedder()
-    _, repository, attempt_id = await run(
-        scenario, models, repository=repository, embedder=embedder
-    )
+    await run(scenario, models, repository=repository)
 
-    assert embedder.calls == [[ANSWER]]
-    assert repository.attempt_embeddings[attempt_id] == HashingEmbedder._vector(ANSWER)
-    grader_prompt = system_prompts(models, "GradeReport")[0]
-    assert REFERENCE.answer in grader_prompt
-    assert "never quote it as evidence" in grader_prompt
     coach_prompt = system_prompts(models, "text")[0]
-    assert "this scenario: 55/100; weakest: Discover" in coach_prompt
-    assert "90/100" not in coach_prompt  # a dissimilar scenario is not memory
+    assert "2026-12-17, this scenario: Acknowledge solid, Discover developing" in coach_prompt
+    assert "/100" not in coach_prompt
+    assert "Budget objection" not in system_prompts(models, "GradeReport")[0]
 
 
-async def test_quoting_the_reference_answer_is_not_evidence(
+async def test_grader_sees_only_this_scenarios_reference_and_never_echoes_it(
     scenario: Scenario, make_models: ModelsFactory
 ) -> None:
-    borrowed = report(
-        grade("acknowledge", Level.SOLID, "I understand your concern about the price"),
-        grade("discover", Level.STRONG, "What made you choose them"),
-        grade("value", Level.SOLID, "usually save about ten hours a week"),
-    )
-    repository = FakeRepository(scenarios={scenario.id: scenario}, reference=REFERENCE)
-    _, repository, attempt_id = await run(
-        scenario, make_models(borrowed, borrowed), repository=repository
-    )
-    discover = next(c for c in repository.evaluations[attempt_id].criteria if c.id == "discover")
-    assert (discover.level, discover.supported) == (Level.MISSING, False)
+    """The rationale is not evidence-checked, so the prompt forbids reproducing the reference."""
+    models = make_models()
+    await run(scenario, models)
+
+    [grader_prompt] = system_prompts(models, "GradeReport")
+    assert scenario.reference_answer is not None
+    assert grader_prompt.count(scenario.reference_answer) == 1
+    assert "never quote, copy or paraphrase it in a rationale" in grader_prompt
+    assert "similar scenario" not in grader_prompt
 
 
-class BrokenEmbedder:
-    async def embed(self, texts: Sequence[str]) -> list[Vector]:
-        raise RuntimeError("model file missing")
+class SlowRepository(FakeRepository):
+    async def recent_evaluated_attempts(
+        self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
+    ) -> list[PastAttempt]:
+        await anyio.sleep(60)
+        raise AssertionError("unreachable")
 
 
-@pytest.mark.parametrize("failure", ["embedder", "database"])
-async def test_retrieval_failure_degrades_to_grading_without_memory(
-    scenario: Scenario, make_models: ModelsFactory, failure: str
+@pytest.mark.parametrize("failure", ["error", "slow"])
+async def test_retrieval_failure_or_slowness_degrades_to_grading_without_memory(
+    scenario: Scenario,
+    make_models: ModelsFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
 ) -> None:
-    repository = FakeRepository(
-        scenarios={scenario.id: scenario},
-        past_attempts=[past(scenario.id, 1, None, 55)],
-        retrieval_failure=TimeoutError("statement timeout") if failure == "database" else None,
+    monkeypatch.setattr("coach.graph.RETRIEVAL_TIMEOUT_SECONDS", 0.05)
+    repository = (
+        SlowRepository(scenarios={scenario.id: scenario})
+        if failure == "slow"
+        else FakeRepository(
+            scenarios={scenario.id: scenario},
+            past_attempts=[past(scenario.id, 1)],
+            retrieval_failure=ConnectionError("pool exhausted"),
+        )
     )
     models = make_models()
-    embedder = BrokenEmbedder() if failure == "embedder" else HashingEmbedder()
     with structlog.testing.capture_logs() as logs:
-        events, _, _ = await run(scenario, models, repository=repository, embedder=embedder)
+        events, _, _ = await run(scenario, models, repository=repository)
 
     assert of(events, "done") == [{"status": "evaluated"}]
     assert of(events, "score") == [{"score": 80}]
-    assert "55/100" not in system_prompts(models, "text")[0]
+    assert "this scenario" not in system_prompts(models, "text")[0]
     assert [log["event"] for log in logs if log["log_level"] == "warning"] == ["retrieval_failed"]
 
 
@@ -378,12 +355,7 @@ async def test_no_score_is_sent_when_saving_fails(
 ) -> None:
     repository = FailingSaveRepository(scenarios={scenario.id: scenario})
     attempt = await admitted(repository, scenario, ANSWER)
-    deps = GraphDeps(
-        models=make_models(),
-        repository=repository,
-        embedder=HashingEmbedder(),
-        grader_model="grader/model",
-    )
+    deps = GraphDeps(models=make_models(), repository=repository, grader_model="grader/model")
     events = [
         (event.event or "", event.data)
         async for event in stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False)
@@ -402,12 +374,7 @@ async def test_closing_the_stream_mid_flight_fails_the_attempt(
     models = HangingModels(scripted.grade_reports, scripted.follow_ups, scripted.summary)
     repository = FakeRepository(scenarios={scenario.id: scenario})
     attempt = await admitted(repository, scenario, ANSWER)
-    deps = GraphDeps(
-        models=models,
-        repository=repository,
-        embedder=HashingEmbedder(),
-        grader_model="grader/model",
-    )
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
     stream = stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False)
 
     assert (await anext(stream)).event == "attempt"
@@ -429,12 +396,7 @@ async def test_anyio_cancellation_stops_the_model_call_before_returning(
     models = HangingModels(scripted.grade_reports, scripted.follow_ups, scripted.summary)
     repository = FakeRepository(scenarios={scenario.id: scenario})
     attempt = await admitted(repository, scenario, ANSWER)
-    deps = GraphDeps(
-        models=models,
-        repository=repository,
-        embedder=HashingEmbedder(),
-        grader_model="grader/model",
-    )
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
 
     with anyio.CancelScope() as scope:
         async for event in stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False):
@@ -451,12 +413,7 @@ async def test_closing_right_after_the_attempt_event_fails_the_attempt(
     models = make_models()
     repository = FakeRepository(scenarios={scenario.id: scenario})
     attempt = await admitted(repository, scenario, ANSWER)
-    deps = GraphDeps(
-        models=models,
-        repository=repository,
-        embedder=HashingEmbedder(),
-        grader_model="grader/model",
-    )
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
     stream = stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False)
 
     assert (await anext(stream)).event == "attempt"

@@ -15,7 +15,7 @@ from coach.graph import GraphDeps, build_graph
 from coach.llm import ModelOutputError
 from coach.main import create_app
 from tests.conftest import ANSWER, ModelsFactory
-from tests.fakes import FakeRepository, HashingEmbedder, ScriptedModels, text_attempt
+from tests.fakes import FakeRepository, ScriptedModels, text_attempt
 from tests.tokens import ISSUER, TokenFactory
 
 
@@ -43,12 +43,7 @@ async def client(
         repository=repository,
         verifier=TokenVerifier(issuer=ISSUER, audience="authenticated", key_set=tokens.key_set),
         graph=build_graph(),
-        graph_deps=GraphDeps(
-            models=models,
-            repository=repository,
-            embedder=HashingEmbedder(),
-            grader_model="grader/model",
-        ),
+        graph_deps=GraphDeps(models=models, repository=repository, grader_model="grader/model"),
     )
     transport = httpx.ASGITransport(app=create_app(settings, services))
     async with httpx.AsyncClient(transport=transport, base_url="http://coach") as http:

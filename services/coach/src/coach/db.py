@@ -16,7 +16,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from coach.domain import Evaluation, NewAttempt, Profile, Scenario
 from coach.embeddings import Vector, vector_literal
-from coach.memory import PastAttempt, ReferenceAnswer, weakest_labels
+from coach.memory import MIN_SCENARIO_SIMILARITY, PastAttempt, criterion_levels
 
 POOL_OPEN_TIMEOUT_SECONDS = 10
 
@@ -26,26 +26,19 @@ select id, slug, kind, title, topic, skill, difficulty, situation, prompt, rubri
        reference_answer, rubric_version
 from scenarios"""
 _SCENARIO = f"{_SCENARIO_COLUMNS} where id = %s"
-# Vector types and operators live in the extensions schema, which the coach role's search_path
-# omits, hence the schema-qualified casts and operator(extensions.<=>).
-_STORE_ATTEMPT_EMBEDDING = "update attempts set embedding = %s::extensions.vector where id = %s"
-_CLOSEST_REFERENCE = """
-select title, reference_answer,
-       1 - (embedding operator(extensions.<=>) %(vector)s::extensions.vector)
-from scenarios
-where kind = %(kind)s and id <> %(scenario_id)s and embedding is not null
-order by embedding operator(extensions.<=>) %(vector)s::extensions.vector
-limit 1
-"""
-_RECENT_EVALUATED = """
-select a.id as attempt_id, a.scenario_id, s.title as scenario_title, e.score, a.created_at,
-       1 - (s.embedding operator(extensions.<=>) current_scenario.embedding) as similarity,
-       e.criteria
+# The user's evaluated attempts on this scenario or on a similar one, filtered before the limit
+# so older relevant attempts are not crowded out by newer unrelated ones. Vector operators live
+# in the extensions schema, which the coach role's search_path omits.
+_PROGRESS_MEMORY = """
+select a.id as attempt_id, a.scenario_id, s.title as scenario_title, a.created_at, e.criteria
 from attempts a
 join evaluations e on e.attempt_id = a.id
 join scenarios s on s.id = a.scenario_id
-cross join (select embedding from scenarios where id = %(scenario_id)s) as current_scenario
+join scenarios current_scenario on current_scenario.id = %(scenario_id)s
 where a.user_id = %(user_id)s and a.id <> %(attempt_id)s
+  and (a.scenario_id = current_scenario.id
+       or 1 - (s.embedding operator(extensions.<=>) current_scenario.embedding)
+          >= %(min_similarity)s)
 order by a.created_at desc
 limit %(limit)s
 """
@@ -122,25 +115,15 @@ class AttemptRepository(Protocol):
 
     async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None: ...
 
-    async def store_attempt_embedding(
-        self, user_id: UUID, attempt_id: UUID, vector: Vector
-    ) -> None: ...
-
-    async def closest_reference(
-        self, vector: Vector, kind: str, exclude_scenario_id: UUID
-    ) -> ReferenceAnswer | None:
-        """The reference answer of the most similar other scenario of the same kind."""
-        ...
-
     async def recent_evaluated_attempts(
         self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
     ) -> list[PastAttempt]:
-        """The user's latest evaluated attempts, with their scenario's similarity to this one."""
+        """The user's latest evaluated attempts on this scenario or a similar one, newest first."""
         ...
 
 
 def _past_attempt(row: dict[str, Any]) -> PastAttempt:
-    return PastAttempt.model_validate({**row, "weakest": weakest_labels(row["criteria"])})
+    return PastAttempt.model_validate({**row, "levels": criterion_levels(row["criteria"])})
 
 
 class PostgresRepository:
@@ -231,26 +214,6 @@ class PostgresRepository:
         async with self._as_user(user_id) as conn:
             await conn.execute(_MARK_FAILED, (attempt_id,))
 
-    async def store_attempt_embedding(
-        self, user_id: UUID, attempt_id: UUID, vector: Vector
-    ) -> None:
-        async with self._as_user(user_id) as conn:
-            await conn.execute(_STORE_ATTEMPT_EMBEDDING, (vector_literal(vector), attempt_id))
-
-    async def closest_reference(
-        self, vector: Vector, kind: str, exclude_scenario_id: UUID
-    ) -> ReferenceAnswer | None:
-        params = {
-            "vector": vector_literal(vector),
-            "kind": kind,
-            "scenario_id": exclude_scenario_id,
-        }
-        async with self._pool.connection() as conn:
-            row = await (await conn.execute(_CLOSEST_REFERENCE, params)).fetchone()
-        if row is None:
-            return None
-        return ReferenceAnswer(scenario_title=row[0], answer=row[1], similarity=row[2])
-
     async def recent_evaluated_attempts(
         self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
     ) -> list[PastAttempt]:
@@ -258,10 +221,11 @@ class PostgresRepository:
             "user_id": user_id,
             "scenario_id": scenario_id,
             "attempt_id": exclude_attempt_id,
+            "min_similarity": MIN_SCENARIO_SIMILARITY,
             "limit": limit,
         }
         async with self._as_user(user_id) as conn, conn.cursor(row_factory=dict_row) as cur:
-            await cur.execute(_RECENT_EVALUATED, params)
+            await cur.execute(_PROGRESS_MEMORY, params)
             rows = await cur.fetchall()
         return [_past_attempt(row) for row in rows]
 
