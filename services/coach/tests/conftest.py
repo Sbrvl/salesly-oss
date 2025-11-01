@@ -14,7 +14,7 @@ from coach.grading import CriterionGrade, FollowUpSet, GradeReport, RedFlagFindi
 from coach.graph import GraphDeps, build_graph
 from coach.main import create_app
 from coach.stt import Transcriber
-from tests.fakes import FakeRepository, HashingEmbedder, ScriptedModels
+from tests.fakes import FakeRepository, ScriptedModels
 from tests.tokens import ISSUER, TokenFactory
 
 ANSWER = (
@@ -33,6 +33,7 @@ def settings() -> Settings:
         supabase_url="http://127.0.0.1:54321",
         llm_api_key=SecretStr("test-key"),
         daily_attempt_limit=2,
+        global_daily_attempt_limit=3,
     )
 
 
@@ -152,12 +153,7 @@ async def client(
         repository=repository,
         verifier=TokenVerifier(issuer=ISSUER, audience="authenticated", key_set=tokens.key_set),
         graph=build_graph(),
-        graph_deps=GraphDeps(
-            models=models,
-            repository=repository,
-            embedder=HashingEmbedder(),
-            grader_model="grader/model",
-        ),
+        graph_deps=GraphDeps(models=models, repository=repository, grader_model="grader/model"),
         transcriber=transcriber,
     )
     transport = httpx.ASGITransport(app=create_app(settings, services))

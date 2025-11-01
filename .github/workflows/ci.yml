@@ -50,3 +50,35 @@ jobs:
       - run: uv run mypy --strict
       - run: uv run pytest
       - run: docker build -t salesly-coach .
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test the scenario builder
+        run: python3 -m unittest discover -s supabase/scripts
+      - name: Check the seed migration matches supabase/data
+        run: |
+          python3 supabase/scripts/build_scenarios.py
+          git add --intent-to-add supabase/migrations
+          git diff --exit-code supabase/migrations
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+      - run: supabase db start
+      - run: supabase db lint --schema public --level warning --fail-on warning
+      - run: supabase issues --type security --fail-on warning
+      - run: supabase test db
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/coach/uv.lock
+      - name: Run the coach repository against Postgres
+        working-directory: services/coach
+        env:
+          # The local stack's public development credentials (see supabase/seed.sql).
+          DATABASE_URL: postgresql://salesly_coach:salesly-coach-local-dev@127.0.0.1:54322/postgres
+          ADMIN_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f ../../supabase/seed.sql
+          uv run --locked pytest -m db

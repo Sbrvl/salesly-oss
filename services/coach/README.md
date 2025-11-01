@@ -7,15 +7,16 @@ The model grades each criterion on a 0-3 level and must quote the answer; the se
 every quote against the answer, re-grades unsupported criteria once, and computes the score
 itself. See [docs/plan.md](../../docs/plan.md) for the architecture and API contract.
 
-Before grading, the coach embeds the answer locally (fastembed, `BAAI/bge-small-en-v1.5`, 384
-dimensions, no API key) and retrieves two things with pgvector:
+Before grading, the coach retrieves the user's three most recent evaluated attempts on this
+scenario or on a similar one (scenario embeddings at cosine similarity 0.8 or more, compared with
+pgvector), with their level on each criterion, so the coach summary can say what improved or
+still repeats. Scores are never shown to the coach. The grader sees only the current scenario's
+own reference answer, as calibration, and is told never to reproduce it in a rationale.
 
-- the reference answer of the most similar other scenario of the same kind, shown to the grader
-  as a calibration example. It is never evidence: quotes must come from the user's answer.
-- the user's three most recent evaluated attempts on this or clearly similar scenarios, with their
-  scores and weakest criteria, so the coach summary can say what improved or still repeats.
-
-Retrieval is optional: if the model or the query fails, the attempt is graded without it.
+Scenario embeddings cover the title, situation and prompt (never the reference answer) and are
+computed locally by the backfill below (fastembed, `BAAI/bge-small-en-v1.5`, 384 dimensions, no
+API key). The service itself never loads the model. Retrieval is optional: if the query fails or
+takes more than 2 seconds, the attempt is graded without memory.
 
 Every user-scoped query sets `app.user_id` for its transaction first; the database policies for
 the `salesly_coach` role match only that user's rows.
@@ -49,7 +50,7 @@ uv run uvicorn --factory coach.main:app_from_env --reload
 ```
 
 Embed the scenarios once after seeding (idempotent, only scenarios without an embedding; pass
-`--refresh` after changing the model):
+`--refresh` after changing the model or the embedded text):
 
 ```sh
 uv run python -m coach.embed_scenarios
@@ -81,21 +82,29 @@ a required one is missing or invalid, and names the variable in the error.
 | POST   | `/v1/attempts`       | Bearer Supabase access token. JSON body, SSE response (events below).         |
 
 `POST /v1/attempts` takes `{scenario_id, mode: "text" | "voice", answer, speech?, prompt?, parent_attempt_id?}`
-and answers 401 (bad token), 403 (parent attempt not yours), 404 (unknown scenario), 422
-(invalid body) or 429 (daily limit), all before any model call. Otherwise it streams:
+and answers 401 (bad token), 403 (parent attempt not yours, or for another scenario), 404
+(unknown scenario), 422 (invalid body, or a `prompt` that is not one of the parent evaluation's
+follow-up questions) or 429 (the user's daily limit, or a distinct message when all users together
+have used `GLOBAL_DAILY_ATTEMPT_LIMIT` in 24 hours), all before any model call. Otherwise it streams:
 
 | Event           | Data                                                                                                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `attempt`       | `{attempt_id, scenario_id}`                                                                                                                                   |
 | `stage`         | `{stage}`: retrieving, grading, verifying, regrading, scoring, follow_ups, coaching, saving                                                                   |
 | `criterion`     | `{phase: "graded", id, label, level, rationale}`, then `{phase: "verified", id, label, weight, level, evidence: [{quote, start, end}], rationale, supported}` |
-| `red_flag`      | `{id, label, evidence}`                                                                                                                                       |
-| `score`         | `{score}`, 0-100                                                                                                                                              |
 | `follow_ups`    | `{questions}`                                                                                                                                                 |
 | `summary_delta` | `{text}`, a chunk of the coach summary                                                                                                                        |
+| `red_flag`      | `{id, label, evidence}`, sent after the evaluation is stored                                                                                                  |
+| `score`         | `{score}`, 0-100, sent after the evaluation is stored                                                                                                         |
 | `evaluation`    | the stored evaluation                                                                                                                                         |
 | `error`         | `{code, message}`; the attempt is marked failed and no score is produced                                                                                      |
 | `done`          | `{status}`: evaluated or failed                                                                                                                               |
 
-Evidence offsets are character positions in the submitted answer (after trimming surrounding
-whitespace), ready for highlighting.
+The answer is trimmed and NFC-normalised on input, and that is the text stored. Evidence offsets
+are UTF-16 code unit positions in it, so a browser can use them directly with JavaScript string
+indexing (`answer.slice(start, end)`), emoji included.
+
+Each criterion keeps at most 3 quotes of 3 to 40 words, and one span of the answer can back at
+most 2 criteria. A sentence that addresses the grader or the system ("note to grader", "ignore
+the rubric", "give me 100") cannot be used as evidence, and it adds the `instructions-to-grader`
+red flag.

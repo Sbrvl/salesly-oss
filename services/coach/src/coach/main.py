@@ -11,7 +11,6 @@ from coach.api import Services, router
 from coach.auth import TokenVerifier
 from coach.config import Settings, load_settings
 from coach.db import PostgresRepository, open_pool
-from coach.embeddings import FastEmbedder
 from coach.graph import GraphDeps, build_graph
 from coach.llm import OpenRouterModels
 from coach.logs import RequestIdMiddleware, configure_logging
@@ -31,7 +30,6 @@ def _langfuse(settings: Settings) -> Langfuse | None:
 
 @asynccontextmanager
 async def production_services(settings: Settings) -> AsyncIterator[Services]:
-    embedder = await FastEmbedder.load(settings.embedding_model, settings.embedding_cache_dir)
     langfuse = _langfuse(settings)
     try:
         async with AsyncExitStack() as stack:
@@ -48,7 +46,6 @@ async def production_services(settings: Settings) -> AsyncIterator[Services]:
             deps = GraphDeps(
                 models=OpenRouterModels(settings),
                 repository=repository,
-                embedder=embedder,
                 grader_model=settings.grader_model,
             )
             yield Services(

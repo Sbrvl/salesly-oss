@@ -6,6 +6,7 @@ import pytest
 from pydantic import SecretStr
 
 from coach.auth import InvalidTokenError, TokenVerifier
+from coach.config import Settings
 from tests.tokens import ISSUER, KEY_ID, TokenFactory
 
 LOCAL_SECRET = "local-development-secret-at-least-32-bytes"
@@ -72,3 +73,21 @@ def test_rejects_hs256_unless_a_local_secret_is_configured(
 def test_rejects_garbage(tokens: TokenFactory) -> None:
     with pytest.raises(InvalidTokenError):
         verifier(tokens).verify("not.a.jwt")
+
+
+def test_a_key_removed_upstream_stops_verifying_once_the_set_expires(
+    settings: Settings, user_id: UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    revoked, replacement = TokenFactory(), TokenFactory()
+    verifier = TokenVerifier.from_settings(settings)
+    key_set = verifier._key_set  # the production client, fed a scripted JWKS
+    served = {"jwks": revoked.key_set.fetch_data()}
+    monkeypatch.setattr(key_set, "fetch_data", lambda: served["jwks"])
+    token = revoked.issue(user_id)
+    assert verifier.verify(token).id == user_id
+
+    served["jwks"] = replacement.key_set.fetch_data()
+    later = time.monotonic() + 601  # past the 600 s lifespan of the cached set
+    monkeypatch.setattr("jwt.jwk_set_cache.time.monotonic", lambda: later)
+    with pytest.raises(InvalidTokenError):
+        verifier.verify(token)

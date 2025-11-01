@@ -6,6 +6,7 @@ been lowered to Missing.
 
 import math
 from collections.abc import Sequence
+from fractions import Fraction
 
 from coach.domain import CriterionResult, Level
 
@@ -19,8 +20,9 @@ def is_supported(level: Level, evidence_count: int) -> bool:
 
 
 def compute_score(criteria: Sequence[CriterionResult], red_flag_hits: int) -> int:
-    total_weight = sum(criterion.weight for criterion in criteria)
-    earned = sum(c.weight * c.level / Level.STRONG for c in criteria)
-    base = math.floor(100 * earned / total_weight + 0.5)
+    """Exact arithmetic on the weights as written, so a hand-computed .5 always rounds up."""
+    weights = [Fraction(str(criterion.weight)) for criterion in criteria]
+    earned = sum(w * c.level / Level.STRONG for w, c in zip(weights, criteria, strict=True))
+    base = math.floor(100 * earned / sum(weights) + Fraction(1, 2))
     penalty = min(RED_FLAG_PENALTY * red_flag_hits, MAX_RED_FLAG_PENALTY)
     return max(0, min(100, base - penalty))

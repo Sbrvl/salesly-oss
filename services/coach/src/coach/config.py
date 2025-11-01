@@ -62,6 +62,8 @@ class Settings(StoreSettings):
     stt_model: str = "whisper-large-v3-turbo"
 
     daily_attempt_limit: int = Field(default=30, ge=1)
+    # Safety budget across all users, so a flood of new accounts cannot run up the model bill.
+    global_daily_attempt_limit: int = Field(default=2000, ge=1)
     max_answer_chars: int = Field(default=6000, ge=1, le=6000)
 
     langfuse_public_key: str | None = None

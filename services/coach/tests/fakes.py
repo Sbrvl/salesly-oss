@@ -17,7 +17,7 @@ from coach.domain import Evaluation, NewAttempt, Profile, Scenario, Usage
 from coach.embeddings import EMBEDDING_DIMENSIONS, Vector
 from coach.grading import FollowUpSet, GradeReport
 from coach.llm import Completion, ModelRole
-from coach.memory import PastAttempt, ReferenceAnswer
+from coach.memory import PastAttempt
 
 
 def text_attempt(user_id: UUID, scenario_id: UUID, answer: str = "An answer.") -> NewAttempt:
@@ -43,8 +43,6 @@ class FakeRepository:
     profiles: dict[UUID, Profile] = field(default_factory=dict)
     attempts: dict[UUID, StoredAttempt] = field(default_factory=dict)
     evaluations: dict[UUID, Evaluation] = field(default_factory=dict)
-    attempt_embeddings: dict[UUID, Vector] = field(default_factory=dict)
-    reference: ReferenceAnswer | None = None
     past_attempts: list[PastAttempt] = field(default_factory=list)
     retrieval_failure: Exception | None = None
 
@@ -54,13 +52,20 @@ class FakeRepository:
     async def load_profile(self, user_id: UUID) -> Profile | None:
         return self.profiles.get(user_id)
 
-    async def is_valid_parent(self, user_id: UUID, attempt_id: UUID, scenario_id: UUID) -> bool:
+    async def parent_follow_ups(
+        self, user_id: UUID, scenario_id: UUID, attempt_id: UUID
+    ) -> list[str] | None:
         stored = self.attempts.get(attempt_id)
-        return (
-            stored is not None
-            and stored.attempt.user_id == user_id
-            and stored.attempt.scenario_id == scenario_id
-        )
+        if stored is None or (stored.attempt.user_id, stored.attempt.scenario_id) != (
+            user_id,
+            scenario_id,
+        ):
+            return None
+        evaluation = self.evaluations.get(attempt_id)
+        return [] if evaluation is None else evaluation.follow_ups
+
+    async def count_recent_attempts(self) -> int:
+        return len(self.attempts)
 
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
         used = sum(1 for s in self.attempts.values() if s.attempt.user_id == attempt.user_id)
@@ -80,22 +85,12 @@ class FakeRepository:
         if self.attempts[attempt_id].status == "pending":
             self.attempts[attempt_id].status = "failed"
 
-    async def store_attempt_embedding(
-        self, user_id: UUID, attempt_id: UUID, vector: Vector
-    ) -> None:
-        assert self.attempts[attempt_id].attempt.user_id == user_id
-        self.attempt_embeddings[attempt_id] = vector
-
-    async def closest_reference(
-        self, vector: Vector, kind: str, exclude_scenario_id: UUID
-    ) -> ReferenceAnswer | None:
-        if self.retrieval_failure is not None:
-            raise self.retrieval_failure
-        return self.reference
-
     async def recent_evaluated_attempts(
         self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
     ) -> list[PastAttempt]:
+        """Filtering by scenario similarity happens in SQL; see test_db_postgres.py."""
+        if self.retrieval_failure is not None:
+            raise self.retrieval_failure
         return self.past_attempts[:limit]
 
 

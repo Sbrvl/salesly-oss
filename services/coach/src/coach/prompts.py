@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from coach.domain import Criterion, CriterionResult, Profile, Scenario
-from coach.memory import PastAttempt, ReferenceAnswer, format_memory
+from coach.memory import PastAttempt, format_memory
 
 PROMPT_VERSION = "v2"
 
@@ -77,7 +77,6 @@ def grading_messages(
     user_text: UserText,
     nonce: str,
     regrade_ids: Sequence[str] = (),
-    reference: ReferenceAnswer | None = None,
 ) -> list[BaseMessage]:
     criteria = [c for c in scenario.rubric.criteria if not regrade_ids or c.id in regrade_ids]
     red_flags = "\n".join(f"- {flag.id}: {flag.label}" for flag in scenario.rubric.red_flags)
@@ -98,13 +97,9 @@ def grading_messages(
     if scenario.reference_answer:
         sections.append(
             "A strong reference answer, for calibration only (other wording can be equally "
-            f"good):\n{scenario.reference_answer}"
-        )
-    if reference is not None:
-        sections.append(
-            f'A strong answer to a similar scenario ("{reference.scenario_title}"), also for '
-            "calibration only. It is not the user's answer: never quote it as evidence.\n"
-            f"{reference.answer}"
+            "good). The user may not have seen it: never quote, copy or paraphrase it in a "
+            "rationale; describe only what the user's answer did or left out.\n"
+            f"{scenario.reference_answer}"
         )
     if regrade_ids:
         sections.append(

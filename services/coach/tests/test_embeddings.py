@@ -31,11 +31,12 @@ def test_vector_literal_is_pgvector_text_format() -> None:
     assert vector_literal([0.25, -1.0, 3e-05]) == "[0.25,-1.0,3e-05]"
 
 
-def test_scenario_document_has_situation_prompt_and_reference(scenario: Scenario) -> None:
+def test_scenario_document_has_the_situation_but_never_the_reference(scenario: Scenario) -> None:
     document = scenario_document(scenario)
-    for part in (scenario.title, scenario.situation, scenario.prompt, scenario.reference_answer):
-        assert part is not None
+    for part in (scenario.title, scenario.situation, scenario.prompt):
         assert part in document
+    assert scenario.reference_answer is not None
+    assert scenario.reference_answer not in document
 
 
 async def test_backfill_embeds_in_batches_and_is_idempotent(scenario: Scenario) -> None:

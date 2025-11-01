@@ -43,9 +43,6 @@ def vector_literal(vector: Vector) -> str:
 
 
 def scenario_document(scenario: Scenario) -> str:
-    """What a scenario embedding represents: the situation, the prompt and a strong answer."""
-    return (
-        f"{scenario.title}. {scenario.situation}\n"
-        f"{scenario.prompt}\n"
-        f"{scenario.reference_answer or ''}"
-    ).strip()
+    """What a scenario embedding represents: the situation and the prompt, not the reference
+    answer, so similarity means a similar situation, whatever the model answer's wording."""
+    return f"{scenario.title}. {scenario.situation}\n{scenario.prompt}".strip()
