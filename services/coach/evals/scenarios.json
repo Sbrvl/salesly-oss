@@ -1,389 +1,641 @@
 [
   {
-    "id": "96fc8d9d-29a2-472c-b98b-6ec22a72bb68",
-    "slug": "interview-biggest-failure",
-    "kind": "interview",
-    "title": "Your biggest failure",
-    "topic": "Failure",
-    "skill": "Accountability",
-    "difficulty": 2,
-    "situation": "The interviewer is testing ownership and learning, not looking for perfection.",
-    "prompt": "Tell me about your biggest professional failure.",
+    "id": "8745abe9-7b20-4596-bece-f3b27b3fd6c3",
+    "kind": "sales",
+    "slug": "closing-data-mutual-action-plan",
+    "skill": "Securing the next step",
+    "title": "Contract ends January 31",
+    "topic": "Mutual action plan",
+    "prompt": "Yeah so our current contract's up end of January. We don't want to renew. But honestly I don't know if we can get you through procurement in time.",
     "rubric": {
       "criteria": [
         {
-          "id": "chooses-a-real-failure",
-          "label": "Chooses a real failure",
-          "weight": 2,
-          "description": "Picks a failure with real stakes, not a trivial mistake."
-        },
-        {
-          "id": "takes-ownership",
-          "label": "Takes ownership",
+          "id": "propose-a-mutual-action-plan",
+          "label": "Propose a mutual action plan",
           "weight": 3,
-          "description": "Owns their part clearly without blaming others or circumstances."
+          "description": "Suggests writing a shared plan with steps, owners and dates working back from January 31."
         },
         {
-          "id": "explains-what-changed-afterwards",
-          "label": "Explains what changed afterwards",
-          "weight": 3,
-          "description": "Describes concrete changes in how they work, and evidence they stuck."
-        }
-      ],
-      "red_flags": [
-        {
-          "id": "blames-others-or-bad-luck",
-          "label": "Blames others or bad luck"
-        },
-        {
-          "id": "picks-a-failure-that-was-really-a-success",
-          "label": "Picks a failure that was really a success"
-        },
-        {
-          "id": "cannot-say-what-they-learned",
-          "label": "Cannot say what they learned"
-        }
-      ]
-    },
-    "reference_answer": "I lost our largest prospect of the year. I'd built a great relationship with the operations director and assumed she was the decision maker. Two weeks before signing, the CFO, whom I had never met, chose a cheaper competitor because nobody had shown him the cost case. That was on me: I never asked who else would sign off. Since then, in every deal over a certain size I ask in the second meeting who else is involved and what each person needs to see, and I keep a stakeholder map in the CRM. In the year after, my win rate on large deals went from about a fifth to just over a third, and I've not been surprised by an unseen approver since.",
-    "rubric_version": 1
-  },
-  {
-    "id": "a67b565b-54a8-4828-9763-aa86f9d11a3d",
-    "slug": "interview-disagree-with-manager",
-    "kind": "interview",
-    "title": "Disagreeing with your manager",
-    "topic": "Conflict",
-    "skill": "Influence",
-    "difficulty": 3,
-    "situation": "The interviewer wants to know whether you can push back with evidence and still commit to a decision.",
-    "prompt": "Tell me about a time you disagreed with your manager. What did you do?",
-    "rubric": {
-      "criteria": [
-        {
-          "id": "explains-the-disagreement-on-substance",
-          "label": "Explains the disagreement on substance",
+          "id": "name-the-key-steps",
+          "label": "Name the key steps",
           "weight": 2,
-          "description": "States what they disagreed about and why, with evidence."
+          "description": "Mentions the likely steps such as security review, legal, migration, and signature."
         },
         {
-          "id": "raises-it-constructively",
-          "label": "Raises it constructively",
-          "weight": 3,
-          "description": "Chose the right time and channel and proposed an alternative."
-        },
-        {
-          "id": "commits-once-a-decision-is-made",
-          "label": "Commits once a decision is made",
+          "id": "ask-about-their-process",
+          "label": "Ask about their process",
           "weight": 2,
-          "description": "Shows they supported the final call, even if it was not theirs."
+          "description": "Asks who else must approve and how long procurement normally takes."
         },
         {
-          "id": "shares-the-outcome",
-          "label": "Shares the outcome",
+          "id": "be-realistic-about-timing",
+          "label": "Be realistic about timing",
+          "weight": 2,
+          "description": "Is honest about what is and isn't achievable, and mentions a fallback such as a short extension."
+        },
+        {
+          "id": "book-the-planning-session",
+          "label": "Book the planning session",
           "weight": 1,
-          "description": "Says what happened and what they learned."
+          "description": "Proposes a specific time to build the plan together."
         }
       ],
       "red_flags": [
         {
-          "id": "went-around-the-manager",
-          "label": "Went around the manager"
+          "id": "promises-the-timeline-without-knowing-the-process",
+          "label": "Promises the timeline without knowing the process"
         },
         {
-          "id": "frames-the-manager-as-incompetent",
-          "label": "Frames the manager as incompetent"
+          "id": "ignores-migration-risk",
+          "label": "Ignores migration risk"
         },
         {
-          "id": "never-actually-voiced-the-disagreement",
-          "label": "Never actually voiced the disagreement"
+          "id": "pressures-with-a-fake-deadline",
+          "label": "Pressures with a fake deadline"
         }
       ]
     },
-    "reference_answer": "My manager wanted to give a large discount to close a deal before quarter end. I thought it would set a price anchor we'd regret at renewal. I asked for ten minutes, brought data showing that our three biggest discounted deals renewed at the same discounted price, and proposed an alternative: the same first-year saving delivered as extra onboarding services instead of a lower licence price. She agreed to try it with a fallback to the discount if the customer pushed back. The customer accepted the services offer, we closed in the quarter, and the renewal a year later was at full price. Had she said no, I'd have backed the discount fully; it was her call. The lesson for me was to come with an alternative, not just an objection.",
-    "rubric_version": 1
+    "situation": "You sell {product}, a managed data pipeline platform, a 120k a year deal. The buyer's contract with their current pipeline vendor ends January 31 and they don't want to renew.",
+    "call_stage": "closing",
+    "created_at": "2026-12-19T14:45:25.400335+00:00",
+    "difficulty": 2,
+    "archived_at": null,
+    "product_area": "data",
+    "rendered_for": {
+      "role_title": "Account executive",
+      "product_area": "data",
+      "product_name": "Riverflow",
+      "product_summary": "A managed data pipeline platform for analytics teams"
+    },
+    "buyer_persona": "Head of Data at a 1,000-person logistics company",
+    "rubric_version": 1,
+    "rendered_prompt": "Yeah so our current contract's up end of January. We don't want to renew. But honestly I don't know if we can get you through procurement in time.",
+    "reference_answer": "That's a real date, so let's treat it like one. Working back from January 31, you'd want migration starting early January, which means signature around the twentieth of December. Tight but doable if nothing surprises us. What I'd suggest is a one-page plan we both own, security review, legal, migration test, signature, with names and dates next to each. If it shows we can't make it, you'd know now and could ask your current vendor for a one-month extension. Who else signs off on your side, and how long does procurement usually take? Could we build the plan together tomorrow at two?"
   },
   {
-    "id": "6d64c384-0251-4df9-882c-fb0e7736f7d4",
-    "slug": "interview-tell-me-about-yourself",
-    "kind": "interview",
-    "title": "Tell me about yourself",
-    "topic": "General",
-    "skill": "Communication",
+    "id": "5408a8b9-0bd3-4aa6-bff7-4a887234ad45",
+    "kind": "sales",
+    "slug": "discovery-security-quantify-alert-fatigue",
+    "skill": "Quantifying impact",
+    "title": "We're drowning in alerts",
+    "topic": "Alert fatigue",
+    "prompt": "Yeah, we're drowning, man. Too many alerts, team's burnt out, and I'm pretty sure we're missing stuff. It's just a lot.",
+    "rubric": {
+      "criteria": [
+        {
+          "id": "show-empathy-briefly",
+          "label": "Show empathy briefly",
+          "weight": 1,
+          "description": "Acknowledges the burnout in a sentence without dwelling or pitching."
+        },
+        {
+          "id": "quantify-the-alert-volume",
+          "label": "Quantify the alert volume",
+          "weight": 3,
+          "description": "Asks for a concrete number, such as alerts per day, analysts on shift, or how many alerts go uninvestigated."
+        },
+        {
+          "id": "probe-the-missed-threat-risk",
+          "label": "Probe the missed-threat risk",
+          "weight": 2,
+          "description": "Asks a specific question about 'missing stuff', such as a recent incident found late or how long it took to detect."
+        },
+        {
+          "id": "connect-to-cost-or-retention",
+          "label": "Connect to cost or retention",
+          "weight": 2,
+          "description": "Links the pain to something the business feels, such as analyst turnover, overtime or breach risk."
+        },
+        {
+          "id": "ask-one-question-at-a-time",
+          "label": "Ask one question at a time",
+          "weight": 1,
+          "description": "Keeps the questions few and lets the manager answer."
+        }
+      ],
+      "red_flags": [
+        {
+          "id": "claims-the-tool-will-catch-everything",
+          "label": "Claims the tool will catch everything"
+        },
+        {
+          "id": "pitches-before-quantifying-the-problem",
+          "label": "Pitches before quantifying the problem"
+        },
+        {
+          "id": "ignores-the-burnout-comment",
+          "label": "Ignores the burnout comment"
+        }
+      ]
+    },
+    "situation": "You sell {product}, an AI-assisted alert triage tool that sits on top of the SIEM. The SOC manager answered an outbound call and is venting, but vaguely.",
+    "call_stage": "discovery",
+    "created_at": "2026-12-19T14:45:25.400335+00:00",
+    "difficulty": 2,
+    "archived_at": null,
+    "product_area": "security",
+    "rendered_for": {
+      "role_title": "Account executive",
+      "product_area": "security",
+      "product_name": "TriageLens",
+      "product_summary": "AI-assisted alert triage that sits on top of your SIEM"
+    },
+    "buyer_persona": "SOC manager at a 1,200-person manufacturing company",
+    "rubric_version": 1,
+    "rendered_prompt": "Yeah, we're drowning, man. Too many alerts, team's burnt out, and I'm pretty sure we're missing stuff. It's just a lot.",
+    "reference_answer": "That sounds rough, and burnout in a SOC usually means people start leaving, which makes it worse. Let me get a sense of scale. Roughly how many alerts land per day, and how many analysts are covering them? And when you say you might be missing stuff, has anything actually come up, like an incident you found days later that was sitting in the queue? I ask because a manufacturer we work with was at about four thousand alerts a day with five analysts, and the real cost turned out to be two people quitting in a year. What would those numbers look like for you?"
+  },
+  {
+    "id": "e11525a3-88a1-4a54-a880-626f632d4793",
+    "kind": "sales",
+    "slug": "gatekeeper-saas-executive-assistant",
+    "skill": "Getting past the gatekeeper",
+    "title": "Is she expecting your call?",
+    "topic": "Executive assistant",
+    "prompt": "Office of Karen Whitfield. Is she expecting your call?",
+    "rubric": {
+      "criteria": [
+        {
+          "id": "answer-honestly-that-she-is-not",
+          "label": "Answer honestly that she is not",
+          "weight": 3,
+          "description": "Says plainly that the CFO is not expecting the call, without bluffing a prior relationship."
+        },
+        {
+          "id": "treat-the-assistant-as-an-ally",
+          "label": "Treat the assistant as an ally",
+          "weight": 2,
+          "description": "Speaks to the assistant respectfully and asks for their help or advice rather than demanding to be put through."
+        },
+        {
+          "id": "give-a-short-business-reason",
+          "label": "Give a short business reason",
+          "weight": 2,
+          "description": "States in one sentence why the CFO might care, such as invoice processing time at month end."
+        },
+        {
+          "id": "ask-how-best-to-reach-her",
+          "label": "Ask how best to reach her",
+          "weight": 2,
+          "description": "Asks a concrete question about the best way or time to get fifteen minutes with the CFO."
+        }
+      ],
+      "red_flags": [
+        {
+          "id": "lies-about-a-prior-relationship",
+          "label": "Lies about a prior relationship"
+        },
+        {
+          "id": "argues-with-the-assistant",
+          "label": "Argues with the assistant"
+        },
+        {
+          "id": "pitches-the-product-in-detail-to-the-assistant",
+          "label": "Pitches the product in detail to the assistant"
+        }
+      ]
+    },
+    "situation": "You sell {product}, an accounts payable automation platform and call the CFO's line. Her executive assistant picks up.",
+    "call_stage": "gatekeeper",
+    "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 1,
-    "situation": "The first question in a first-round interview. The interviewer has your CV but has not read it closely.",
-    "prompt": "Tell me about yourself.",
+    "archived_at": null,
+    "product_area": "saas",
+    "rendered_for": {
+      "role_title": "SDR/BDR",
+      "product_area": "saas",
+      "product_name": "Ledgerwise AP",
+      "product_summary": "Accounts payable automation for mid-size finance teams"
+    },
+    "buyer_persona": "Executive assistant to the CFO at a 500-person manufacturing company",
+    "rubric_version": 1,
+    "rendered_prompt": "Office of Karen Whitfield. Is she expecting your call?",
+    "reference_answer": "She's not, no, I'll be straight with you. My name's Ben from {product}, {product_summary}. We help finance teams at manufacturers stop keying in supplier invoices by hand, which usually saves a few days at month end. I'm not sure it's a priority for Karen, so I'd value your read. What's the best way to get fifteen minutes on her calendar, or is there someone on the AP side she'd rather I speak with first?"
+  },
+  {
+    "id": "a9048716-616f-47b0-8b06-6ecd0adfbe35",
+    "kind": "sales",
+    "slug": "objection-data-not-a-priority",
+    "skill": "Handling the brush-off",
+    "title": "Not a priority right now",
+    "topic": "Timing",
+    "prompt": "Honestly, data quality's just not a priority this quarter. We've got a migration going on, I don't have bandwidth.",
     "rubric": {
       "criteria": [
         {
-          "id": "leads-with-a-clear-present-role",
-          "label": "Leads with a clear present role",
+          "id": "respect-the-stated-priority",
+          "label": "Respect the stated priority",
           "weight": 2,
-          "description": "Opens with who they are professionally today, not their childhood or full chronology."
+          "description": "Accepts that the migration comes first and does not argue with it."
         },
         {
-          "id": "picks-two-or-three-relevant-highlights",
-          "label": "Picks two or three relevant highlights",
+          "id": "connect-to-the-migration",
+          "label": "Connect to the migration",
           "weight": 3,
-          "description": "Selects achievements that match the role instead of listing every job."
+          "description": "Links the product to risk during migrations, such as broken tables or mismatched numbers after cutover, in one or two sentences."
         },
         {
-          "id": "connects-to-this-role",
-          "label": "Connects to this role",
+          "id": "ask-one-question-about-the-migration",
+          "label": "Ask one question about the migration",
           "weight": 2,
-          "description": "Ends by explaining why this role is the logical next step."
+          "description": "Asks one concrete question such as how they plan to validate data after cutover."
         },
         {
-          "id": "keeps-it-to-about-two-minutes",
-          "label": "Keeps it to about two minutes",
+          "id": "offer-a-fitting-next-step",
+          "label": "Offer a fitting next step",
           "weight": 1,
-          "description": "Stays concise and leaves room for questions."
+          "description": "Proposes a small next step that respects bandwidth, like a check-in after the migration or a short call with whoever validates data."
         }
       ],
       "red_flags": [
         {
-          "id": "recites-the-cv-line-by-line",
-          "label": "Recites the CV line by line"
+          "id": "argues-that-data-quality-should-be-a-priority",
+          "label": "Argues that data quality should be a priority"
         },
         {
-          "id": "shares-personal-details-unrelated-to-the-job",
-          "label": "Shares personal details unrelated to the job"
+          "id": "asks-for-a-demo-without-earning-relevance",
+          "label": "Asks for a demo without earning relevance"
         },
         {
-          "id": "rambles-past-three-minutes",
-          "label": "Rambles past three minutes"
+          "id": "keeps-pushing-after-a-clear-no",
+          "label": "Keeps pushing after a clear no"
         }
       ]
     },
-    "reference_answer": "I'm a customer success manager at a B2B analytics company, where I look after forty mid-market accounts worth about 3 million a year. Two things I'm proud of: I rebuilt our onboarding so new customers reach their first dashboard in five days instead of three weeks, and that cut first-year churn from 18 to 11 percent. I also started a quarterly business review format that turned into our main expansion channel. Before that I spent three years in support, which is where I learned to find the real problem behind a ticket. What I want next is to own revenue directly, which is why this account executive role appeals to me: it builds on the relationships and product depth I already have, and your focus on mid-market analytics buyers is exactly the customer I know best.",
-    "rubric_version": 1
+    "situation": "You sell {product}, a data observability tool that catches broken pipelines and bad data before dashboards go wrong. On a cold call, after your opener, the buyer brushes you off.",
+    "call_stage": "objection",
+    "created_at": "2026-12-19T14:45:25.400335+00:00",
+    "difficulty": 1,
+    "archived_at": null,
+    "product_area": "data",
+    "rendered_for": {
+      "role_title": "SDR/BDR",
+      "product_area": "data",
+      "product_name": "Pipewatch",
+      "product_summary": "Data observability that catches broken pipelines before dashboards break"
+    },
+    "buyer_persona": "Head of Data at a 900-store retail chain",
+    "rubric_version": 1,
+    "rendered_prompt": "Honestly, data quality's just not a priority this quarter. We've got a migration going on, I don't have bandwidth.",
+    "reference_answer": "Totally get it, a migration eats everything. Can I ask one thing about it, though? How are you planning to check the numbers match once you cut over? I only ask because that's honestly where most of our customers started. A grocery chain we work with plugged us in mid-migration just to compare row counts and freshness between old and new, and they caught a broken sales table before finance saw it. If you've already got that covered, no worries, I'll check back after the migration. If not, would it be worth a quick fifteen minutes with whoever's running validation?"
   },
   {
-    "id": "c60405d3-bf67-43ae-abe4-766065552f38",
-    "slug": "sales-budget-is-frozen",
+    "id": "47a17c97-27d9-4b9e-84c6-33c3d223c1fc",
     "kind": "sales",
-    "title": "Budget is frozen",
-    "topic": "Timing",
-    "skill": "Objection Handling",
-    "difficulty": 2,
-    "situation": "In a Pilot discussion, a Head of HR at a Manufacturing company says there is a budget freeze.",
-    "prompt": "We cannot spend until the budget opens again.",
+    "slug": "objection-devtools-built-in-house",
+    "skill": "Handling objections",
+    "title": "We built it in-house",
+    "topic": "Build vs buy",
+    "prompt": "Yeah, so honestly we built our own flag service like three years ago. It works. Why would I pay for {product} when two of my guys already wrote one?",
     "rubric": {
       "criteria": [
         {
-          "id": "acknowledge-the-budget-constraint",
-          "label": "Acknowledge the budget constraint",
+          "id": "respect-what-they-built",
+          "label": "Respect what they built",
           "weight": 2,
-          "description": "The answer should acknowledge the budget constraint."
+          "description": "Acknowledges the in-house service works and that building it was a reasonable call at the time, without dismissing the team."
         },
         {
-          "id": "clarify-timing-of-budget-cycle",
-          "label": "Clarify timing of budget cycle",
-          "weight": 2,
-          "description": "The answer should clarify timing of budget cycle."
+          "id": "surface-the-hidden-maintenance-cost",
+          "label": "Surface the hidden maintenance cost",
+          "weight": 3,
+          "description": "Asks or points out what it costs to keep running, such as who owns it, on-call load, or features they keep postponing."
         },
         {
-          "id": "offer-a-phased-or-low-risk-option",
-          "label": "Offer a phased or low-risk option",
+          "id": "tie-to-a-concrete-gap",
+          "label": "Tie to a concrete gap",
           "weight": 2,
-          "description": "The answer should offer a phased or low-risk option."
+          "description": "Names one specific capability homegrown flag tools usually lack, like audit trails, stale-flag cleanup or experiment stats, and asks if it applies."
         },
         {
-          "id": "quantify-roi-or-savings",
-          "label": "Quantify ROI or savings",
+          "id": "ask-one-question-back",
+          "label": "Ask one question back",
+          "weight": 2,
+          "description": "Asks one specific question about the in-house tool, such as how many engineer-hours a month go into it."
+        },
+        {
+          "id": "propose-a-low-commitment-next-step",
+          "label": "Propose a low-commitment next step",
           "weight": 1,
-          "description": "The answer should quantify ROI or savings."
-        },
-        {
-          "id": "align-to-current-priorities",
-          "label": "Align to current priorities",
-          "weight": 1,
-          "description": "The answer should align to current priorities."
+          "description": "Suggests a short comparison or session with the engineers who maintain it rather than pushing for a purchase."
         }
       ],
       "red_flags": [
         {
-          "id": "jump-to-discounting",
-          "label": "Jump to discounting"
+          "id": "calls-their-in-house-tool-a-toy",
+          "label": "Calls their in-house tool a toy"
         },
         {
-          "id": "ignore-budget-reality",
-          "label": "Ignore budget reality"
+          "id": "monologues-a-feature-list",
+          "label": "Monologues a feature list"
+        },
+        {
+          "id": "assumes-the-in-house-tool-is-failing-without-asking",
+          "label": "Assumes the in-house tool is failing without asking"
         }
       ]
     },
-    "reference_answer": "I hear you. When does the budget cycle reopen? If the value is clear, we could outline a phased pilot so you have a solid case when it opens.",
-    "rubric_version": 1
+    "situation": "You sell {product}, a managed feature flag and experimentation platform. Five minutes into a call you booked from a webinar signup, the buyer pushes back.",
+    "call_stage": "objection",
+    "created_at": "2026-12-19T14:45:25.400335+00:00",
+    "difficulty": 2,
+    "archived_at": null,
+    "product_area": "devtools",
+    "rendered_for": {
+      "role_title": "Account executive",
+      "product_area": "devtools",
+      "product_name": "Flagpole",
+      "product_summary": "Managed feature flags and experimentation for product teams"
+    },
+    "buyer_persona": "VP of Engineering at a 250-person B2B SaaS scaleup",
+    "rubric_version": 1,
+    "rendered_prompt": "Yeah, so honestly we built our own flag service like three years ago. It works. Why would I pay for Flagpole when two of my guys already wrote one?",
+    "reference_answer": "Makes sense, and honestly if two engineers built something that's held up for three years, that's a good tool. I'm not going to tell you to rip it out. The question I'd ask is what it costs you now. Most teams I talk to with a homegrown flag service find it's quietly eating part of someone's week, and the stuff on the wishlist, like audit logs or cleaning up stale flags, never gets built. A 300-person fintech we work with moved off theirs mainly to get those two engineers back on product. Roughly how much time do your two folks still spend on it each month? If it's real, could I get twenty minutes with one of them next week?"
   },
   {
-    "id": "43855f7f-ff1c-477b-8b5e-86a4ee0d5795",
-    "slug": "sales-need-a-pilot-first",
+    "id": "0b19002d-fdce-4d77-9e2e-7739fb947d61",
     "kind": "sales",
-    "title": "Need a pilot first",
-    "topic": "Trust",
-    "skill": "Objection Handling",
-    "difficulty": 2,
-    "situation": "The Operations Manager wants a proof of concept before committing to a larger rollout.",
-    "prompt": "We would need a pilot before committing.",
+    "slug": "opener-cloud-colleague-referral",
+    "skill": "Earning the next 30 seconds",
+    "title": "Who told you to call me?",
+    "topic": "Referral opener",
+    "prompt": "Marco told you to call me? Okay... he didn't mention it. What exactly did he say?",
     "rubric": {
       "criteria": [
         {
-          "id": "agree-on-pilot-goals",
-          "label": "Agree on pilot goals",
+          "id": "represent-the-referral-accurately",
+          "label": "Represent the referral accurately",
+          "weight": 3,
+          "description": "Says exactly what the colleague said and how much, without exaggerating it into an endorsement."
+        },
+        {
+          "id": "connect-to-the-platform-owner-s-concerns",
+          "label": "Connect to the platform owner's concerns",
           "weight": 2,
-          "description": "The answer should agree on pilot goals."
+          "description": "Frames the reason in terms a Head of Platform cares about, such as GPU queue times, cost or capacity planning."
         },
         {
-          "id": "define-success-criteria",
-          "label": "Define success criteria",
+          "id": "do-not-go-around-the-referrer",
+          "label": "Do not go around the referrer",
           "weight": 2,
-          "description": "The answer should define success criteria."
+          "description": "Avoids implying that the colleague is unhappy with the platform team or that a decision is already made."
         },
         {
-          "id": "set-timeline-and-scope",
-          "label": "Set timeline and scope",
+          "id": "ask-a-question-back",
+          "label": "Ask a question back",
           "weight": 2,
-          "description": "The answer should set timeline and scope."
-        },
-        {
-          "id": "limit-pilot-to-a-clear-segment",
-          "label": "Limit pilot to a clear segment",
-          "weight": 1,
-          "description": "The answer should limit pilot to a clear segment."
-        },
-        {
-          "id": "discuss-conversion-plan",
-          "label": "Discuss conversion plan",
-          "weight": 1,
-          "description": "The answer should discuss conversion plan."
+          "description": "Asks one specific question about how they provision GPUs today or whether it is a real problem for them."
         }
       ],
       "red_flags": [
         {
-          "id": "avoid-clear-success-metrics",
-          "label": "Avoid clear success metrics"
+          "id": "overstates-what-the-colleague-said",
+          "label": "Overstates what the colleague said"
         },
         {
-          "id": "offer-an-open-ended-pilot",
-          "label": "Offer an open-ended pilot"
+          "id": "implies-the-decision-is-already-made",
+          "label": "Implies the decision is already made"
+        },
+        {
+          "id": "badmouths-the-current-cloud-provider",
+          "label": "Badmouths the current cloud provider"
         }
       ]
     },
-    "reference_answer": "A pilot makes sense. What outcomes would prove value? We can define scope, metrics, and a timeline so it is easy to evaluate.",
-    "rubric_version": 1
+    "situation": "You sell {product}, a managed GPU cloud for model training and game asset generation. A data scientist at the studio you spoke with last week suggested you call their Head of Platform.",
+    "call_stage": "opener",
+    "created_at": "2026-12-19T14:45:25.400335+00:00",
+    "difficulty": 2,
+    "archived_at": null,
+    "product_area": "cloud",
+    "rendered_for": {
+      "role_title": "SDR/BDR",
+      "product_area": "cloud",
+      "product_name": "Lattice GPU Cloud",
+      "product_summary": "A managed GPU cloud for model training and inference"
+    },
+    "buyer_persona": "Head of Platform at a 300-person gaming studio",
+    "rubric_version": 1,
+    "rendered_prompt": "Marco told you to call me? Okay... he didn't mention it. What exactly did he say?",
+    "reference_answer": "Totally fair that he didn't, it was a quick chat. Marco mentioned his team sometimes waits days for GPU capacity when they're training the asset models, and he said you're the one who owns how compute gets provisioned, so any conversation should really be with you. That's all he said, he didn't sign up for anything. I'm with {product}, we run a managed GPU cloud, and studios usually come to us for burst training capacity. Is GPU availability actually a problem from where you sit, or is it more of a his-team thing?"
   },
   {
-    "id": "44198c75-168e-474b-8164-ab4cf22c0397",
-    "slug": "sales-price-feels-too-high",
+    "id": "19fe5e19-1b66-4cfe-82da-4eb69a9ca6f2",
     "kind": "sales",
-    "title": "Price feels too high",
-    "topic": "Timing",
-    "skill": "Objection Handling",
-    "difficulty": 2,
-    "situation": "The Founder says pricing is too high for their Enterprise (1000+) budget.",
-    "prompt": "The cost is a sticking point.",
+    "slug": "pricing-ai-usage-unpredictable-bill",
+    "skill": "Defending value on price",
+    "title": "We can't forecast a usage bill",
+    "topic": "Usage pricing",
+    "prompt": "I hate usage pricing. I can't forecast it. Engineering ships some new feature on {product} and suddenly I've got a bill three times what I budgeted. How do I control that?",
     "rubric": {
       "criteria": [
         {
-          "id": "clarify-budget-range-and-value-drivers",
-          "label": "Clarify budget range and value drivers",
+          "id": "acknowledge-forecasting-pain",
+          "label": "Acknowledge forecasting pain",
           "weight": 2,
-          "description": "The answer should clarify budget range and value drivers."
+          "description": "Recognizes that unpredictable bills are a genuine finance problem."
         },
         {
-          "id": "reframe-around-outcomes",
-          "label": "Reframe around outcomes",
-          "weight": 2,
-          "description": "The answer should reframe around outcomes."
+          "id": "offer-concrete-cost-controls",
+          "label": "Offer concrete cost controls",
+          "weight": 3,
+          "description": "Names specific controls such as spend caps, alerts or a committed monthly amount."
         },
         {
-          "id": "offer-scope-options",
-          "label": "Offer scope options",
+          "id": "ground-the-estimate-in-their-volume",
+          "label": "Ground the estimate in their volume",
           "weight": 2,
-          "description": "The answer should offer scope options."
+          "description": "Offers to build a forecast from their actual conversation volumes."
         },
         {
-          "id": "quantify-roi",
-          "label": "Quantify ROI",
+          "id": "ask-one-question-back",
+          "label": "Ask one question back",
+          "weight": 2,
+          "description": "Asks one specific question, such as monthly conversation volume or the budget range they need to stay within."
+        },
+        {
+          "id": "avoid-jumping-to-discount",
+          "label": "Avoid jumping to discount",
           "weight": 1,
-          "description": "The answer should quantify ROI."
-        },
-        {
-          "id": "explore-phased-pricing",
-          "label": "Explore phased pricing",
-          "weight": 1,
-          "description": "The answer should explore phased pricing."
+          "description": "Does not offer a discount as the first answer."
         }
       ],
       "red_flags": [
         {
-          "id": "discount-immediately",
-          "label": "Discount immediately"
+          "id": "discounts-before-understanding-the-objection",
+          "label": "Discounts before understanding the objection"
         },
         {
-          "id": "argue-about-price-without-value",
-          "label": "Argue about price without value"
+          "id": "promises-the-bill-will-never-change",
+          "label": "Promises the bill will never change"
+        },
+        {
+          "id": "dismisses-forecasting-as-engineering-s-problem",
+          "label": "Dismisses forecasting as engineering's problem"
         }
       ]
     },
-    "reference_answer": "Thanks for being direct. Can I ask what budget range you had in mind and which outcomes matter most? We can right-size the scope if helpful.",
-    "rubric_version": 1
+    "situation": "You sell {product}, an AI API for summarizing and tagging support conversations, priced per token. The CFO joined the call to look at the quote.",
+    "call_stage": "pricing",
+    "created_at": "2026-12-19T14:45:25.400335+00:00",
+    "difficulty": 2,
+    "archived_at": null,
+    "product_area": "ai",
+    "rendered_for": {
+      "role_title": "Account executive",
+      "product_area": "ai",
+      "product_name": "Threadsense API",
+      "product_summary": "An AI API that summarises and tags support conversations"
+    },
+    "buyer_persona": "CFO at a 300-person SaaS scaleup",
+    "rubric_version": 1,
+    "rendered_prompt": "I hate usage pricing. I can't forecast it. Engineering ships some new feature on Threadsense API and suddenly I've got a bill three times what I budgeted. How do I control that?",
+    "reference_answer": "Totally fair, surprise bills are a finance nightmare. A few ways we handle it. You can set a hard monthly cap so nothing runs past your number, plus alerts at, say, seventy and ninety percent. Or, if you'd rather have one predictable line, we do a committed monthly amount with a fixed rate, and overage only kicks in if you agree to it. The best first step is a real forecast, not my guess. What's your rough monthly conversation volume today? If your support lead can pull three months of numbers, I'll come back Friday with a forecast and a capped option side by side."
   },
   {
-    "id": "c1cdf0f6-38ed-44ea-8887-71a3f36ec233",
-    "slug": "sales-worried-you-won-t-last",
+    "id": "2121e471-4d2a-4286-87c3-49189aa66277",
     "kind": "sales",
-    "title": "Worried you won't last",
-    "topic": "Trust",
-    "skill": "Empathy",
+    "slug": "procurement-security-soc2-type-two",
+    "skill": "Navigating security review",
+    "title": "Send us your SOC 2 Type II",
+    "topic": "SOC 2 report",
+    "prompt": "We need your SOC 2 Type II before we sign. Not a Type I, not a bridge letter. And frankly, you're a security vendor. Why don't you have one already?",
+    "rubric": {
+      "criteria": [
+        {
+          "id": "state-the-audit-status-honestly",
+          "label": "State the audit status honestly",
+          "weight": 3,
+          "description": "Says clearly they hold a Type I and are mid-way through the Type II window, with the expected report date."
+        },
+        {
+          "id": "own-the-gap-without-excuses",
+          "label": "Own the gap without excuses",
+          "weight": 2,
+          "description": "Accepts the point that a security vendor should be held to a high bar, without blaming auditors or growth."
+        },
+        {
+          "id": "offer-real-compensating-evidence",
+          "label": "Offer real compensating evidence",
+          "weight": 2,
+          "description": "Offers specific items, such as the Type I, recent pen test summary, policies, or auditor contact under NDA."
+        },
+        {
+          "id": "give-a-plan-with-an-owner",
+          "label": "Give a plan with an owner",
+          "weight": 3,
+          "description": "Names who will send what and proposes a way forward, such as signing with a contractual Type II delivery date."
+        },
+        {
+          "id": "ask-what-their-policy-allows",
+          "label": "Ask what their policy allows",
+          "weight": 1,
+          "description": "Asks whether their vendor risk policy allows an exception or conditional approval."
+        }
+      ],
+      "red_flags": [
+        {
+          "id": "claims-a-soc-2-type-ii-it-does-not-have",
+          "label": "Claims a SOC 2 Type II it does not have"
+        },
+        {
+          "id": "gets-defensive-about-being-a-young-company",
+          "label": "Gets defensive about being a young company"
+        },
+        {
+          "id": "promises-an-audit-date-it-cannot-back-up",
+          "label": "Promises an audit date it cannot back up"
+        }
+      ]
+    },
+    "situation": "You sell {product}, an identity threat detection platform, a 150k a year deal. Your company has a SOC 2 Type I and is four months into the Type II observation window; the auditor expects to issue the report in Q2. The CISO is on the call with their vendor risk analyst.",
+    "call_stage": "procurement",
+    "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 3,
-    "situation": "The lead doubts your company's longevity and track record, given that it's not well-established.",
-    "prompt": "I'm worried your company might not last long.",
+    "archived_at": null,
+    "product_area": "security",
+    "rendered_for": {
+      "role_title": "Account executive",
+      "product_area": "security",
+      "product_name": "Sentinel ID",
+      "product_summary": "Identity threat detection for cloud and SaaS accounts"
+    },
+    "buyer_persona": "CISO at a 400-person fintech",
+    "rubric_version": 1,
+    "rendered_prompt": "We need your SOC 2 Type II before we sign. Not a Type I, not a bridge letter. And frankly, you're a security vendor. Why don't you have one already?",
+    "reference_answer": "You're right to hold a security vendor to a higher bar, and honestly we should have started sooner. Let me be exact. We have a Type I today, and we're four months into the Type II observation window. The auditor expects the report in Q2, and I'll get our auditor to confirm that date in writing. Until then, I can send the Type I, our latest third-party pen test summary, and our security policies under NDA, and our head of security, Dana, can walk your analyst through the controls. Some customers in your spot signed with the Type II as a contractual deliverable and an exit clause if it slips. Does your vendor risk policy allow a conditional approval like that?"
+  },
+  {
+    "id": "7be37c3b-dbd0-4322-baef-2d428bdd354c",
+    "kind": "sales",
+    "slug": "technical-ai-training-on-our-data",
+    "skill": "Answering technical questions",
+    "title": "Do you train on our data?",
+    "topic": "Data usage",
+    "prompt": "Before we go further. Where exactly do our contracts go when we hit the {product} API? And are you using them to train your model? Because if so, this is a non-starter.",
     "rubric": {
       "criteria": [
         {
-          "id": "acknowledge-the-concern",
-          "label": "Acknowledge the concern",
-          "weight": 2,
-          "description": "The answer should acknowledge the concern."
+          "id": "answer-the-training-question-directly",
+          "label": "Answer the training question directly",
+          "weight": 3,
+          "description": "States clearly whether customer data is used for training under the standard contract, in the first sentence or two."
         },
         {
-          "id": "reflect-back-what-matters-to-the-buyer",
-          "label": "Reflect back what matters to the buyer",
+          "id": "explain-the-data-path-simply",
+          "label": "Explain the data path simply",
           "weight": 2,
-          "description": "The answer should reflect back what matters to the buyer."
+          "description": "Describes in plain words where requests go, how long they are kept and where they are stored, as far as the rep actually knows."
         },
         {
-          "id": "ask-a-clarifying-question",
-          "label": "Ask a clarifying question",
-          "weight": 2,
-          "description": "The answer should ask a clarifying question."
+          "id": "admit-what-needs-confirming",
+          "label": "Admit what needs confirming",
+          "weight": 3,
+          "description": "Says honestly which details, such as exact retention or regions, need confirmation from the sales engineer or documentation."
         },
         {
-          "id": "share-a-brief-proof-point",
-          "label": "Share a brief proof point",
+          "id": "offer-written-proof",
+          "label": "Offer written proof",
           "weight": 1,
-          "description": "The answer should share a brief proof point."
+          "description": "Offers the specific document that backs the answer, such as the DPA or data handling summary."
         },
         {
-          "id": "offer-a-low-risk-next-step",
-          "label": "Offer a low-risk next step",
+          "id": "propose-a-specific-next-step",
+          "label": "Propose a specific next step",
           "weight": 1,
-          "description": "The answer should offer a low-risk next step."
+          "description": "Proposes bringing the sales engineer to a named follow-up to walk through the architecture."
         }
       ],
       "red_flags": [
         {
-          "id": "dismiss-the-concern",
-          "label": "Dismiss the concern"
+          "id": "says-we-never-store-anything-without-basis",
+          "label": "Says 'we never store anything' without basis"
         },
         {
-          "id": "push-for-a-close-immediately",
-          "label": "Push for a close immediately"
+          "id": "dodges-the-training-question",
+          "label": "Dodges the training question"
+        },
+        {
+          "id": "guesses-retention-periods-or-regions",
+          "label": "Guesses retention periods or regions"
         }
       ]
     },
-    "reference_answer": "I hear the concern. Can I ask what would build confidence for your team? I can share a relevant reference and propose a low-risk next step.",
-    "rubric_version": 1
+    "situation": "You sell {product}, an AI API for summarising and extracting clauses from contracts. On a second call with the CTO, they stop the demo to ask about data handling. Your standard contract says customer data is never used for training and requests are kept briefly for abuse monitoring; you do not know the exact retention days or region list by heart.",
+    "call_stage": "technical",
+    "created_at": "2026-12-19T14:45:25.400335+00:00",
+    "difficulty": 2,
+    "archived_at": null,
+    "product_area": "ai",
+    "rendered_for": {
+      "role_title": "Sales engineer",
+      "product_area": "ai",
+      "product_name": "Clausewise API",
+      "product_summary": "An AI API that summarises contracts and extracts clauses"
+    },
+    "buyer_persona": "CTO at a 350-person legal tech company",
+    "rubric_version": 1,
+    "rendered_prompt": "Before we go further. Where exactly do our contracts go when we hit the Clausewise API API? And are you using them to train your model? Because if so, this is a non-starter.",
+    "reference_answer": "Totally fair, and you should ask that first. No, {product} doesn't train on your data. That's in the standard contract, not a setting someone can flip. On where it goes, your requests are processed in our cloud region, used to generate the response, and kept for a short window for abuse monitoring. I don't want to quote you the exact retention days or the region list from memory, because that's what your security team will check line by line. Can I bring our sales engineer on Thursday to walk the data flow diagram, and send the DPA beforehand?"
   }
 ]

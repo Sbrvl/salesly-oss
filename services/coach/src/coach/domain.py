@@ -1,5 +1,6 @@
 """Domain models shared by grading, scoring, persistence and the API."""
 
+from datetime import datetime
 from decimal import Decimal
 from enum import IntEnum
 from typing import Literal
@@ -35,10 +36,17 @@ class Rubric(BaseModel):
 
 
 class Scenario(BaseModel):
+    """Text fields keep their {product} and {product_summary} placeholders; the database's
+    render_scenario_text() fills them for the user."""
+
     id: UUID
     slug: str
-    kind: Literal["sales", "interview"]
     title: str
+    # Null only on archived pre-pivot rows (D21).
+    call_stage: str | None = None
+    product_area: str | None = None
+    buyer_persona: str | None = None
+    archived_at: datetime | None = None
     topic: str
     skill: str
     difficulty: int = Field(ge=1, le=3)
@@ -49,10 +57,37 @@ class Scenario(BaseModel):
     rubric_version: int
 
 
+ROLE_TITLE_LENGTH = (2, 60)
+
+
 class Profile(BaseModel):
-    focus: str | None
-    role_title: str | None
-    context: str | None
+    """What the user sells and their role; practice needs all four required fields."""
+
+    product_area: str | None = None
+    role_title: str | None = None
+    product_name: str | None = None
+    product_summary: str | None = None
+    context: str | None = None
+
+    @property
+    def complete(self) -> bool:
+        low, high = ROLE_TITLE_LENGTH
+        role = (self.role_title or "").strip()
+        return bool(self.product_area and self.product_name and self.product_summary) and (
+            low <= len(role) <= high
+        )
+
+    def texts(self) -> list[str]:
+        """The free-text fields, which reach the model as user data."""
+        fields = (self.role_title, self.product_name, self.product_summary, self.context)
+        return [text for text in fields if text]
+
+
+class PracticeRound(BaseModel):
+    id: UUID
+    scenario_ids: list[UUID]
+    evaluated_scenario_ids: list[UUID]
+    completed_at: datetime | None
 
 
 class Evidence(BaseModel):
@@ -94,6 +129,7 @@ class NewAttempt(BaseModel):
     prompt: str
     answer: str
     speech: DeliveryMetrics | None = None
+    round_id: UUID | None = None
 
 
 class Evaluation(BaseModel):

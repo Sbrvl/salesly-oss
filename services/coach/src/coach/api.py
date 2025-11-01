@@ -20,6 +20,7 @@ from coach.config import Settings
 from coach.db import AttemptRepository
 from coach.domain import NewAttempt
 from coach.graph import EvaluationGraph, GraphDeps
+from coach.injection import find_injections
 from coach.llm import estimated_attempt_cost
 from coach.prompts import UserText
 from coach.runner import AdmittedAttempt, stream_evaluation
@@ -85,6 +86,8 @@ class AttemptRequest(BaseModel):
         | None
     ) = None
     parent_attempt_id: UUID | None = None
+    # A random round this answer belongs to (practice_rounds); validated before any model call.
+    round_id: UUID | None = None
     # Delivery metrics from /v1/transcriptions; stored with a voice attempt, never scored.
     speech: DeliveryMetrics | None = None
 
@@ -146,6 +149,24 @@ async def current_user(
 CurrentUser = Annotated[AuthenticatedUser, Depends(current_user)]
 
 
+def _refuse(code: int, detail: str) -> HTTPException:
+    return HTTPException(code, detail=detail)
+
+
+async def _check_round(
+    repository: AttemptRepository, user_id: UUID, round_id: UUID, scenario_id: UUID
+) -> None:
+    practice_round = await repository.load_round(user_id, round_id)
+    if practice_round is None:
+        raise _refuse(status.HTTP_403_FORBIDDEN, "round is not yours")
+    if practice_round.completed_at is not None:
+        raise _refuse(status.HTTP_409_CONFLICT, "round is complete")
+    if scenario_id not in practice_round.scenario_ids:
+        raise _refuse(status.HTTP_422_UNPROCESSABLE_CONTENT, "scenario is not in this round")
+    if scenario_id in practice_round.evaluated_scenario_ids:
+        raise _refuse(status.HTTP_409_CONFLICT, "scenario already answered in this round")
+
+
 async def _question(
     body: AttemptRequest,
     user: AuthenticatedUser,
@@ -153,7 +174,8 @@ async def _question(
     scenario_prompt: str,
     repository: AttemptRepository,
 ) -> str:
-    """The scenario's question, or one of the parent evaluation's follow-up questions."""
+    """The buyer's line as rendered for this user, or one of the parent evaluation's
+    follow-ups; stored on the attempt as the exact line answered."""
     parent = body.parent_attempt_id
     if parent is None:
         if body.prompt is not None:
@@ -202,10 +224,25 @@ async def admit_attempt(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"answer is longer than {settings.max_answer_chars} characters",
         )
+    # Personalisation is required, and the product reaches the model, so it is checked first.
+    profile = await repository.load_profile(user.id)
+    if profile is None or not profile.complete:
+        raise _refuse(status.HTTP_409_CONFLICT, "profile incomplete")
+    if any(find_injections(text) for text in profile.texts()):
+        raise _refuse(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "profile contains instructions to the grader"
+        )
     scenario = await repository.load_scenario(body.scenario_id)
     if scenario is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="unknown scenario")
-    question = await _question(body, user, scenario.id, scenario.prompt, repository)
+    if scenario.archived_at is not None:
+        raise _refuse(status.HTTP_422_UNPROCESSABLE_CONTENT, "scenario is archived")
+    if body.round_id is not None:
+        await _check_round(repository, user.id, body.round_id, scenario.id)
+    rendered = await repository.render_scenario_text(
+        scenario.prompt, profile.product_name, profile.product_summary
+    )
+    question = await _question(body, user, scenario.id, rendered, repository)
     parent = body.parent_attempt_id
     new_attempt = NewAttempt(
         user_id=user.id,
@@ -215,8 +252,8 @@ async def admit_attempt(
         prompt=question,
         answer=body.answer,
         speech=body.speech,
+        round_id=body.round_id,
     )
-    profile = await repository.load_profile(user.id)
     # shortcut: checked without a lock, so concurrent requests can pass the budget by a few
     # attempts; a budget, not a quota, so that is acceptable until it needs to be exact.
     if await repository.count_recent_attempts() >= settings.global_daily_attempt_limit:

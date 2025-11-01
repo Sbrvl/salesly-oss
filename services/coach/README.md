@@ -1,7 +1,15 @@
 # Salesly coach
 
-FastAPI service that grades practice answers against a rubric and streams the feedback over
-Server-Sent Events. It is the only writer of `attempts` and `evaluations`.
+FastAPI service that grades what a seller says at one moment of a tech sales phone call against a
+rubric and streams the feedback over Server-Sent Events. It is the only writer of `attempts` and
+`evaluations`.
+
+Prompts (version `v4`) frame every attempt as a live call with the scenario's buyer persona and
+call stage: follow-up questions are the buyer's next line, in character, and the coach summary
+speaks to spoken delivery (brevity, a question back, earning the next step). The learner's role,
+product name and product summary reach the models only inside the nonce-fenced profile block;
+system prompts carry the scenario template with its `{product}` placeholders, never the user's
+values.
 
 The model grades each criterion on a 0-3 level and must quote the answer; the service checks
 every quote against the answer, re-grades unsupported criteria once, and computes the score
@@ -59,8 +67,8 @@ uv sync
 uv run uvicorn --factory coach.main:app_from_env --reload
 ```
 
-Embed the scenarios once after seeding (idempotent, only scenarios without an embedding; pass
-`--refresh` after changing the model or the embedded text):
+Embed the scenarios once after seeding (idempotent, only scenarios without an embedding, archived
+ones included; `make dev` runs it; pass `--refresh` after changing the model or the embedded text):
 
 ```sh
 uv run python -m coach.embed_scenarios
@@ -79,7 +87,7 @@ Tests use an in-memory repository and scripted models, so they need no database 
 
 ## Calibration evals
 
-`uv run python -m coach.evals` grades 29 hand-written answers, strong, mediocre, weak and adversarial,
+`uv run python -m coach.evals` grades 35 hand-written answers to tech sales call moments, strong, mediocre, weak, edge cases and attacks,
 through the real graph and checks each score against an expected range. It needs only the model
 settings, works with a local Ollama model for free, and writes `evals/out/report.md` (gitignored;
 `--write-report` also updates the committed `evals/report.md`). See
@@ -99,11 +107,24 @@ a required one is missing or invalid, and names the variable in the error.
 | POST   | `/v1/transcriptions` | Bearer token. Multipart `audio`; transcript and delivery metrics.             |
 | POST   | `/v1/attempts`       | Bearer Supabase access token. JSON body, SSE response (events below).         |
 
-`POST /v1/attempts` takes `{scenario_id, mode: "text" | "voice", answer, speech?, prompt?, parent_attempt_id?}`
-and answers 401 (bad token), 403 (parent attempt not yours, or for another scenario), 404
-(unknown scenario), 422 (invalid body, or a `prompt` that is not one of the parent evaluation's
-follow-up questions) or 429 (the user's daily limit, or a distinct message when all users together
-have used `GLOBAL_DAILY_ATTEMPT_LIMIT` in 24 hours), all before any model call. Otherwise it streams:
+`POST /v1/attempts` takes `{scenario_id, mode: "text" | "voice", answer, speech?, prompt?, parent_attempt_id?, round_id?}`
+and answers, all before any model call:
+
+- 401: bad token.
+- 403: parent attempt not yours or for another scenario; `round is not yours`.
+- 404: unknown scenario.
+- 409: `profile incomplete` (product area, role of 2 to 60 characters, product name and product
+  summary are all required); `round is complete`; `scenario already answered in this round`.
+- 422: invalid body; a `prompt` that is not one of the parent evaluation's follow-up questions;
+  `scenario is archived`; `scenario is not in this round`; `profile contains instructions to the
+grader` (the injection detector scans the profile's text too).
+- 429: the user's daily limit, or a distinct message when all users together have used
+  `GLOBAL_DAILY_ATTEMPT_LIMIT` in 24 hours.
+
+The stored `attempts.prompt` is the buyer's line rendered for the user's product by the database
+function `render_scenario_text`, so history shows exactly what was answered even if the profile
+changes later. Saving the evaluation of a round's last scenario sets `practice_rounds.completed_at`
+in the same transaction. Otherwise it streams:
 
 | Event           | Data                                                                                                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |

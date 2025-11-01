@@ -385,3 +385,24 @@ Each entry records the context, the options, the panel views that weighed in, th
 - The reading surfaces stay calm: the report, the app canvas and settings are paper and white, and evidence marks stay the loudest colour on screen.
 
 **Consequences.** Colour blocks live on the landing page, login and onboarding moments only; the app gets them only as kind chips and empty states. The practice workspace inherits evidence and level colours from `.evidence` in `globals.css` and from `LevelPill`/`ScoreBadge`, so a new report component should use those instead of new colours. Guests now sign in from the browser on the login page too (the same `ensureGuestSession` call as onboarding, with the optional Turnstile token), and the `continueAsGuest` server action is gone.
+
+## D21. Tech sales phone calls only
+
+**Context.** The owner narrowed the product: Salesly is for sales roles only, and only tech sales, the calls made over the phone when selling software, AI models, data, security, developer tools or cloud. A later addendum made personalisation mandatory (every rep is about the learner's own product), added random rounds and restated that every score must stay explainable from stored data. The library was 59 generic objection templates generated from the prototype's CSV and 24 interview questions.
+
+**Options considered.**
+
+- Delete the old scenarios and their attempts, or archive them
+- Keep `kind` as the main axis, or add call stage and product area
+- Generate scenarios per user with a model, or author them once and adapt them with placeholders
+- Pick a round's scenarios in the browser, or in Postgres
+
+**Decision.**
+
+- Every scenario is one moment of a tech sales phone call, tagged with `call_stage` (opener, gatekeeper, discovery, technical, objection, pricing, procurement, closing), `product_area` (saas, ai, data, security, devtools, cloud) and a `buyer_persona`. 76 scenarios are authored in `supabase/data/tech_sales_scenarios.json` from the research in [research.md](research.md#tech-sales-calls): every stage and area pair at least once, more depth on discovery, objections and pricing, difficulty 30/45/25%. A second pass reviewed 15 at random as a sales manager would and fixed their rubrics and reference answers.
+- All 83 previous scenarios are **archived, not deleted** (`archived_at`): attempts and evaluations point at them, and history must stay readable and faithful. Practice lists only active scenarios, and the coach refuses new attempts on archived ones (422). The `interview` enum value stays for those rows only: `CHECK (kind = 'sales' OR archived_at IS NOT NULL)`.
+- Personalisation is deterministic. Scenario text may hold `{product}` and `{product_summary}`, filled by one SQL function, `render_scenario_text`, that both the web app and the coach call; a CHECK forbids any other placeholder. The coach refuses attempts (409) until product area, role, product name and summary are set, stores the exact rendered line on the attempt, and passes the product to the models only inside the fenced, untrusted profile block, after the injection detector has scanned it. Rubrics and scoring are never personalised.
+- Random rounds are picked in Postgres (`start_round`), reproducibly from a seed, with the ranking documented in [architecture.md](architecture.md#choosing-scenarios); the insert policy only accepts the server's pick for the row's seed, so a client cannot choose its own scenarios.
+- The coach's prompts (v4) speak as the buyer on a call: follow-ups are the buyer's next line, coaching is about spoken delivery. The calibration evals were rewritten for the new library and re-run; see [evals.md](evals.md).
+
+**Consequences.** Past interview attempts stay visible in history but cannot be retried. Some situations describe a specific kind of product in an area (a GPU cloud, an accounts payable platform), so a learner whose product differs sees a slight mismatch; the product name is still theirs. The generated seed migration archives anything not in the data file, so removing a scenario from the JSON archives it on the next generated migration. The web app mirrors the round ranking for single "next" picks in `lib/recommend.ts`; the two must change together.

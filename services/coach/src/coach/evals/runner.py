@@ -8,7 +8,7 @@ import asyncio
 import secrets
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -19,11 +19,12 @@ from langchain_core.messages import BaseMessage
 from pydantic import BaseModel, TypeAdapter
 
 from coach.config import ModelSettings, load
-from coach.domain import Evaluation, NewAttempt, Profile, Scenario
+from coach.domain import Evaluation, NewAttempt, PracticeRound, Profile, Scenario
 from coach.evals.results import (
     DEFAULT_THRESHOLD,
     CaseResult,
     EvalCase,
+    EvalScenario,
     Report,
     RunResult,
     check_scenarios,
@@ -56,6 +57,14 @@ class NoMemory:
         return None
 
     async def load_profile(self, user_id: UUID) -> Profile | None:
+        return None
+
+    async def render_scenario_text(
+        self, template: str, product_name: str | None, product_summary: str | None
+    ) -> str:
+        raise NotImplementedError("evals read prompts rendered by the database snapshot")
+
+    async def load_round(self, user_id: UUID, round_id: UUID) -> PracticeRound | None:
         return None
 
     async def parent_follow_ups(
@@ -92,8 +101,8 @@ def load_cases(path: Path) -> list[EvalCase]:
     return [EvalCase.model_validate_json(line) for line in lines if line.strip()]
 
 
-def load_scenarios(path: Path) -> dict[str, Scenario]:
-    scenarios = TypeAdapter(list[Scenario]).validate_json(path.read_bytes())
+def load_scenarios(path: Path) -> dict[str, EvalScenario]:
+    scenarios = TypeAdapter(list[EvalScenario]).validate_json(path.read_bytes())
     return {scenario.slug: scenario for scenario in scenarios}
 
 
@@ -143,12 +152,13 @@ async def run_once(
     case: EvalCase,
 ) -> RunResult:
     attempt_id, recorder = uuid4(), RecordingModels(models)
+    question = scenario.rendered_prompt if isinstance(scenario, EvalScenario) else scenario.prompt
     deps = GraphDeps(models=recorder, repository=store, grader_model="calibration")
     state: EvaluationState = {
         "attempt_id": attempt_id,
         "user_id": uuid4(),
         "scenario": scenario,
-        "user_text": UserText(question=scenario.prompt, answer=case.answer, profile=None),
+        "user_text": UserText(question=question, answer=case.answer, profile=case.profile),
         "nonce": secrets.token_hex(8),
         "started_at": time.monotonic(),
         "trace_id": None,
@@ -164,7 +174,7 @@ async def run_once(
 
 async def run_cases(
     cases: Sequence[EvalCase],
-    scenarios: dict[str, Scenario],
+    scenarios: Mapping[str, Scenario],
     models: LanguageModels,
     *,
     repeat: int,

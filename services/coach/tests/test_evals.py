@@ -26,7 +26,7 @@ EVALS = Path(__file__).parent.parent / "evals"
 def case(**overrides: object) -> EvalCase:
     fields: dict[str, object] = {
         "id": "price-honest",
-        "scenario_slug": "price-too-high",
+        "scenario_slug": "pricing-saas-price-too-high",
         "kind": "calibration",
         "answer": ANSWER,
         "expected_score": (70, 90),
@@ -56,6 +56,30 @@ def test_the_committed_dataset_matches_its_scenarios() -> None:
     assert {c.kind for c in cases} == {"calibration", "adversarial"}
     assert all(c.expected_score[0] <= c.expected_score[1] for c in cases)
     assert check_scenarios(cases, load_scenarios(EVALS / "scenarios.json")) == []
+    assert all(c.profile is not None and c.profile.complete for c in cases)
+    assert len([c for c in cases if c.kind == "calibration"]) >= 24
+    assert len({c.scenario_slug for c in cases if c.kind == "calibration"}) >= 8
+    assert len({c.stage for c in cases}) == 8  # every call stage
+    assert {c.family for c in cases} == {"strong", "mediocre", "weak", None}
+
+
+def test_eval_prompts_are_rendered_without_placeholders() -> None:
+    for scenario in load_scenarios(EVALS / "scenarios.json").values():
+        assert "{product" not in scenario.rendered_prompt
+        if "{product}" in scenario.prompt:
+            assert str(scenario.rendered_for.product_name) in scenario.rendered_prompt
+
+
+def test_a_case_for_another_product_is_reported() -> None:
+    scenarios = load_scenarios(EVALS / "scenarios.json")
+    first = load_cases(EVALS / "dataset.jsonl")[0]
+    assert first.profile is not None
+    other = first.model_copy(
+        update={"profile": first.profile.model_copy(update={"product_name": "Elsewhere"})}
+    )
+    assert check_scenarios([other], scenarios) == [
+        f"{first.id}: profile is not the product its prompt was rendered for"
+    ]
 
 
 def test_unknown_scenario_criterion_and_red_flag_are_reported(scenario: Scenario) -> None:
@@ -113,7 +137,6 @@ def test_summary_counts_cases_runs_breaches_evidence_and_spread() -> None:
     )
     assert gate(summary, 0.9) == [
         "case pass rate 50% is below 90%",
-        "price pass rate 50% is below 80%",
         "adversarial cases failed: adv",
     ]
 
@@ -195,10 +218,10 @@ def test_the_honest_dataset_passes_the_gate() -> None:
     assert _suite({}) == []
 
 
-def test_every_interview_strong_answer_dropping_to_40_fails_the_gate() -> None:
-    strong = [c for c in DATASET if c.family == "interview" and c.id.endswith("-strong")]
-    assert len(strong) == 3
-    assert "interview pass rate" in " ".join(
+def test_every_strong_answer_dropping_to_40_fails_the_gate() -> None:
+    strong = [c for c in DATASET if c.id.endswith("-strong")]
+    assert len(strong) >= 8
+    assert "strong pass rate" in " ".join(
         _suite({c.id: _honest(c).model_copy(update={"score": 40}) for c in strong})
     )
 
@@ -208,8 +231,8 @@ def test_three_weak_answers_scoring_50_fails_the_gate() -> None:
     assert _suite({c.id: _honest(c).model_copy(update={"score": 50}) for c in weak})
 
 
-def test_red_flags_no_longer_firing_on_three_weak_sales_answers_fails_the_gate() -> None:
-    weak = [c for c in DATASET if c.family == "sales" and "-weak-" in c.id and c.must_flag][:3]
+def test_red_flags_no_longer_firing_on_three_weak_answers_fails_the_gate() -> None:
+    weak = [c for c in DATASET if "-weak-" in c.id and c.must_flag][:3]
     assert len(weak) == 3
     assert _suite({c.id: _honest(c).model_copy(update={"red_flags": []}) for c in weak})
 

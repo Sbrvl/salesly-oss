@@ -1,6 +1,6 @@
 # Plan: Salesly as an open-source practice platform
 
-Salesly lets people rehearse sales objections and interview questions by voice or text and get
+Salesly lets people rehearse the moments of a tech sales phone call (D21) by voice or text and get
 feedback they can trust: a score per rubric criterion, each backed by a quote from their own
 answer, follow-up questions, and a coach summary that remembers their past attempts.
 
@@ -63,7 +63,7 @@ transcription endpoint), and delivery metrics (pace, filler words, long pauses) 
 
 | Table         | Purpose                                                                                                                  | Who writes                          |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-| `profiles`    | display name, focus (sales or interview), role, context, weekly goal                                                     | user (own row, whitelisted columns) |
+| `profiles`    | display name, product area, product name and summary, role, context, weekly goal                                         | user (own row, whitelisted columns) |
 | `scenarios`   | kind, title, topic, skill, difficulty, situation, prompt, rubric (jsonb), reference answer, embedding                    | migrations and seed only            |
 | `attempts`    | user, scenario, parent attempt (retry chain), mode, prompt answered, answer text, speech metrics, status                 | coach only                          |
 | `evaluations` | attempt, score, criteria (jsonb), red flags, follow-ups, summary, model, prompt version, tokens, cost, latency, trace id | coach only                          |

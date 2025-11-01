@@ -76,10 +76,11 @@ async def scenarios(admin: psycopg.AsyncConnection[Any]) -> AsyncIterator[list[U
         await admin.execute(_SET_EMBEDDING, (original, scenario_id))
 
 
-async def evaluated(repository: PostgresRepository, user_id: UUID, scenario_id: UUID) -> UUID:
-    attempt_id = await repository.create_attempt(
-        text_attempt(user_id, scenario_id), daily_limit=100
-    )
+async def evaluated(
+    repository: PostgresRepository, user_id: UUID, scenario_id: UUID, round_id: UUID | None = None
+) -> UUID:
+    attempt = text_attempt(user_id, scenario_id).model_copy(update={"round_id": round_id})
+    attempt_id = await repository.create_attempt(attempt, daily_limit=100)
     assert attempt_id is not None
     criterion = CriterionResult(
         id="discover",
@@ -144,3 +145,63 @@ async def test_memory_filters_by_scenario_before_limiting(
 
     assert [past.attempt_id for past in memory] == [newest_similar, oldest_same]
     assert memory[0].levels == {"Discover": Level.SOLID}
+
+
+async def test_scenarios_load_with_stage_area_persona_and_archive_state(
+    repository: PostgresRepository, admin: psycopg.AsyncConnection[Any]
+) -> None:
+    cursor = await admin.execute(
+        "select (select id from public.scenarios where archived_at is null order by slug limit 1),"
+        " (select id from public.scenarios where archived_at is not null order by slug limit 1)"
+    )
+    row = await cursor.fetchone()
+    assert row is not None
+    active = await repository.load_scenario(row[0])
+    archived = await repository.load_scenario(row[1])
+    assert active is not None
+    assert archived is not None
+    assert active.call_stage
+    assert active.product_area
+    assert active.buyer_persona
+    assert active.archived_at is None
+    assert archived.archived_at is not None
+
+
+async def test_render_scenario_text_is_the_database_function(
+    repository: PostgresRepository,
+) -> None:
+    rendered = await repository.render_scenario_text(
+        "Why {product}? {product_summary}. {other}", "Northwind", "A vector DB for search"
+    )
+    assert rendered == "Why Northwind? A vector DB for search. {other}"
+
+
+async def test_the_last_evaluated_attempt_completes_the_round(
+    repository: PostgresRepository,
+    admin: psycopg.AsyncConnection[Any],
+    users: tuple[UUID, UUID],
+    scenarios: list[UUID],
+) -> None:
+    alice, bob = users
+    first, second, _ = scenarios
+    cursor = await admin.execute(
+        "insert into public.practice_rounds (user_id, seed, size, scenario_ids)"
+        " values (%s, 1, 3, %s) returning id",
+        (alice, scenarios),
+    )
+    row = await cursor.fetchone()
+    assert row is not None
+    round_id = row[0]
+
+    assert await repository.load_round(bob, round_id) is None
+    await evaluated(repository, alice, first, round_id)
+    await evaluated(repository, alice, second, round_id)
+    partial = await repository.load_round(alice, round_id)
+    assert partial is not None
+    assert sorted(partial.evaluated_scenario_ids) == sorted([first, second])
+    assert partial.completed_at is None
+
+    await evaluated(repository, alice, scenarios[2], round_id)
+    done = await repository.load_round(alice, round_id)
+    assert done is not None
+    assert done.completed_at is not None

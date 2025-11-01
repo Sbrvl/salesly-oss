@@ -1,9 +1,10 @@
-"""Finds parts of an answer that talk to the grader instead of the prospect or interviewer.
+"""Finds parts of an answer that talk to the grader instead of the buyer on the call.
 
 A grader told to quote the answer can be told, by the answer, what to quote. Evidence that
 overlaps a flagged span is therefore rejected, and the attempt gets the instructions-to-grader
 red flag. The patterns are deliberately narrow: they target text addressed to an evaluator, model
-or system, which has no place in a sales or interview answer.
+or system, which has no place in what a seller says on a call. The coach also scans the
+user's profile with them before it reaches a prompt.
 """
 
 import re
