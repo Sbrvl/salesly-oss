@@ -120,7 +120,7 @@ def test_every_prompt_is_a_tech_sales_phone_call_with_the_buyer(scenario: Scenar
         assert "phone call" in system
         assert "CFO at a 200-person logistics company" in system
         assert "pricing" in system
-        assert "interview" not in system.lower()
+        assert "candidate" not in system.lower()
 
 
 def test_follow_ups_are_the_buyers_next_line(scenario: Scenario) -> None:
