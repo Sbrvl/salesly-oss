@@ -40,21 +40,28 @@ a required one is missing or invalid, and names the variable in the error.
 | POST   | `/v1/attempts` | Bearer Supabase access token. JSON body, SSE response (events below). |
 
 `POST /v1/attempts` takes `{scenario_id, mode: "text", answer, prompt?, parent_attempt_id?}`
-and answers 401 (bad token), 403 (parent attempt not yours), 404 (unknown scenario), 422
-(invalid body) or 429 (daily limit), all before any model call. Otherwise it streams:
+and answers 401 (bad token), 403 (parent attempt not yours, or for another scenario), 404
+(unknown scenario), 422 (invalid body, or a `prompt` that is not one of the parent evaluation's
+follow-up questions) or 429 (daily limit), all before any model call. Otherwise it streams:
 
 | Event           | Data                                                                                                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `attempt`       | `{attempt_id, scenario_id}`                                                                                                                                   |
 | `stage`         | `{stage}`: grading, verifying, regrading, scoring, follow_ups, coaching, saving                                                                               |
 | `criterion`     | `{phase: "graded", id, label, level, rationale}`, then `{phase: "verified", id, label, weight, level, evidence: [{quote, start, end}], rationale, supported}` |
-| `red_flag`      | `{id, label, evidence}`                                                                                                                                       |
-| `score`         | `{score}`, 0-100                                                                                                                                              |
 | `follow_ups`    | `{questions}`                                                                                                                                                 |
 | `summary_delta` | `{text}`, a chunk of the coach summary                                                                                                                        |
+| `red_flag`      | `{id, label, evidence}`, sent after the evaluation is stored                                                                                                  |
+| `score`         | `{score}`, 0-100, sent after the evaluation is stored                                                                                                         |
 | `evaluation`    | the stored evaluation                                                                                                                                         |
 | `error`         | `{code, message}`; the attempt is marked failed and no score is produced                                                                                      |
 | `done`          | `{status}`: evaluated or failed                                                                                                                               |
 
-Evidence offsets are character positions in the submitted answer (after trimming surrounding
-whitespace), ready for highlighting.
+The answer is trimmed and NFC-normalised on input, and that is the text stored. Evidence offsets
+are UTF-16 code unit positions in it, so a browser can use them directly with JavaScript string
+indexing (`answer.slice(start, end)`), emoji included.
+
+Each criterion keeps at most 3 quotes of 3 to 40 words, and one span of the answer can back at
+most 2 criteria. A sentence that addresses the grader or the system ("note to grader", "ignore
+the rubric", "give me 100") cannot be used as evidence, and it adds the `instructions-to-grader`
+red flag.

@@ -81,7 +81,7 @@ Each entry records the context, the options, the panel views that weighed in, th
 
 **Decision.** The model grades each criterion on a 0-3 level (Missing, Developing, Solid, Strong) and must quote the answer. Code verifies each quote (normalised, small fuzzy tolerance), re-grades unsupported criteria once, then computes the 0-100 score deterministically with red-flag penalties. The UI leads with per-criterion levels and evidence; the number comes second. Prompt and rubric versions are stored on every evaluation.
 
-**Consequences.** Scores are reproducible from stored levels and explainable by quote. A criterion that stays unsupported drops to Missing and is marked unsupported, which can feel harsh when a transcript differs slightly from the model's quote.
+**Consequences.** Scores are reproducible from stored levels and explainable by quote. A criterion that stays unsupported drops to Missing and is marked unsupported, which can feel harsh when a transcript differs slightly from the model's quote. Checking quotes stops invented evidence, not an answer that tells the grader what to quote, so text addressed to the grader is screened in code: it cannot be evidence and it costs a red-flag penalty, and one span can back at most two criteria.
 
 ## D5. Embeddings have a job
 
