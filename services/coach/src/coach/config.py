@@ -1,7 +1,7 @@
 """Service configuration, read from the environment and validated at startup."""
 
 from decimal import Decimal
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AnyHttpUrl,
@@ -43,7 +43,40 @@ class StoreSettings(BaseSettings):
     embedding_cache_dir: str | None = None
 
 
-class Settings(StoreSettings):
+class ModelSettings(BaseSettings):
+    """What the language models need; the calibration evals load only this."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_ignore_empty=True, extra="ignore", frozen=True
+    )
+
+    llm_base_url: AnyHttpUrl = AnyHttpUrl("https://openrouter.ai/api/v1")
+    llm_api_key: SecretStr
+    grader_model: str = "openai/gpt-6.1-terra"
+    coach_model: str = "anthropic/claude-haiku-5.5"
+    model_prices: dict[str, ModelPrice] = Field(default_factory=dict)
+    # Raise for slow local models; each call is also retried twice.
+    llm_timeout_seconds: float = Field(default=60, gt=0)
+    # Sent as reasoning_effort when set; "none" turns thinking off on local models such as Ollama.
+    llm_reasoning_effort: Literal["none", "minimal", "low", "medium", "high"] | None = None
+    app_url: str = "https://github.com/Sbrvl/salesly-oss"
+    # Model calls in flight at once per process; 1 suits a single-request local server (Ollama).
+    llm_max_concurrency: int = Field(default=4, ge=1)
+
+    @field_validator("model_prices", mode="after")
+    @classmethod
+    def _merge_default_prices(cls, prices: dict[str, ModelPrice]) -> dict[str, ModelPrice]:
+        return {**DEFAULT_MODEL_PRICES, **prices}
+
+    @model_validator(mode="after")
+    def _check_prices(self) -> Self:
+        for model in (self.grader_model, self.coach_model):
+            if model not in self.model_prices:
+                raise ValueError(f"MODEL_PRICES has no entry for {model}")
+        return self
+
+
+class Settings(StoreSettings, ModelSettings):
     supabase_url: AnyHttpUrl
     # The `iss` claim, when tokens are issued under another URL than the one the coach reaches,
     # as in Docker Compose (host.docker.internal) against a local stack. Empty: derived.
@@ -51,15 +84,6 @@ class Settings(StoreSettings):
     supabase_jwt_audience: str = "authenticated"
     # Local development only: the local Supabase stack may sign tokens with HS256.
     supabase_jwt_secret: SecretStr | None = None
-
-    llm_base_url: AnyHttpUrl = AnyHttpUrl("https://openrouter.ai/api/v1")
-    llm_api_key: SecretStr
-    grader_model: str = "openai/gpt-6.1-terra"
-    coach_model: str = "anthropic/claude-haiku-5.5"
-    model_prices: dict[str, ModelPrice] = Field(default_factory=dict)
-    app_url: str = "https://github.com/Sbrvl/salesly-oss"
-    # Model calls in flight at once per process; 1 suits a single-request local server (Ollama).
-    llm_max_concurrency: int = Field(default=4, ge=1)
 
     stt_base_url: AnyHttpUrl = AnyHttpUrl("https://api.groq.com/openai/v1")
     # Voice answers are enabled only when this is set.
@@ -79,11 +103,6 @@ class Settings(StoreSettings):
 
     allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
-    @field_validator("model_prices", mode="after")
-    @classmethod
-    def _merge_default_prices(cls, prices: dict[str, ModelPrice]) -> dict[str, ModelPrice]:
-        return {**DEFAULT_MODEL_PRICES, **prices}
-
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, origins: object) -> object:
@@ -92,10 +111,7 @@ class Settings(StoreSettings):
         return origins
 
     @model_validator(mode="after")
-    def _check_consistency(self) -> Self:
-        for model in (self.grader_model, self.coach_model):
-            if model not in self.model_prices:
-                raise ValueError(f"MODEL_PRICES has no entry for {model}")
+    def _check_langfuse(self) -> Self:
         if (self.langfuse_public_key is None) != (self.langfuse_secret_key is None):
             raise ValueError("set both LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, or neither")
         return self

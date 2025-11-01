@@ -1,10 +1,11 @@
 from decimal import Decimal
 
 import anyio
-from langchain_core.messages import AIMessage, BaseMessage
+import pytest
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 from coach.config import ModelPrice, Settings
-from coach.llm import ModelRole, OpenRouterModels, usage_from_message
+from coach.llm import ModelRole, OpenRouterModels, _chat_model, usage_from_message
 
 PRICE = ModelPrice(input_per_million=Decimal(1), output_per_million=Decimal(5))
 TOKENS = {"input_tokens": 1000, "output_tokens": 200, "total_tokens": 1200}
@@ -32,6 +33,17 @@ def test_falls_back_to_the_price_table() -> None:
 def test_missing_usage_counts_as_zero() -> None:
     usage = usage_from_message(AIMessage("hi"), "m", PRICE)
     assert (usage.input_tokens, usage.output_tokens, usage.cost_usd) == (0, 0, Decimal(0))
+
+
+@pytest.mark.parametrize(("effort", "sent"), [(None, False), ("none", True)])
+def test_reasoning_effort_is_sent_only_when_configured(
+    settings: Settings, effort: str | None, sent: bool
+) -> None:
+    configured = settings.model_copy(update={"llm_reasoning_effort": effort})
+    payload = _chat_model(configured, ModelRole.GRADER, streaming=False)._get_request_payload(
+        [HumanMessage("hi")]
+    )
+    assert ("reasoning_effort" in payload) is sent
 
 
 class CountingChat:

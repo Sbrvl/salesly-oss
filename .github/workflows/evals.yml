@@ -1,0 +1,75 @@
+name: evals
+
+# Calibration evals call a paid model. They run after merge to main (when the coach changes),
+# nightly, on demand, and before merge on same-repo pull requests labelled run-evals. Fork pull
+# requests never run them, since they must not see the key.
+on:
+  push:
+    branches: [main]
+    paths:
+      - services/coach/**
+      - .github/workflows/evals.yml
+  pull_request:
+    types: [labeled, synchronize]
+    paths:
+      - services/coach/**
+      - .github/workflows/evals.yml
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  calibration:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'run-evals') &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: services/coach
+    env:
+      HAS_KEY: ${{ secrets.LLM_API_KEY != '' }}
+    steps:
+      - name: Check for the model key
+        # Runs before checkout, so not in services/coach.
+        working-directory: .
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::notice::LLM_API_KEY is not set, so the calibration evals were skipped."
+          fi
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.HAS_KEY == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/coach/uv.lock
+      - if: env.HAS_KEY == 'true'
+        run: uv sync --locked --no-dev
+      - if: env.HAS_KEY == 'true'
+        name: Run the calibration set twice per case
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: uv run --no-dev python -m coach.evals --repeat 2
+      - if: always() && env.HAS_KEY == 'true'
+        name: Write the report to the job summary
+        run: test -f evals/out/report.md && cat evals/out/report.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always() && env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coach-evals
+          path: |
+            services/coach/evals/out/report.md
+            services/coach/evals/out/report.json
+          if-no-files-found: ignore

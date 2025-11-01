@@ -10,10 +10,9 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel
 
-from coach.config import ModelPrice, Settings
+from coach.config import ModelPrice, ModelSettings
 from coach.domain import Usage
 
-REQUEST_TIMEOUT_SECONDS = 60
 MAX_RETRIES = 2
 _PER_MILLION = Decimal(1_000_000)
 
@@ -26,7 +25,7 @@ class ModelRole(StrEnum):
 MAX_OUTPUT_TOKENS = {ModelRole.GRADER: 4000, ModelRole.COACH: 600}
 
 
-def model_for(settings: Settings, role: ModelRole) -> str:
+def model_for(settings: ModelSettings, role: ModelRole) -> str:
     return settings.grader_model if role is ModelRole.GRADER else settings.coach_model
 
 
@@ -58,7 +57,7 @@ TYPICAL_CALLS = (
 )
 
 
-def estimated_attempt_cost(settings: Settings) -> Decimal:
+def estimated_attempt_cost(settings: ModelSettings) -> Decimal:
     total = sum(
         (
             estimate_cost(
@@ -91,7 +90,7 @@ def usage_from_message(message: AIMessage, model: str, price: ModelPrice) -> Usa
     return Usage(model=model, input_tokens=input_tokens, output_tokens=output_tokens, cost_usd=cost)
 
 
-def _chat_model(settings: Settings, role: ModelRole, *, streaming: bool) -> ChatOpenAI:
+def _chat_model(settings: ModelSettings, role: ModelRole, *, streaming: bool) -> ChatOpenAI:
     """Structured calls never stream: whole responses carry both token counts and the cost."""
     return ChatOpenAI(
         model=model_for(settings, role),
@@ -100,7 +99,8 @@ def _chat_model(settings: Settings, role: ModelRole, *, streaming: bool) -> Chat
         default_headers={"HTTP-Referer": settings.app_url, "X-Title": "Salesly"},
         extra_body={"provider": {"require_parameters": True, "data_collection": "deny"}},
         max_tokens=MAX_OUTPUT_TOKENS[role],
-        timeout=REQUEST_TIMEOUT_SECONDS,
+        timeout=settings.llm_timeout_seconds,
+        reasoning_effort=settings.llm_reasoning_effort,
         max_retries=MAX_RETRIES,
         stream_usage=True,
         disable_streaming=not streaming,
@@ -110,7 +110,7 @@ def _chat_model(settings: Settings, role: ModelRole, *, streaming: bool) -> Chat
 class OpenRouterModels:
     """Production models: any OpenAI-compatible endpoint, OpenRouter by default."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: ModelSettings) -> None:
         self._models = {role: model_for(settings, role) for role in ModelRole}
         self._prices = settings.model_prices
         self._structured_chat = {

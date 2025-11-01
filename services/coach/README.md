@@ -74,6 +74,14 @@ uv run ruff check && uv run ruff format --check && uv run mypy
 
 Tests use an in-memory repository and scripted models, so they need no database or API key.
 
+## Calibration evals
+
+`uv run python -m coach.evals` grades 29 hand-written answers, strong, mediocre, weak and adversarial,
+through the real graph and checks each score against an expected range. It needs only the model
+settings, works with a local Ollama model for free, and writes `evals/out/report.md` (gitignored;
+`--write-report` also updates the committed `evals/report.md`). See
+[docs/evals.md](../../docs/evals.md).
+
 ## Environment
 
 Every variable is documented in [.env.example](.env.example). The service refuses to start when
