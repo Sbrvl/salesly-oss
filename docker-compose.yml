@@ -1,0 +1,40 @@
+# Production images of the coach and the web app, against the local Supabase stack on the host.
+# Run with: make docker (starts Supabase first). Everything else comes from .env.
+# For a hosted deployment, see docs/deploy.md.
+
+# Lets the containers reach the local Supabase stack and Ollama on the host, on Linux too.
+x-host: &host
+  extra_hosts: ['host.docker.internal:host-gateway']
+
+services:
+  coach:
+    <<: *host
+    build: services/coach
+    env_file: .env
+    environment:
+      SUPABASE_URL: http://host.docker.internal:54321
+      # Local tokens are issued as 127.0.0.1 even when the coach reaches Supabase another way.
+      SUPABASE_JWT_ISSUER: http://127.0.0.1:54321/auth/v1
+      DATABASE_URL: postgresql://salesly_coach:salesly-coach-local-dev@host.docker.internal:54322/postgres
+      EMBEDDING_CACHE_DIR: /opt/fastembed
+    ports: ['127.0.0.1:${COACH_PORT:-8000}:8000']
+
+  web:
+    <<: *host
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Compiled into the browser bundle, so it must be the address the host's browser reaches.
+        NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+        # make docker exports the local stack's key (scripts/local-env.sh).
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
+    environment:
+      COACH_URL: http://coach:8000
+      # Server-side code runs in the container, where 127.0.0.1 is the container itself.
+      SUPABASE_INTERNAL_URL: http://host.docker.internal:54321
+    ports: ['127.0.0.1:${WEB_PORT:-3000}:3000']
+    depends_on:
+      coach:
+        condition: service_healthy

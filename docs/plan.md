@@ -92,18 +92,18 @@ SSE events: `attempt`, `stage`, `criterion`, `red_flag`, `score`, `follow_ups`,
 Each PR is small enough to review, has its own branch and worktree, and merges only with green CI
 after an independent review whose comments are answered on the PR.
 
-| #   | PR                                                                     | Why                                                                                                                             |
-| --- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | chore: monorepo layout, tooling and CI                                 | One place for web, coach and database; strict TypeScript, lint, format, pre-commit, CI, secret scanning                         |
-| 2   | feat(db): schema, row level security and policy tests                  | Replace hand-run SQL with migrations; RLS on every table, proven by pgTAP tests in CI; seed from the scenario data              |
-| 3   | feat(coach): evaluation service with evidence-checked rubric grading   | The core: LangGraph pipeline, deterministic scoring, SSE, JWT verification, rate limiting, cost accounting, Langfuse tracing    |
-| 4   | feat(coach): progress memory and reference answers with pgvector       | Feedback that remembers you: retrieval of your past attempts on this and similar scenarios                                      |
-| 5   | feat(coach): voice answers with pace, filler and pause analysis        | Speech-to-text with word timestamps and delivery metrics computed in code                                                       |
-| 6   | test(coach): calibration evals with expected score ranges              | A fixed set of graded sample answers run against the real model in CI, with a committed report                                  |
-| 7   | feat(web): Supabase Auth, data layer and design system                 | Replace Auth0 and the service-role key; validated env, RLS-scoped reads, app shell, command menu, dark mode                     |
-| 8   | feat(web): practice workspace with streamed, evidence-linked feedback  | Answer by text or voice, watch feedback stream in, retry with a follow-up, compare with your last attempt, history and progress |
-| 9   | feat(web): landing page and onboarding with a first rep before sign-up | Anonymous sign-in so the first feedback arrives in under a minute, then save your progress                                      |
-| 10  | docs: README, architecture, evals, contributing and deploy guide       | Let anyone run it with their own keys in under five commands                                                                    |
+| #   | GitHub                                              | PR                                                                     | Why                                                                                                                                      |
+| --- | --------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | [#1](https://github.com/Sbrvl/salesly-oss/pull/1)   | chore: monorepo layout, tooling and CI                                 | One place for web, coach and database; strict TypeScript, lint, format, pre-commit, CI, secret scanning                                  |
+| 2   | [#2](https://github.com/Sbrvl/salesly-oss/pull/2)   | feat(db): schema, row level security and policy tests                  | Replace hand-run SQL with migrations; RLS on every table, proven by pgTAP tests in CI; seed from the scenario data                       |
+| 3   | [#3](https://github.com/Sbrvl/salesly-oss/pull/3)   | feat(coach): evaluation service with evidence-checked rubric grading   | The core: LangGraph pipeline, deterministic scoring, SSE, JWT verification, rate limiting, cost accounting, Langfuse tracing             |
+| 4   | [#10](https://github.com/Sbrvl/salesly-oss/pull/10) | feat(coach): progress memory and reference answers with pgvector       | Feedback that remembers you: retrieval of your past attempts on this and similar scenarios                                               |
+| 5   | [#11](https://github.com/Sbrvl/salesly-oss/pull/11) | feat(coach): voice answers with pace, filler and pause analysis        | Speech-to-text with word timestamps and delivery metrics computed in code                                                                |
+| 6   | [#13](https://github.com/Sbrvl/salesly-oss/pull/13) | test(coach): calibration evals with expected score ranges              | A fixed set of graded sample answers run against the real model in CI, with a committed report                                           |
+| 7   | [#9](https://github.com/Sbrvl/salesly-oss/pull/9)   | feat(web): Supabase Auth, data layer and design system                 | Replace Auth0 and the service-role key; validated env, RLS-scoped reads, app shell, command menu, dark mode                              |
+| 8   | [#14](https://github.com/Sbrvl/salesly-oss/pull/14) | feat(web): practice workspace with streamed, evidence-linked feedback  | Answer by text or voice, watch feedback stream in, retry with a follow-up, compare with your last attempt, history and progress          |
+| 9   | [#12](https://github.com/Sbrvl/salesly-oss/pull/12) | feat(web): landing page and onboarding with a first rep before sign-up | Anonymous sign-in so the first feedback arrives in under a minute, then save your progress                                               |
+| 10  | [#17](https://github.com/Sbrvl/salesly-oss/pull/17) | chore: one-command setup, end-to-end tests and docs                    | Anyone can run it in under five commands: Makefile, Docker Compose, Playwright with a mock LLM in CI, coverage badges, README and guides |
 
 ### Lint ratchet
 

@@ -1,0 +1,13 @@
+# Build context of apps/web/Dockerfile (the repository root). The coach image uses services/coach.
+**/node_modules
+**/.next
+**/.venv
+**/coverage
+**/test-results
+**/playwright-report
+.git
+.env
+.env.*
+services
+supabase
+docs

@@ -9,13 +9,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # Cancel superseded PR runs, but let every run on main finish so each merge gets a result.
+  # PR runs share a group per branch and cancel superseded runs. Each run on main gets its own
+  # group (the run id), so no run on main is ever cancelled or left pending.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   web:
     runs-on: ubuntu-latest
+    outputs:
+      coverage: ${{ steps.coverage.outputs.lines }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -27,7 +30,9 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm --filter @salesly/web test:coverage
+      - id: coverage
+        run: echo "lines=$(node -p "require('./apps/web/coverage/coverage-summary.json').total.lines.pct")" >> "$GITHUB_OUTPUT"
       - run: pnpm build
         env:
           # Placeholders: the build must not need real credentials.
@@ -37,6 +42,8 @@ jobs:
 
   coach:
     runs-on: ubuntu-latest
+    outputs:
+      coverage: ${{ steps.coverage.outputs.lines }}
     defaults:
       run:
         working-directory: services/coach
@@ -50,7 +57,9 @@ jobs:
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run mypy --strict
-      - run: uv run pytest
+      - run: uv run --with pytest-cov pytest --cov=coach --cov-report=term --cov-report=json
+      - id: coverage
+        run: echo "lines=$(python3 -c "import json; print(round(json.load(open('coverage.json'))['totals']['percent_covered'], 1))")" >> "$GITHUB_OUTPUT"
       - run: docker build -t salesly-coach .
 
   database:
@@ -84,3 +93,67 @@ jobs:
         run: |
           psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f ../../supabase/seed.sql
           uv run --locked pytest -m db
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EMBEDDING_CACHE_DIR: ${{ github.workspace }}/.cache/fastembed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/coach/uv.lock
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/fastembed
+          key: fastembed-bge-small-en-v1.5
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --locked
+        working-directory: services/coach
+      - name: Supabase, coach with a mock LLM, production web build, Playwright
+        run: bash scripts/e2e.sh
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 14
+
+  coverage-badges:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [web, coach]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Publish shields.io endpoint files to the badges branch
+        # An orphan branch rewritten on every run, so CI never writes to main.
+        env:
+          WEB: ${{ needs.web.outputs.coverage }}
+          COACH: ${{ needs.coach.outputs.coverage }}
+        run: |
+          badge() {
+            colour=$(awk -v p="$2" 'BEGIN { print (p >= 90 ? "brightgreen" : p >= 80 ? "green" : p >= 70 ? "yellowgreen" : p >= 60 ? "yellow" : "orange") }')
+            printf '{"schemaVersion": 1, "label": "%s", "message": "%.0f%%", "color": "%s"}\n' "$1" "$2" "$colour" > "$3"
+          }
+          git checkout --orphan badges
+          git rm -rfq .
+          badge "coverage web" "$WEB" coverage-web.json
+          badge "coverage coach" "$COACH" coverage-coach.json
+          git add coverage-web.json coverage-coach.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "chore: coverage badges for ${GITHUB_SHA::7}"
+          git push --force origin badges

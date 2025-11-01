@@ -1,0 +1,122 @@
+# Architecture
+
+Salesly is three parts: a Next.js web app, a Python coach service and a Supabase project (Postgres
+and Auth). This page explains how they fit, where the trust boundaries are and why. The decisions
+behind it, with the alternatives considered, are in [decisions.md](decisions.md).
+
+## Components
+
+| Part     | Code             | Responsibility                                                                                                                                                            |
+| -------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web      | `apps/web`       | Next.js 16 App Router. Pages, Supabase Auth (email links and guest sessions), reads under row level security, the SSE proxy to the coach. Never calls a model.            |
+| Coach    | `services/coach` | Python 3.13, FastAPI, LangGraph. Transcription, retrieval, grading, quote verification, scoring, follow-ups and the summary. The only writer of attempts and evaluations. |
+| Database | `supabase/`      | Migrations, RLS policies, pgTAP tests, the scenario seed. pgvector for retrieval.                                                                                         |
+| Models   | configuration    | Any OpenAI-compatible endpoint: OpenRouter by default, Ollama locally. Speech-to-text through any OpenAI-compatible transcription endpoint (Groq by default).             |
+
+## Data flow of one answer
+
+1. The browser posts `{scenario_id, answer, prompt?, parent_attempt_id?}` to the web app's
+   `/api/attempts` route handler. The handler checks the origin, reads the user's session and
+   validates the body.
+2. It forwards the body to the coach's `POST /v1/attempts` with the user's Supabase access token,
+   and pipes the response stream straight back. Closing the tab aborts the request, which cancels
+   the model calls.
+3. The coach verifies the token, checks the scenario exists, that a retry's parent belongs to the
+   same user and scenario, and that the user is under the daily limit. All of this happens before
+   any model call; failures are plain HTTP errors (401, 403, 404, 422, 429).
+4. It inserts the attempt as `pending` and runs the evaluation graph, emitting SSE events as it
+   goes: `attempt`, `stage`, `criterion` (graded, then verified), `red_flag`, `score`,
+   `follow_ups`, `summary_delta`, `evaluation`, `error`, `done`.
+5. The browser folds the events into feedback state with a reducer, so criteria fill in as they are
+   verified and the summary types itself out. A stored evaluation is read back later through RLS for
+   history and progress.
+
+Voice is two requests on purpose: `POST /v1/transcriptions` returns a transcript with word
+timings and delivery metrics computed in code (pace, fillers, pauses), the user corrects the
+transcript, and only then is it submitted as an attempt. Recognition errors are never graded, and
+audio is never stored.
+
+## The evaluation graph
+
+```mermaid
+flowchart LR
+  R[retrieve] --> G[grade] --> V{verify}
+  V -->|unsupported criteria, first pass| RG[regrade] --> V
+  V -->|all checked| S[score]
+  S --> F[follow_ups]
+  S --> C[coach]
+  F --> P[persist]
+  C --> P
+```
+
+- **retrieve** embeds the answer locally and fetches, with pgvector, the reference answer of the
+  closest other scenario of the same kind and the user's three most recent evaluated attempts on
+  similar scenarios. Retrieval is optional: if it fails, grading goes on without it.
+- **grade** is one structured-output call returning a level and verbatim quotes per criterion, plus
+  red flags with quotes.
+- **verify** matches every quote against the answer on normalised word tokens with a 0.9
+  similarity threshold and returns character offsets for highlighting. Criteria above Missing
+  without a verified quote go to **regrade** once; after that they drop to Missing and are marked
+  unsupported.
+- **score** is the formula in the [README](../README.md#how-evaluation-works). No model output
+  reaches the number except through verified levels.
+- **follow_ups** and **coach** run in parallel. The coach summary streams token by token.
+- **persist** stores the evaluation with model, prompt version, rubric version, tokens, cost,
+  latency and trace id.
+
+LangGraph earns its place here because of the conditional re-grade loop, the parallel branch and
+streaming of intermediate state ([D3](decisions.md#d3-langgraph-for-the-evaluation-pipeline)).
+Tests drive the same graph with scripted models.
+
+## Trust model
+
+- **Identity.** Supabase Auth issues the tokens. The web app checks the session in every page and
+  handler (`getClaims()`), not only in the proxy. The coach verifies tokens against the project's
+  JWKS with pinned algorithms, audience and issuer, and rejects the anonymous API key.
+- **Reads.** The browser holds only the publishable key. Every table has RLS; users read their own
+  profile, attempts and evaluations, and update only whitelisted profile columns.
+- **Writes of scores.** Users cannot insert or update attempts or evaluations. The coach connects
+  as `salesly_coach`, a role without RLS bypass and with column-level grants. Its policies on user
+  data match only the user named by `app.user_id`, which the coach sets per transaction from the
+  verified token; a query that forgets the user filter sees nothing. So a score in the database is
+  always one the pipeline computed ([D17](decisions.md#d17-database-the-coach-is-the-only-writer-of-scores)).
+- **Hidden data.** Reference answers and grading telemetry are not readable by users;
+  `get_reference_answer()` reveals a reference answer only after the user has an evaluated attempt
+  on that scenario.
+- **Prompt injection.** Answers, questions and profile text go into prompts inside delimiters with a
+  random nonce and an instruction to treat them as data. Quotes are checked in code and the score is
+  computed in code, so an answer that talks the model into a high level still needs words that
+  support it.
+- **Abuse.** A per-user limit of attempts in any rolling 24 hours, counted in Postgres and checked
+  before any model call, applies to guests too. Answers are capped at 6,000 characters.
+- **Proof.** pgTAP tests cover every policy, pin every grant, policy and executable function in a
+  snapshot, and fail if any table lacks RLS.
+
+## Streaming
+
+FastAPI streams SSE natively; each graph update is turned into one event. The Next.js route handler
+returns the coach's body unchanged with `Cache-Control: no-transform` and `X-Accel-Buffering: no`
+so proxies do not buffer it. The browser reads it with `fetch` and a small SSE parser rather than
+`EventSource`, because the request is a POST with a body. One request is in flight at a time;
+leaving the page aborts it.
+
+## Design decisions and trade-offs
+
+| Decision                                          | Trade-off accepted                                       | Record                                                                         |
+| ------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Supabase Auth with a guest first rep              | Anonymous accounts need periodic cleanup                 | [D1](decisions.md#d1-supabase-auth-replaces-auth0-with-an-anonymous-first-rep) |
+| A separate Python coach                           | Two runtimes to build, test and deploy                   | [D2](decisions.md#d2-nextjs-web-app-plus-a-python-coach-service)               |
+| Levels and quotes from the model, score from code | Scores still depend on the grader model, which is stored | [D4](decisions.md#d4-evidence-checked-deterministic-scoring)                   |
+| Local embeddings                                  | A 130 MB model baked into the coach image                | [D5](decisions.md#d5-embeddings-have-a-job)                                    |
+| Two-step voice                                    | One more click before feedback                           | [D6](decisions.md#d6-voice-record-transcribe-correct-then-evaluate)            |
+| Fake models in CI, real model in nightly evals    | PR checks cannot catch model drift                       | [D8](decisions.md#d8-evals-fake-model-on-every-pr-live-model-on-main)          |
+| Model choice is configuration                     | Calibration holds only for the evaluated model           | [D13](decisions.md#d13-model-choice-is-configuration)                          |
+| Vercel, Fly.io and Supabase cloud                 | Three providers to configure                             | [D16](decisions.md#d16-deployment)                                             |
+
+## Testing strategy
+
+Each layer is tested where it is cheapest to be exact: pure functions and the graph with scripted
+models in pytest, the browser's stream reducer and parsers in Vitest, every database rule in pgTAP,
+and the assembled product in Playwright against a real local stack with a deterministic mock model
+(`apps/web/e2e/mock-llm`). The real model is only exercised by the calibration evals, which have
+expected score ranges per sample answer ([evals.md](evals.md)).

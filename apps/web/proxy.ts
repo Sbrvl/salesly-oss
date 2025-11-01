@@ -2,6 +2,8 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import type { Database } from '@/lib/database.types'
 import { publicEnv } from '@/lib/env'
+import { serverEnv } from '@/lib/env.server'
+import { authCookieName, serverSupabaseUrl } from '@/lib/supabase/urls'
 import { isAppPath } from '@/lib/navigation'
 
 /**
@@ -11,9 +13,10 @@ import { isAppPath } from '@/lib/navigation'
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })
   const supabase = createServerClient<Database>(
-    publicEnv.NEXT_PUBLIC_SUPABASE_URL,
+    serverSupabaseUrl(publicEnv.NEXT_PUBLIC_SUPABASE_URL, serverEnv.SUPABASE_INTERNAL_URL),
     publicEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: { name: authCookieName(publicEnv.NEXT_PUBLIC_SUPABASE_URL) },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(cookiesToSet, cacheHeaders) {

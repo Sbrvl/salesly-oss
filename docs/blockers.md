@@ -1,40 +1,55 @@
 # Blockers that need the maintainer
 
-Work continues around these. Each item says exactly what to do.
+Work continues around these. Each item says exactly what to do. Items marked OWNER only the
+repository owner can do.
 
-## 1. Revoke the leaked OpenRouter key (required before going public)
+## 1. OWNER: revoke the leaked OpenRouter key, then confirm
 
-A live OpenRouter key was committed to the original prototype repository (`DEPLOYMENT_CONFIG.md`
-and two route handlers, commits `88275b1` and `c453c9f`, pushed to `main` and `shihab`). This
-repository was created with clean history and never contained it, but the key must still be revoked:
+A live OpenRouter key was committed to the original prototype repository. This repository was
+created with clean history and never contained it, but the key itself is still valid until revoked:
 
 1. Open https://openrouter.ai/settings/keys.
 2. Delete the key whose prefix starts with `sk-or-v1-97fb`.
-3. Create a new key, set a monthly credit limit, and keep it only in local `.env` files and CI secrets.
+3. Create a new key with a monthly credit limit; keep it only in your local `.env` and CI secrets.
 4. Check the activity page for usage you do not recognise.
+5. Confirm here (or on the PR) that it is revoked. Nothing goes public before that.
 
-## 2. Decide what happens to the original repository
+## 2. OWNER: decide the old private repository's fate
 
-The old repository still holds the key in its history, including in GitHub's hidden pull-request
-refs, which a force-push cannot remove. Recommended: keep it private and archive it (Settings,
-Archive this repository), then rename this repository to `salesly` when it is ready.
-Alternatively, force-push this history to the old repository's `main`; that needs an explicit yes,
-and the hidden refs would remain, so it is not recommended.
+`salesly-oss` has clean history, so the old repository is no longer needed. It still holds the key
+in its history, including GitHub's hidden pull-request refs, which a force-push cannot remove.
+Recommended: archive it (Settings, General, Archive this repository) or delete it (Settings,
+General, Danger zone, Delete this repository). A force-push of the clean history onto the old
+`main` is not recommended and would need your explicit yes.
 
-## 3. Add CI secrets for the live evaluation suite
+## 3. OWNER: add the CI secrets for the nightly evals
 
-The calibration evals call a real model and run on `main`, nightly and on demand. They are skipped
-until the secret exists:
+The calibration evals call a real model on `main`, nightly and on demand, and are skipped until
+the key exists:
 
 ```sh
 gh secret set LLM_API_KEY --repo Sbrvl/salesly-oss          # the new OpenRouter key
-gh secret set LANGFUSE_PUBLIC_KEY --repo Sbrvl/salesly-oss  # optional, for traces
+gh secret set STT_API_KEY --repo Sbrvl/salesly-oss          # optional, voice
+gh secret set LANGFUSE_PUBLIC_KEY --repo Sbrvl/salesly-oss  # optional, traces
 gh secret set LANGFUSE_SECRET_KEY --repo Sbrvl/salesly-oss  # optional
 ```
 
-## 4. Optional: rotate the prototype's other credentials
+## 4. OWNER: make the repository public when ready
 
-The Auth0 client secret and the Supabase service-role key were never committed, but they were in
-the prototype's local build cache. The new app does not use Auth0 or the service-role key. Rotate
-them (Auth0 dashboard, Applications, Settings; Supabase dashboard, Project Settings, API) or delete
-the Auth0 application.
+After item 1 is confirmed: Settings, General, Danger zone, Change repository visibility, Public.
+Agents never change visibility.
+
+## 5. Optional: rotate the prototype's other credentials
+
+The Auth0 client secret and the old Supabase project's keys were never committed; they were only
+in a local `.env.local` of the prototype. The new app uses neither Auth0 nor a service-role key.
+To be thorough, rotate them (Auth0 dashboard, Applications, Settings; Supabase dashboard, Project
+Settings, API Keys) or delete the Auth0 application and the old Supabase project.
+
+## Process notes (no action needed)
+
+- **Reviews:** the Codex CLI usage limit was hit at 13:14 UTC (it resets around 17:10 UTC), so PRs
+  #13, #14, #16 and #17 were each reviewed by two independent agent reviewers instead of one agent
+  plus Codex.
+- **Rate limits:** GitHub's secondary rate limits on content creation slowed PR creation and review
+  replies; the agents waited and retried rather than batching faster.

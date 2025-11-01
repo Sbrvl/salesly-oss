@@ -50,8 +50,11 @@ changes the score. Errors: 413 (too large), 415 (not audio), 422 (missing field 
 
 ## Run
 
+`make dev` at the repository root runs the coach with the root `.env` and the local Supabase stack.
+To run it alone, export that file first:
+
 ```sh
-cp .env.example .env   # fill in DATABASE_URL, SUPABASE_URL and LLM_API_KEY
+set -a && . ../../.env && set +a   # needs DATABASE_URL, SUPABASE_URL and LLM_API_KEY
 uv sync
 uv run uvicorn --factory coach.main:app_from_env --reload
 ```
@@ -63,7 +66,7 @@ Embed the scenarios once after seeding (idempotent, only scenarios without an em
 uv run python -m coach.embed_scenarios
 ```
 
-Or with Docker (the image includes the embedding model): `docker build -t salesly-coach . && docker run --env-file .env -p 8000:8000 salesly-coach`.
+Or with Docker (the image includes the embedding model): `docker build -t salesly-coach . && docker run --env-file ../../.env -p 8000:8000 salesly-coach`.
 
 ## Test
 
@@ -84,7 +87,7 @@ settings, works with a local Ollama model for free, and writes `evals/out/report
 
 ## Environment
 
-Every variable is documented in [.env.example](.env.example). The service refuses to start when
+Every variable is documented in the repository's single [.env.example](../../.env.example). The service refuses to start when
 a required one is missing or invalid, and names the variable in the error.
 
 ## API

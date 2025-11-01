@@ -8,6 +8,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Major versions are upgraded deliberately, in their own PR, after reading the changelog.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -15,6 +19,10 @@ updates:
     directory: /services/coach
     schedule:
       interval: weekly
+    # Major versions are upgraded deliberately, in their own PR, after reading the changelog.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]

@@ -187,7 +187,8 @@ select throws_ok(
 reset role;
 
 select is(
-  (select count(*)::integer from public.attempts where status = 'evaluated' and answer = 'A transcribed answer.'),
+  (select count(*)::integer from public.attempts
+   where user_id = tests.uid('alice') and status = 'evaluated' and answer = 'A transcribed answer.'),
   1,
   'the coach''s writes are stored'
 );

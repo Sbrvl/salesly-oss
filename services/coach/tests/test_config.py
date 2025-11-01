@@ -100,7 +100,7 @@ def test_estimated_cost_per_attempt_uses_the_price_table(settings: Settings) -> 
 
 def test_env_example_leaves_the_image_model_cache_alone() -> None:
     """docker run --env-file .env would let an empty value override /opt/fastembed."""
-    example = Path(__file__).parent.parent / ".env.example"
+    example = Path(__file__).parents[3] / ".env.example"  # the repository's only env file
     assigned = {
         line.split("=", 1)[0]
         for line in example.read_text().splitlines()

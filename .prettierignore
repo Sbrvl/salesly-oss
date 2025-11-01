@@ -4,4 +4,4 @@ pnpm-lock.yaml
 **/.venv
 *.csv
 *.sql
-
+docs/badges

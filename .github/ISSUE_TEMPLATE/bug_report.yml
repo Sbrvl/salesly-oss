@@ -1,0 +1,41 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. make dev
+        2. Open a scenario and ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - make dev
+        - make docker
+        - A deployment
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, browser, and the LLM you use (OpenRouter models, Ollama model).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The coach and web lines from make dev around the error. Remove keys and personal data.
+      render: text

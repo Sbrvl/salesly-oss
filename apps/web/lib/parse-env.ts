@@ -11,6 +11,10 @@ export function parseEnv<T extends z.ZodType>(
     (issue) => `  - ${issue.path.join('.')}: ${issue.message}`,
   )
   throw new Error(
-    ['Invalid environment variables:', ...problems, 'See apps/web/.env.example.'].join('\n'),
+    [
+      'Invalid environment variables:',
+      ...problems,
+      'See .env.example at the repository root.',
+    ].join('\n'),
   )
 }
