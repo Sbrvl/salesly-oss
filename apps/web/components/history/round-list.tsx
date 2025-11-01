@@ -13,7 +13,7 @@ export function RoundList({ rounds }: { rounds: RoundListItem[] }) {
       </h2>
       <ul className="divide-border divide-y">
         {rounds.map((round) => {
-          const done = round.graded >= round.size
+          const done = round.done >= round.size
           return (
             <li key={round.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <span className="flex items-center gap-3">
@@ -22,7 +22,7 @@ export function RoundList({ rounds }: { rounds: RoundListItem[] }) {
                   <span className="text-body text-fg">
                     {done
                       ? `Round of ${round.size}, complete`
-                      : `Round in progress · Moment ${round.graded + 1} of ${round.size}`}
+                      : `Round in progress · Moment ${round.done + 1} of ${round.size}`}
                   </span>
                   <time className="text-small text-muted" dateTime={round.created_at}>
                     Started {formatDate(round.created_at)}

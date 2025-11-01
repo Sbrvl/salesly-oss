@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import type { Level } from './levels'
-import { currentMoment, roundMoments, summarizeRound, type GradedAttempt } from './rounds'
+import {
+  currentMoment,
+  momentDone,
+  roundMoments,
+  summarizeRound,
+  type GradedAttempt,
+  type LiveAttempt,
+} from './rounds'
 
-const scenario = (id: string, call_stage: string | null, skill = `${id} skill`) => ({
-  id,
-  call_stage,
-  skill,
+const scenario = (
+  id: string,
+  call_stage: string | null,
+  skill = `${id} skill`,
+  archived_at: string | null = null,
+) => ({ id, call_stage, skill, archived_at })
+const live = (scenario_id: string, status: LiveAttempt['status']): LiveAttempt => ({
+  id: `live-${scenario_id}`,
+  scenario_id,
+  status,
 })
 const graded = (scenario_id: string, score: number, levels: Level[] = [2, 3]): GradedAttempt => ({
   id: `attempt-${scenario_id}`,
@@ -53,6 +66,7 @@ describe('summarizeRound', () => {
   it('has no numbers before the first graded moment', () => {
     expect(summarizeRound(roundMoments(ids, scenarios, []))).toEqual({
       graded: 0,
+      retired: 0,
       total: 4,
       average: null,
       strongest: null,
@@ -69,6 +83,7 @@ describe('summarizeRound', () => {
     ]
     expect(summarizeRound(roundMoments(ids, scenarios, attempts))).toEqual({
       graded: 4,
+      retired: 0,
       total: 4,
       average: 67, // (90 + 41 + 60 + 75) / 4 = 66.5
       strongest: { skill: 'Earning 30 seconds', score: 90 },
@@ -88,5 +103,65 @@ describe('summarizeRound', () => {
     const summary = summarizeRound(roundMoments(ids, scenarios, attempts))
     expect(summary.strongest!.skill).toBe('Earning 30 seconds')
     expect(summary.weakest!.skill).toBe('Next steps')
+  })
+})
+
+describe('a moment whose scenario is retired after the round was drawn', () => {
+  const retiredPrice = scenarios.map((s) =>
+    s.id === 'price' ? { ...s, archived_at: '2026-12-19T12:00:00Z' } : s,
+  )
+
+  it('is skipped: it counts as done and the round moves past it', () => {
+    const moments = roundMoments(ids, retiredPrice, [graded('open', 80)])
+    expect(moments[1]!.retired).toBe(true)
+    expect(momentDone(moments[1]!)).toBe(true)
+    expect(currentMoment(moments)).toBe(2)
+    const rest = [graded('open', 80), graded('price-2', 60), graded('close', 70)]
+    expect(currentMoment(roundMoments(ids, retiredPrice, rest))).toBeNull()
+  })
+
+  it('stays out of the average and the skills, and is counted as retired', () => {
+    const attempts = [graded('open', 80), graded('price-2', 40), graded('close', 60)]
+    expect(summarizeRound(roundMoments(ids, retiredPrice, attempts))).toEqual({
+      graded: 3,
+      retired: 1,
+      total: 4,
+      average: 60,
+      strongest: { skill: 'Earning 30 seconds', score: 80 },
+      weakest: { skill: 'Pricing pushback', score: 40 },
+    })
+  })
+
+  it('keeps a score it earned before it was retired', () => {
+    const moments = roundMoments(ids, retiredPrice, [graded('price', 55)])
+    expect(moments[1]!.retired).toBe(false)
+    expect(summarizeRound(moments).average).toBe(55)
+  })
+
+  it('is still waited for while an answer to it is grading', () => {
+    const moments = roundMoments(
+      ids,
+      retiredPrice,
+      [graded('open', 80)],
+      [live('price', 'pending')],
+    )
+    expect(moments[1]!.retired).toBe(false)
+    expect(currentMoment(moments)).toBe(1)
+  })
+})
+
+describe('ungraded attempts', () => {
+  it('holds the moment while an answer is grading, so it is never offered twice', () => {
+    const moments = roundMoments(ids, scenarios, [], [live('open', 'pending')])
+    expect(currentMoment(moments)).toBe(0)
+    expect(moments[0]!.live).toEqual(live('open', 'pending'))
+  })
+
+  it('frees the moment after a failed attempt, and a graded attempt wins over both', () => {
+    const failed = roundMoments(ids, scenarios, [], [live('open', 'failed')])
+    expect(failed[0]!.live?.status).toBe('failed')
+    expect(momentDone(failed[0]!)).toBe(false)
+    const graded80 = roundMoments(ids, scenarios, [graded('open', 80)], [live('open', 'failed')])
+    expect(graded80[0]!.live).toBeNull()
   })
 })

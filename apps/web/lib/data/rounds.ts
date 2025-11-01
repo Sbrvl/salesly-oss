@@ -2,7 +2,7 @@ import 'server-only'
 import { z } from 'zod'
 import { requireUser } from '@/lib/auth'
 import { criterionSchema } from '@/lib/feedback/events'
-import { roundMoments, type GradedAttempt } from '@/lib/rounds'
+import { momentDone, roundMoments, type GradedAttempt, type LiveAttempt } from '@/lib/rounds'
 
 const roundColumns = 'id, size, scenario_ids, created_at, completed_at'
 const gradedSchema = z.object({
@@ -10,7 +10,7 @@ const gradedSchema = z.object({
   criteria: z.array(criterionSchema.pick({ level: true })),
 })
 
-/** A round with its moments in call order and each moment's stored, graded attempt. */
+/** A round with its moments in call order, each with its graded or still-live attempt. */
 export async function getRound(id: string) {
   if (!z.uuid().safeParse(id).success) return null
   const { supabase, userId } = await requireUser()
@@ -27,47 +27,66 @@ export async function getRound(id: string) {
     supabase
       .from('scenarios')
       .select(
-        'id, slug, title, topic, skill, difficulty, call_stage, product_area, buyer_persona, situation, prompt, rubric',
+        'id, slug, title, topic, skill, difficulty, call_stage, product_area, buyer_persona, situation, prompt, rubric, archived_at',
       )
       .in('id', round.scenario_ids),
     supabase
       .from('attempts')
-      .select('id, scenario_id, evaluation:evaluations(score, criteria)')
+      .select('id, scenario_id, status, evaluation:evaluations(score, criteria)')
       .eq('user_id', userId)
       .eq('round_id', id)
-      .eq('status', 'evaluated'),
+      .order('created_at', { ascending: false }),
   ])
   if (scenarios.error) throw new Error(`Could not load scenarios: ${scenarios.error.message}`)
   if (attempts.error) throw new Error(`Could not load attempts: ${attempts.error.message}`)
 
+  // Newest first, so a moment's live attempt is its latest pending or failed one.
+  const live: LiveAttempt[] = attempts.data.flatMap(({ id: attemptId, scenario_id, status }) =>
+    status === 'evaluated' ? [] : [{ id: attemptId, scenario_id, status }],
+  )
   const graded: GradedAttempt[] = attempts.data.flatMap(
-    ({ id: attemptId, scenario_id, evaluation }) => {
+    ({ id: attemptId, scenario_id, status, evaluation }) => {
+      if (status !== 'evaluated') return []
       const parsed = gradedSchema.safeParse(evaluation)
       if (!parsed.success) return []
       const levels = parsed.data.criteria.map(({ level }) => level)
       return [{ id: attemptId, scenario_id, score: parsed.data.score, levels }]
     },
   )
-  return { round, moments: roundMoments(round.scenario_ids, scenarios.data, graded) }
+  return { round, moments: roundMoments(round.scenario_ids, scenarios.data, graded, live) }
 }
 
 export type Round = NonNullable<Awaited<ReturnType<typeof getRound>>>
 
-/** The latest rounds, newest first, with how many moments are graded. */
+/**
+ * The latest rounds, newest first, with how many moments are done: graded, or skipped because
+ * their scenario was retired (the same rule as the round page).
+ */
 export async function listRounds() {
   const { supabase, userId } = await requireUser()
   const { data, error } = await supabase
     .from('practice_rounds')
-    .select(`${roundColumns}, attempts(scenario_id, status)`)
+    .select(`${roundColumns}, attempts(id, scenario_id, status)`)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(10)
   if (error) throw new Error(`Could not load rounds: ${error.message}`)
-  return data.map(({ attempts, ...round }) => ({
-    ...round,
-    graded: new Set(attempts.filter((a) => a.status === 'evaluated').map((a) => a.scenario_id))
-      .size,
-  }))
+  const ids = [...new Set(data.flatMap((round) => round.scenario_ids))]
+  const { data: scenarios, error: scenariosError } = await supabase
+    .from('scenarios')
+    .select('id, skill, call_stage, archived_at')
+    .in('id', ids)
+  if (scenariosError) throw new Error(`Could not load scenarios: ${scenariosError.message}`)
+  return data.map(({ attempts, ...round }) => {
+    const graded = attempts
+      .filter((a) => a.status === 'evaluated')
+      .map((a) => ({ id: a.id, scenario_id: a.scenario_id, score: 0, levels: [] }))
+    const live = attempts.flatMap((a) =>
+      a.status === 'evaluated' ? [] : [{ id: a.id, scenario_id: a.scenario_id, status: a.status }],
+    )
+    const moments = roundMoments(round.scenario_ids, scenarios, graded, live)
+    return { ...round, done: moments.filter(momentDone).length, size: moments.length }
+  })
 }
 
 export type RoundListItem = Awaited<ReturnType<typeof listRounds>>[number]

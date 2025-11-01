@@ -5,7 +5,7 @@ import { levelForScore } from '@/lib/levels'
 import type { NextPick } from '@/lib/data/recommend'
 import type { Round } from '@/lib/data/rounds'
 import { summarizeRound } from '@/lib/rounds'
-import { callStageLabels, type CallStage } from '@/lib/scenarios'
+import { stageLabelOf } from '@/lib/scenarios'
 import { UpNext } from './up-next'
 
 /** The end of a round: every number here comes from the stored evaluations, nothing else. */
@@ -52,18 +52,22 @@ export function RoundSummary({
           Moments
         </h2>
         <ol className="divide-border divide-y">
-          {moments.map(({ scenario, attempt }, index) => (
+          {moments.map(({ scenario, attempt, retired }, index) => (
             <li
               key={scenario.id}
               className="flex flex-wrap items-center justify-between gap-3 py-3"
             >
               <span className="grid min-w-0 gap-0.5">
                 <span className="text-micro text-muted font-mono uppercase">
-                  {index + 1} ·{' '}
-                  {scenario.call_stage ? callStageLabels[scenario.call_stage as CallStage] : ''}
+                  {index + 1} · {retired ? 'Retired moment' : stageLabelOf(scenario)}
                 </span>
                 <span className="text-body text-fg truncate">{scenario.title}</span>
               </span>
+              {retired && (
+                <span className="text-small text-muted">
+                  Skipped: the scenario was retired, so it is not scored
+                </span>
+              )}
               {attempt && (
                 <span className="flex items-center gap-4">
                   <ScoreBadge score={attempt.score} />
@@ -81,9 +85,11 @@ export function RoundSummary({
           ))}
         </ol>
         <p className="text-small text-muted">
-          Average of the {summary.graded} stored scores. Each score is the weighted mean of its
-          criteria levels, minus 10 per red flag (30 at most), computed by code from verified
-          quotes.
+          Average of the {summary.graded} stored scores
+          {summary.retired > 0 &&
+            `; ${summary.retired} retired ${summary.retired === 1 ? 'moment is' : 'moments are'} left out`}
+          . Each score is the weighted mean of its criteria levels, minus 10 per red flag (30 at
+          most), computed by code from verified quotes.
         </p>
       </section>
       {next && <UpNext pick={next} heading="Practise next" />}
