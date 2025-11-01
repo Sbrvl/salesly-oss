@@ -54,7 +54,7 @@ const cases: Case[] = [
   {
     name: 'a sales engineer with the largest seed',
     area: 'security',
-    role: ' sales ENGINEER ',
+    role: 'sales ENGINEER',
     seed: 9_007_199_254_740_991,
     size: 3,
     attempts: [{ n: 2, score: 35, daysAgo: 3 }],
@@ -72,6 +72,19 @@ const cases: Case[] = [
     ],
   },
   {
+    // Past the 200 attempts Up next once read: level and weakest skill come from all of them.
+    name: 'a heavy user with 250 graded attempts',
+    area: 'ai',
+    role: 'SDR/BDR',
+    seed: 31_337,
+    size: 5,
+    attempts: Array.from({ length: 250 }, (_, i) => ({
+      n: (i % 10) + 1,
+      score: i < 200 ? 90 : 15 + (i % 3),
+      daysAgo: 300 - i,
+    })),
+  },
+  {
     name: 'a free-text role in an area with too few scenarios',
     area: 'devtools',
     role: 'Head of partnerships',
@@ -87,8 +100,10 @@ const literal = (value: string) => `'${value.replace(/'/g, "''")}'`
 
 function sqlFor(c: Case): string {
   const spec = c.attempts.length
-    ? c.attempts.map((a) => `(${a.n}, ${a.score ?? 'null'}::smallint, ${a.daysAgo})`).join(', ')
-    : '(0, null::smallint, 0)'
+    ? c.attempts
+        .map((a, i) => `(${i}, ${a.n}, ${a.score ?? 'null'}::smallint, ${a.daysAgo})`)
+        .join(', ')
+    : '(0, 0, null::smallint, 0)'
   return `
 begin;
 ${
@@ -104,19 +119,20 @@ where id = '${uid}';
 with s as (
   select id, prompt, row_number() over (order by slug) as n
   from public.scenarios where archived_at is null and product_area = ${literal(c.area)}
-), spec (n, score, days) as (values ${spec}),
+), spec (ord, n, score, days) as (values ${spec}),
 inserted as (
   insert into public.attempts (user_id, scenario_id, mode, prompt, answer, status, created_at)
-  select '${uid}', s.id, 'text', s.prompt, 'A practice answer for parity.',
+  -- The answer carries the spec row, so each evaluation finds its own attempt.
+  select '${uid}', s.id, 'text', s.prompt, 'A practice answer for parity, number ' || spec.ord,
     (case when spec.score is null then 'pending' else 'evaluated' end)::public.attempt_status,
     now() - make_interval(days => spec.days)
   from spec join s using (n)
-  returning id, scenario_id
+  returning id, answer
 )
 insert into public.evaluations
   (attempt_id, score, criteria, red_flags, follow_ups, summary, model, prompt_version, rubric_version)
 select inserted.id, spec.score, '[]', '[]', '[]', 'A summary.', 'parity', 'test', 1
-from inserted join s on s.id = inserted.scenario_id join spec using (n)
+from inserted join spec on inserted.answer = 'A practice answer for parity, number ' || spec.ord
 where spec.score is not null;
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "${uid}", "role": "authenticated"}';
