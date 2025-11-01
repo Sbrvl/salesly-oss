@@ -9,7 +9,7 @@ from pydantic import SecretStr
 from coach.api import Services
 from coach.auth import TokenVerifier
 from coach.config import Settings
-from coach.domain import Level, Rubric, Scenario
+from coach.domain import Level, Profile, Rubric, Scenario
 from coach.grading import CriterionGrade, FollowUpSet, GradeReport, RedFlagFinding
 from coach.graph import GraphDeps, build_graph
 from coach.main import create_app
@@ -23,6 +23,12 @@ ANSWER = (
     "ten hours a week, which pays for the licence within two months."
 )
 SUMMARY = "Strong start: you acknowledged the concern. Next, quantify the savings for them."
+PROFILE = Profile(
+    product_area="saas",
+    role_title="Account executive",
+    product_name="Northwind Payroll",
+    product_summary="Payroll software for logistics companies",
+)
 
 
 @pytest.fixture
@@ -41,14 +47,16 @@ def settings() -> Settings:
 def scenario() -> Scenario:
     return Scenario(
         id=uuid4(),
-        slug="price-too-high",
-        kind="sales",
+        slug="pricing-saas-price-too-high",
         title="Your price is too high",
+        call_stage="pricing",
+        product_area="saas",
+        buyer_persona="CFO at a 200-person logistics company",
         topic="pricing",
         skill="objection handling",
         difficulty=2,
-        situation="A mid-market prospect says your quote is 30% above a competitor.",
-        prompt="Honestly, your price is just too high for us.",
+        situation="A mid-market buyer says your quote for {product} is 30% above a competitor.",
+        prompt="Honestly, {product} is just too high for us.",
         rubric=Rubric.model_validate(
             {
                 "criteria": [
@@ -125,8 +133,8 @@ def tokens() -> TokenFactory:
 
 
 @pytest.fixture
-def repository(scenario: Scenario) -> FakeRepository:
-    return FakeRepository(scenarios={scenario.id: scenario})
+def repository(scenario: Scenario, user_id: UUID) -> FakeRepository:
+    return FakeRepository(scenarios={scenario.id: scenario}, profiles={user_id: PROFILE})
 
 
 @pytest.fixture

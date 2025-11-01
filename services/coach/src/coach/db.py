@@ -15,7 +15,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
-from coach.domain import Evaluation, NewAttempt, Profile, Scenario
+from coach.domain import Evaluation, NewAttempt, PracticeRound, Profile, Scenario
 from coach.embeddings import Vector, vector_literal
 from coach.memory import MIN_SCENARIO_SIMILARITY, PastAttempt, criterion_levels
 
@@ -23,8 +23,8 @@ POOL_OPEN_TIMEOUT_SECONDS = 10
 
 _SET_USER = "select set_config('app.user_id', %s, true)"
 _SCENARIO_COLUMNS = """
-select id, slug, kind, title, topic, skill, difficulty, situation, prompt, rubric,
-       reference_answer, rubric_version
+select id, slug, title, call_stage, product_area, buyer_persona, archived_at, topic, skill,
+       difficulty, situation, prompt, rubric, reference_answer, rubric_version
 from scenarios"""
 _SCENARIO = f"{_SCENARIO_COLUMNS} where id = %s"
 # The user's evaluated attempts on this scenario or on a similar one, filtered before the limit
@@ -45,7 +45,34 @@ limit %(limit)s
 """
 _SCENARIOS_TO_EMBED = f"{_SCENARIO_COLUMNS} where %(refresh)s or embedding is null order by id"
 _STORE_SCENARIO_EMBEDDING = "update scenarios set embedding = %s::extensions.vector where id = %s"
-_PROFILE = "select focus, role_title, context from profiles where id = %s"
+_PROFILE = """
+select product_area, role_title, product_name, product_summary, context from profiles where id = %s
+"""
+# The one implementation of {product} and {product_summary}, shared with the web app.
+_RENDER = "select public.render_scenario_text(%s, %s, %s)"
+_ROUND = """
+select r.id, r.scenario_ids, r.completed_at,
+       coalesce(array_agg(a.scenario_id) filter (where a.id is not null), '{}')
+         as evaluated_scenario_ids
+from practice_rounds r
+left join attempts a on a.round_id = r.id and a.status = 'evaluated'
+where r.id = %s and r.user_id = %s
+group by r.id
+"""
+# Runs in the evaluation's transaction: the round is complete once every scenario in it has an
+# evaluated attempt in it.
+_COMPLETE_ROUND = """
+update practice_rounds r set completed_at = now()
+from attempts a
+where a.id = %s and r.id = a.round_id and r.completed_at is null
+  and not exists (
+    select 1 from unnest(r.scenario_ids) as scenario(id)
+    where not exists (
+      select 1 from attempts b
+      where b.round_id = r.id and b.scenario_id = scenario.id and b.status = 'evaluated'
+    )
+  )
+"""
 # Matches the composite foreign key: a retry chain stays within one user and one scenario.
 _PARENT_FOLLOW_UPS = """
 select coalesce(e.follow_ups, '[]'::jsonb)
@@ -71,8 +98,8 @@ where user_id = %s and created_at > now() - interval '24 hours'
 """
 _INSERT_ATTEMPT = """
 insert into attempts
-    (user_id, scenario_id, parent_attempt_id, mode, prompt, answer, speech, status)
-values (%s, %s, %s, %s, %s, %s, %s, 'pending')
+    (user_id, scenario_id, parent_attempt_id, mode, prompt, answer, speech, round_id, status)
+values (%s, %s, %s, %s, %s, %s, %s, %s, 'pending')
 returning id
 """
 _INSERT_EVALUATION = """
@@ -107,6 +134,16 @@ class AttemptRepository(Protocol):
 
     async def load_profile(self, user_id: UUID) -> Profile | None: ...
 
+    async def render_scenario_text(
+        self, template: str, product_name: str | None, product_summary: str | None
+    ) -> str:
+        """public.render_scenario_text: fills {product} and {product_summary}."""
+        ...
+
+    async def load_round(self, user_id: UUID, round_id: UUID) -> PracticeRound | None:
+        """The user's round with the scenarios already answered in it, or None if not theirs."""
+        ...
+
     async def parent_follow_ups(
         self, user_id: UUID, scenario_id: UUID, attempt_id: UUID
     ) -> list[str] | None:
@@ -130,7 +167,7 @@ class AttemptRepository(Protocol):
         ...
 
     async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
-        """Store the evaluation and mark its attempt evaluated, atomically."""
+        """Store the evaluation, mark its attempt evaluated and complete its round, atomically."""
         ...
 
     async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None: ...
@@ -169,6 +206,23 @@ class PostgresRepository:
             row = await cur.fetchone()
         return None if row is None else Profile.model_validate(row)
 
+    async def render_scenario_text(
+        self, template: str, product_name: str | None, product_summary: str | None
+    ) -> str:
+        async with self._pool.connection() as conn:
+            row = await (
+                await conn.execute(_RENDER, (template, product_name, product_summary))
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("render_scenario_text returned no row")
+        return str(row[0])
+
+    async def load_round(self, user_id: UUID, round_id: UUID) -> PracticeRound | None:
+        async with self._as_user(user_id) as conn, conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(_ROUND, (round_id, user_id))
+            row = await cur.fetchone()
+        return None if row is None else PracticeRound.model_validate(row)
+
     async def parent_follow_ups(
         self, user_id: UUID, scenario_id: UUID, attempt_id: UUID
     ) -> list[str] | None:
@@ -200,6 +254,7 @@ class PostgresRepository:
                     attempt.prompt,
                     attempt.answer,
                     Jsonb(attempt.speech.model_dump(mode="json")) if attempt.speech else None,
+                    attempt.round_id,
                 ),
             )
             inserted = await cursor.fetchone()
@@ -248,6 +303,7 @@ class PostgresRepository:
                 ),
             )
             await conn.execute(_MARK_EVALUATED, (evaluation.attempt_id,))
+            await conn.execute(_COMPLETE_ROUND, (evaluation.attempt_id,))
 
     async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None:
         async with self._as_user(user_id) as conn:

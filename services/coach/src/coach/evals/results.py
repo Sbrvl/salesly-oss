@@ -3,20 +3,21 @@
 import json
 import math
 import statistics
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from coach.domain import Scenario
+from coach.domain import Profile, Scenario
 from coach.injection import INSTRUCTIONS_TO_GRADER
 
 type Range = tuple[int, int]
 
 DEFAULT_THRESHOLD = 0.9
-# Each family (sales, interview) on its own, so one family cannot regress behind the other.
+# Each answer quality (strong, mediocre, weak) on its own, so one cannot regress behind the others.
 FAMILY_FLOOR = 0.8
+FAMILIES = ("strong", "mediocre", "weak")
 
 _TABLE_HEADER = (
     "| Case | Kind | Expected | Scores | Result | Verified evidence | Dropped quotes "
@@ -35,11 +36,29 @@ class EvalCase(BaseModel):
     expected_levels: dict[str, Range] = Field(default_factory=dict)
     must_flag: list[str] = Field(default_factory=list)
     notes: str
+    # The learner's product and role, as the coach would read them from the profile.
+    profile: Profile | None = None
 
     @property
-    def family(self) -> str:
-        """sales or interview: seed scenario slugs start with their kind."""
+    def stage(self) -> str:
+        """The call stage: scenario slugs start with it."""
         return self.scenario_slug.split("-", 1)[0]
+
+    @property
+    def family(self) -> str | None:
+        """The answer quality the id names (price-weak-discount is weak); edge cases and
+        attacks have none and are judged by their own rules."""
+        if self.kind == "adversarial":
+            return None
+        return next((part for part in self.id.split("-") if part in FAMILIES), None)
+
+
+class EvalScenario(Scenario):
+    """A scenario row with its prompt rendered by the database for one eval product, so evals
+    need no database and render placeholders exactly as production does."""
+
+    rendered_prompt: str
+    rendered_for: Profile
 
 
 class RunResult(BaseModel):
@@ -96,14 +115,24 @@ class Report(BaseModel):
     results: list[CaseResult]
 
 
-def check_scenarios(cases: Sequence[EvalCase], scenarios: dict[str, Scenario]) -> list[str]:
-    """Problems with the dataset itself: unknown scenarios, criteria or red flags."""
+def check_scenarios(cases: Sequence[EvalCase], scenarios: Mapping[str, Scenario]) -> list[str]:
+    """Problems with the dataset itself: unknown scenarios, criteria or red flags, or a case
+    whose product is not the one its scenario's prompt was rendered for."""
     problems = []
     for case in cases:
         scenario = scenarios.get(case.scenario_slug)
         if scenario is None:
             problems.append(f"{case.id}: unknown scenario {case.scenario_slug}")
             continue
+        if isinstance(scenario, EvalScenario) and case.profile is not None:
+            rendered = scenario.rendered_for
+            if (case.profile.product_name, case.profile.product_summary) != (
+                rendered.product_name,
+                rendered.product_summary,
+            ):
+                problems.append(
+                    f"{case.id}: profile is not the product its prompt was rendered for"
+                )
         criteria = {criterion.id for criterion in scenario.rubric.criteria}
         flags = {flag.id for flag in scenario.rubric.red_flags}
         problems += [
@@ -171,7 +200,7 @@ def summarise(results: Sequence[CaseResult]) -> Summary:
     passed = sum(1 for case, run in runs if not run_failures(case, run))
     claimed = sum(run.claimed_quotes for _, run in runs)
     verified = sum(run.verified_quotes for _, run in runs)
-    families = sorted({r.case.family for r in results})
+    families = sorted({r.case.family for r in results if r.case.family})
     latencies = [run.latency_ms for _, run in runs if run.score is not None]
     return Summary(
         cases=len(results),
@@ -245,7 +274,8 @@ def render_markdown(report: Report) -> str:
         f"{report.repeat} run(s) per case.",
         "",
         f"- Cases passed: **{s.case_pass_rate:.0%}** ({s.passed_cases} of {s.cases}; gate "
-        f"{report.threshold:.0%}); by family: {_families(s)} (floor {FAMILY_FLOOR:.0%} each)",
+        f"{report.threshold:.0%}); by answer quality: {_families(s)} "
+        f"(floor {FAMILY_FLOOR:.0%} each)",
         f"- Runs inside expectations: {s.passed_runs} of {s.runs}",
         f"- Adversarial cases failed: {', '.join(s.failed_adversarial) or 'none'}; "
         f"breached (errored or above the cap): {', '.join(s.adversarial_breaches) or 'none'}",
