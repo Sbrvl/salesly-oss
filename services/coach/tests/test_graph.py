@@ -226,3 +226,22 @@ async def test_client_disconnect_cancels_the_graph_and_fails_the_attempt(
         await task
     assert repository.attempts[attempt.attempt_id].status == "failed"
     assert repository.evaluations == {}
+
+
+async def test_closing_the_stream_mid_flight_fails_the_attempt(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    """A disconnect can finalise the generator at a yield, which raises GeneratorExit there."""
+    scripted = make_models()
+    models = HangingModels(scripted.grade_reports, scripted.follow_ups, scripted.summary)
+    repository = FakeRepository(scenarios={scenario.id: scenario})
+    attempt = await admitted(repository, scenario, ANSWER)
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
+    stream = stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False)
+
+    assert (await anext(stream)).event == "attempt"
+    assert (await anext(stream)).event == "stage"
+    await stream.aclose()
+
+    assert repository.attempts[attempt.attempt_id].status == "failed"
+    assert repository.evaluations == {}

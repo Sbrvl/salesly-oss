@@ -1,10 +1,11 @@
 """Runs the evaluation graph for one admitted attempt and turns its stream into SSE events."""
 
-import asyncio
 import secrets
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from dataclasses import dataclass
+from typing import cast
 from uuid import UUID
 
 import anyio
@@ -61,7 +62,7 @@ async def _mark_failed(repository: AttemptRepository, user_id: UUID, attempt_id:
 
 async def stream_evaluation(
     graph: EvaluationGraph, deps: GraphDeps, attempt: AdmittedAttempt, tracing_enabled: bool
-) -> AsyncIterator[ServerSentEvent]:
+) -> AsyncGenerator[ServerSentEvent]:
     attempt_id = attempt.attempt_id
     yield ServerSentEvent(
         event="attempt",
@@ -77,23 +78,34 @@ async def stream_evaluation(
         "started_at": time.monotonic(),
         "trace_id": trace_id,
     }
-    try:
-        async for part in graph.astream(
+    stream = cast(
+        "AsyncGenerator[StreamPart[EvaluationState, EvaluationState]]",
+        graph.astream(
             state,
             config={"callbacks": callbacks},
             context=deps,
             stream_mode=["custom", "messages"],
             version="v2",
-        ):
-            if (event := to_sse(part)) is not None:
-                yield event
-    except asyncio.CancelledError:
-        _log.info("evaluation_cancelled", attempt_id=str(attempt_id))
-        await _mark_failed(deps.repository, attempt.user_id, attempt_id)
-        raise
+        ),
+    )
+    completed = failed = False
+    # However the stream ends early (an error, cancellation, or aclose() raising GeneratorExit at
+    # a yield after a disconnect), the finally block fails the attempt.
+    try:
+        async with aclosing(stream):
+            async for part in stream:
+                if (event := to_sse(part)) is not None:
+                    yield event
+        completed = True
     except Exception as error:  # noqa: BLE001  # any failure must end as an error event, never a score
         _log.error("evaluation_failed", attempt_id=str(attempt_id), error=type(error).__name__)
-        await _mark_failed(deps.repository, attempt.user_id, attempt_id)
+        failed = True
+    finally:
+        if not completed:
+            if not failed:
+                _log.info("evaluation_interrupted", attempt_id=str(attempt_id))
+            await _mark_failed(deps.repository, attempt.user_id, attempt_id)
+    if failed:
         yield ServerSentEvent(
             event="error", data={"code": "evaluation_failed", "message": FAILURE_MESSAGE}
         )
