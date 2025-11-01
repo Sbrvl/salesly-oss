@@ -9,7 +9,7 @@
     "start": "next start"
   },
   "dependencies": {
-    "@auth0/nextjs-auth0": "^4.13.2",
+    "@auth0/nextjs-auth0": "^4.11.1",
     "@emotion/is-prop-valid": "latest",
     "@hookform/resolvers": "^3.10.0",
     "@openrouter/sdk": "^0.0.1",
@@ -48,7 +48,7 @@
     "cmdk": "1.0.4",
     "date-fns": "4.1.0",
     "embla-carousel-react": "8.5.1",
-    "eslint-config-next": "^16.0.1",
+    "eslint-config-next": "^16.1.1",
     "framer-motion": "12.23.24",
     "input-otp": "1.4.1",
     "lucide-react": "^0.454.0",
