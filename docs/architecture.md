@@ -1,6 +1,7 @@
 # Architecture
 
-Salesly is three parts: a Next.js web app, a Python coach service and a Supabase project (Postgres
+Salesly is practice for the moments of a tech sales phone call
+([D21](decisions.md#d21-tech-sales-phone-calls-only)). It is three parts: a Next.js web app, a Python coach service and a Supabase project (Postgres
 and Auth). This page explains how they fit, where the trust boundaries are and why. The decisions
 behind it, with the alternatives considered, are in [decisions.md](decisions.md).
 
@@ -15,15 +16,19 @@ behind it, with the alternatives considered, are in [decisions.md](decisions.md)
 
 ## Data flow of one answer
 
-1. The browser posts `{scenario_id, answer, prompt?, parent_attempt_id?}` to the web app's
+1. The browser posts `{scenario_id, answer, prompt?, parent_attempt_id?, round_id?}` to the web app's
    `/api/attempts` route handler. The handler checks the origin, reads the user's session and
    validates the body.
 2. It forwards the body to the coach's `POST /v1/attempts` with the user's Supabase access token,
    and pipes the response stream straight back. Closing the tab aborts the request, which cancels
    the model calls.
-3. The coach verifies the token, checks the scenario exists, that a retry's parent belongs to the
-   same user and scenario, and that the user is under the daily limit. All of this happens before
-   any model call; failures are plain HTTP errors (401, 403, 404, 422, 429).
+3. The coach verifies the token, checks that the user's profile is complete (409 otherwise) and
+   holds no text addressed to the grader, that the scenario exists and is not archived, that a
+   retry's parent belongs to the same user and scenario, that a round answer is for one of the
+   round's scenarios not yet answered in it, and that the user is under the daily limit. All of
+   this happens before any model call; failures are plain HTTP errors (401, 403, 404, 409, 422,
+   429). It renders the buyer's line for the user's product with `render_scenario_text` and
+   stores that exact line on the attempt.
 4. It inserts the attempt as `pending` and runs the evaluation graph, emitting SSE events as it
    goes: `attempt`, `stage`, `criterion` (graded, then verified), `red_flag`, `score`,
    `follow_ups`, `summary_delta`, `evaluation`, `error`, `done`.
@@ -49,9 +54,8 @@ flowchart LR
   C --> P
 ```
 
-- **retrieve** embeds the answer locally and fetches, with pgvector, the reference answer of the
-  closest other scenario of the same kind and the user's three most recent evaluated attempts on
-  similar scenarios. Retrieval is optional: if it fails, grading goes on without it.
+- **retrieve** fetches, with pgvector over scenario embeddings, the user's three most recent
+  evaluated attempts on this or a similar scenario. Retrieval is optional: if it fails, grading goes on without it.
 - **grade** is one structured-output call returning a level and verbatim quotes per criterion, plus
   red flags with quotes.
 - **verify** matches every quote against the answer on normalised word tokens with a 0.9
@@ -83,14 +87,48 @@ Tests drive the same graph with scripted models.
 - **Hidden data.** Reference answers and grading telemetry are not readable by users;
   `get_reference_answer()` reveals a reference answer only after the user has an evaluated attempt
   on that scenario.
-- **Prompt injection.** Answers, questions and profile text go into prompts inside delimiters with a
-  random nonce and an instruction to treat them as data. Quotes are checked in code and the score is
+- **Prompt injection.** Answers, questions and profile text (role, product name and summary) go into
+  prompts inside delimiters with a random nonce and an instruction to treat them as data. System
+  prompts hold the scenario template with its placeholders, never the user's values, and a profile
+  whose text addresses the grader is refused before any model call. Product names and summaries
+  are length-limited and cannot hold braces or control characters. Quotes are checked in code and the score is
   computed in code, so an answer that talks the model into a high level still needs words that
   support it.
 - **Abuse.** A per-user limit of attempts in any rolling 24 hours, counted in Postgres and checked
   before any model call, applies to guests too. Answers are capped at 6,000 characters.
 - **Proof.** pgTAP tests cover every policy, pin every grant, policy and executable function in a
   snapshot, and fail if any table lacks RLS.
+
+## Choosing scenarios
+
+Which scenarios a random round draws is decided in Postgres by `pick_round_scenarios(seed, size)`,
+run as the user so row level security limits it to their own history. The web app's
+`lib/recommend.ts` applies the same ranking for single "next" picks; change both together.
+
+1. **Pool.** Active scenarios in the profile's product area. If the area has fewer than `size`,
+   every active scenario (the round then shows other areas, and the UI says so). An incomplete
+   profile is refused.
+2. **Level.** Starts at 1. Walking the user's evaluated attempts oldest first, each score on a
+   scenario at the current level counts up (70 or more) or down (under 40); the second up moves the
+   level up one (at most 3), the second down moves it down one (at least 1), and both counts reset
+   on a move.
+3. **Weakest skill.** The skill with the lowest average score over evaluated attempts on active
+   scenarios, ties broken by name; none for a new user.
+4. **Rank.** Ascending by: attempted in the last 7 days (any status) last; distance between the
+   scenario's difficulty and the level; `floor(h / weight)`; scenario id. `h` is the first 8
+   hex digits of `md5('<seed>:<scenario id>')` read as an integer, and `weight` is 3 when the
+   stage is one of the role's (SDR/BDR: opener, gatekeeper, discovery, objection; Account
+   executive: discovery, objection, pricing, closing; Sales engineer: technical, procurement,
+   discovery, objection; any other role, founders included: none) and 1 otherwise, doubled when
+   the scenario trains the weakest skill. Integer division keeps SQL and JavaScript identical.
+5. **Round.** The first `size` by rank, then ordered by call stage (opener to closing) so the
+   round plays like one call. Seeds are below 2^53 so JavaScript reads them exactly, and the same
+   seed with the same history always gives the same round.
+
+`start_round(size)` draws a random seed and inserts the round; the insert policy recomputes the
+pick, so a client cannot store scenarios of its own choosing. The coach marks a round complete
+when its last scenario has an evaluated attempt, and a partial unique index allows one evaluated
+attempt per scenario per round.
 
 ## Streaming
 

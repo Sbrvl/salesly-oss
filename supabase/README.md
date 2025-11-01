@@ -8,8 +8,27 @@ supabase db reset   # rebuild the local database from scratch
 supabase test db    # run the policy tests in supabase/tests
 ```
 
-Scenario data lives in `supabase/data`. After editing it, regenerate the seed migration with
-`python3 supabase/scripts/build_scenarios.py`; CI fails if the committed file is stale.
+Scenario data lives in `supabase/data/tech_sales_scenarios.json`: one moment of a tech sales phone
+call per item, with its call stage, product area, buyer persona, rubric for a spoken answer and
+reference answer. After editing it, regenerate the migration with
+`python3 supabase/scripts/build_scenarios.py`; CI fails if the committed file is stale. The
+generated migration archives (`archived_at = now()`) every scenario that is not in the file and
+upserts the rest, so old attempts keep pointing at readable rows. Once it has been applied to a
+hosted project, point `OUTPUT` in the script at a new timestamp for the next change.
+
+Text fields may use two placeholders, `{product}` and `{product_summary}`, filled from the
+user's profile by `public.render_scenario_text(template, product_name, product_summary)`, the only
+implementation, which the web app and the coach both call. A CHECK on `scenarios` rejects any
+other brace. Archived rows (the 59 generic objections and 24 interview questions from before
+[D21](../docs/decisions.md#d21-tech-sales-phone-calls-only)) are the only ones allowed to keep the
+`interview` kind.
+
+Random rounds live in `practice_rounds`. `start_round(size)` picks 3 to 8 active scenarios with
+`pick_round_scenarios(seed, size)` as the calling user and stores them in call order; the insert
+policy accepts only that pick for the row's seed. The ranking is described in
+[architecture.md](../docs/architecture.md#choosing-scenarios).
+
+To apply new migrations to a running local stack without wiping it, use `supabase migration up`.
 
 ## The coach role in production
 
