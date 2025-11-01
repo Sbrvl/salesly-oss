@@ -2,17 +2,23 @@ import unittest
 
 import build_scenarios as b
 
-SALES_ROW = {
-    "title": "Budget is frozen",
-    "topic": "Timing",
-    "skill": "Objection Handling",
-    "difficulty": "Medium",
-    "situation": "The buyer says there is a budget freeze.",
-    "prompt": "We cannot spend until the budget opens again.",
-    "must_cover": "Acknowledge the budget constraint|Clarify timing of budget cycle",
-    "good_to_cover": "Quantify ROI or savings",
-    "red_flags": "Ignore the buyer’s context|Push for a close immediately",
-    "reference_answer": "I hear you. When does the budget cycle reopen?",
+ITEM: dict[str, object] = {
+    "slug": "objection-data-send-me-an-email",
+    "title": "Just send me an email",
+    "call_stage": "objection",
+    "product_area": "data",
+    "buyer_persona": "Head of Data at a 400-person retailer",
+    "topic": "Brush-off",
+    "skill": "Handling the brush-off",
+    "difficulty": 1,
+    "situation": "You cold call about {product}. Twenty seconds in, the buyer wants out.",
+    "prompt": "Look, just send me an email about {product} and I’ll take a look.",
+    "criteria": [
+        {"label": "Agree without folding", "description": "Agrees to send it.", "weight": 2},
+        {"label": "Ask one relevance question", "description": "Asks one question.", "weight": 3},
+    ],
+    "red_flags": ["Argues with the buyer’s request", "Pitches for two minutes"],
+    "reference_answer": "Happy to. So it's worth opening, what are you using for data quality today?",
 }
 
 
@@ -21,58 +27,119 @@ class SlugifyTest(unittest.TestCase):
         self.assertEqual(b.slugify("Is your company reliable?"), "is-your-company-reliable")
 
     def test_drops_typographic_apostrophes(self) -> None:
-        self.assertEqual(b.slugify("Ignore the buyer’s context"), "ignore-the-buyers-context")
+        self.assertEqual(
+            b.slugify("Argues with the buyer’s request"), "argues-with-the-buyers-request"
+        )
 
 
-class SalesScenarioTest(unittest.TestCase):
-    def test_maps_rubric_columns_to_weighted_criteria(self) -> None:
-        scenario = b.sales_scenario(SALES_ROW)
+class ScenarioTest(unittest.TestCase):
+    def test_maps_an_item_to_a_sales_scenario_with_weighted_criteria(self) -> None:
+        scenario = b.scenario(ITEM)
+        self.assertEqual(scenario["kind"], "sales")
+        self.assertEqual((scenario["call_stage"], scenario["product_area"]), ("objection", "data"))
+        self.assertEqual(scenario["buyer_persona"], "Head of Data at a 400-person retailer")
         self.assertEqual(
             [(c["id"], c["weight"]) for c in scenario["rubric"]["criteria"]],
-            [
-                ("acknowledge-the-budget-constraint", 2),
-                ("clarify-timing-of-budget-cycle", 2),
-                ("quantify-roi-or-savings", 1),
-            ],
+            [("agree-without-folding", 2), ("ask-one-relevance-question", 3)],
         )
         self.assertEqual(
             scenario["rubric"]["red_flags"][0],
-            {"id": "ignore-the-buyers-context", "label": "Ignore the buyer’s context"},
+            {"id": "argues-with-the-buyers-request", "label": "Argues with the buyer’s request"},
         )
-        self.assertEqual(scenario["slug"], "sales-budget-is-frozen")
-        self.assertEqual(scenario["difficulty"], 2)
+
+    def test_rejects_an_unknown_call_stage(self) -> None:
+        with self.assertRaisesRegex(ValueError, "call_stage"):
+            b.scenario({**ITEM, "call_stage": "interview"})
+
+    def test_rejects_an_unknown_product_area(self) -> None:
+        with self.assertRaisesRegex(ValueError, "product_area"):
+            b.scenario({**ITEM, "product_area": "hardware"})
+
+    def test_rejects_a_missing_buyer_persona(self) -> None:
+        with self.assertRaisesRegex(ValueError, "buyer_persona"):
+            b.scenario({**ITEM, "buyer_persona": " "})
 
     def test_rejects_unknown_difficulty(self) -> None:
         with self.assertRaises(ValueError):
-            b.sales_scenario({**SALES_ROW, "difficulty": "Extreme"})
+            b.scenario({**ITEM, "difficulty": 4})
 
     def test_rejects_duplicate_criteria(self) -> None:
+        criteria = ITEM["criteria"]
+        assert isinstance(criteria, list)
         with self.assertRaises(ValueError):
-            b.sales_scenario({**SALES_ROW, "good_to_cover": "Acknowledge the budget constraint"})
+            b.scenario({**ITEM, "criteria": [criteria[0], criteria[0]]})
+
+    def test_rejects_placeholders_other_than_product_and_summary(self) -> None:
+        b.scenario({**ITEM, "situation": "You sell {product}: {product_summary}."})
+        for text in ("Hi {name}", "Price is {price}", "A stray } brace"):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "placeholder"):
+                b.scenario({**ITEM, "prompt": text})
 
 
 class SqlTest(unittest.TestCase):
     def test_escapes_single_quotes(self) -> None:
         self.assertEqual(b.sql_literal("We're happy"), "'We''re happy'")
 
-    def test_renders_one_row_per_scenario(self) -> None:
-        sql = b.render_migration([b.sales_scenario(SALES_ROW)])
-        self.assertIn("'sales-budget-is-frozen'", sql)
+    def test_upserts_every_scenario_and_reactivates_it(self) -> None:
+        sql = b.render_migration([b.scenario(ITEM)])
+        self.assertIn("'objection-data-send-me-an-email'", sql)
         self.assertIn("on conflict (slug) do update", sql)
+        self.assertIn("archived_at = null", sql)
+        self.assertIn("buyer_persona = excluded.buyer_persona", sql)
+
+    def test_archives_every_scenario_not_in_the_data_before_the_upsert(self) -> None:
+        sql = b.render_migration([b.scenario(ITEM)])
+        archive = sql.index("set archived_at = now()")
+        self.assertLess(archive, sql.index("insert into public.scenarios"))
+        self.assertIn("slug <> all (array['objection-data-send-me-an-email'])", sql)
+        self.assertNotIn("delete from", sql)
 
 
 class SourceDataTest(unittest.TestCase):
-    def test_source_data_is_valid(self) -> None:
-        scenarios = b.load_scenarios()
-        kinds = [s["kind"] for s in scenarios]
-        self.assertEqual(kinds.count("sales"), 59)
-        self.assertEqual(kinds.count("interview"), 24)
-        for s in scenarios:
+    scenarios: list[b.Scenario]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.scenarios = b.load_scenarios()
+
+    def test_library_size_and_coverage(self) -> None:
+        self.assertGreaterEqual(len(self.scenarios), 72)
+        pairs = {(s["call_stage"], s["product_area"]) for s in self.scenarios}
+        for stage in b.CALL_STAGES:
+            for area in b.PRODUCT_AREAS:
+                self.assertIn((stage, area), pairs)
+
+    def test_extra_depth_on_objection_discovery_and_pricing(self) -> None:
+        stages = [s["call_stage"] for s in self.scenarios]
+        for stage in ("objection", "discovery", "pricing"):
+            self.assertGreaterEqual(stages.count(stage), 2 * len(b.PRODUCT_AREAS), stage)
+
+    def test_difficulty_spread_is_roughly_30_45_25(self) -> None:
+        total = len(self.scenarios)
+        for level, share in ((1, 0.30), (2, 0.45), (3, 0.25)):
+            actual = sum(s["difficulty"] == level for s in self.scenarios) / total
+            self.assertAlmostEqual(actual, share, delta=0.07, msg=f"difficulty {level}")
+
+    def test_most_scenarios_are_adapted_to_the_learners_product(self) -> None:
+        adapted = [s for s in self.scenarios if "{product}" in s["prompt"] + s["situation"]]
+        self.assertGreaterEqual(len(adapted) / len(self.scenarios), 0.6)
+
+    def test_every_scenario_is_written_for_a_spoken_answer(self) -> None:
+        for s in self.scenarios:
             with self.subTest(slug=s["slug"]):
                 self.assertRegex(s["slug"], r"^[a-z0-9]+(-[a-z0-9]+)*$")
-                self.assertGreaterEqual(len(s["rubric"]["criteria"]), 3)
-                self.assertLessEqual(len(s["rubric"]["criteria"]), 5)
+                self.assertTrue(s["slug"].startswith(f"{s['call_stage']}-{s['product_area']}-"))
+                self.assertGreaterEqual(len(s["rubric"]["criteria"]), 4)
+                self.assertLessEqual(len(s["rubric"]["criteria"]), 6)
                 self.assertGreaterEqual(len(s["rubric"]["red_flags"]), 2)
+                self.assertLessEqual(len(s["rubric"]["red_flags"]), 4)
+                words = len(s["reference_answer"].split())
+                self.assertGreaterEqual(words, 60)
+                self.assertLessEqual(words, 140)
+                self.assertRegex(s["reference_answer"].rstrip(), r"[?.!]$")
+
+    def test_committed_migration_is_current(self) -> None:
+        self.assertEqual(b.OUTPUT.read_text(encoding="utf-8"), b.render_migration(self.scenarios))
 
 
 if __name__ == "__main__":

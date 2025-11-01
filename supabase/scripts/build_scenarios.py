@@ -1,29 +1,54 @@
-"""Build the scenario seed migration from supabase/data.
+"""Build the tech sales scenario migration from supabase/data/tech_sales_scenarios.json.
 
 Run from anywhere: python3 supabase/scripts/build_scenarios.py
 
-The migration is an idempotent upsert keyed on slug. Once it has been applied to a hosted
-database, put later data changes in a new migration by pointing OUTPUT at a new timestamp:
-an applied migration is never re-run.
+The migration archives every scenario that is not in the data (attempts keep pointing at it, so
+history stays readable) and upserts the rest, keyed on slug. Once it has been applied to a hosted
+database, put later data changes in a new migration by pointing OUTPUT at a new timestamp: an
+applied migration is never re-run.
 """
 
 from __future__ import annotations
 
-import csv
 import json
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TypedDict
 
 SUPABASE_DIR = Path(__file__).resolve().parents[1]
-DATA_DIR = SUPABASE_DIR / "data"
-OUTPUT = SUPABASE_DIR / "migrations" / "20261219112305_seed_scenarios.sql"
+DATA = SUPABASE_DIR / "data" / "tech_sales_scenarios.json"
+OUTPUT = SUPABASE_DIR / "migrations" / "20261219150100_tech_sales_scenarios.sql"
 
-DIFFICULTY = {"Easy": 1, "Medium": 2, "Hard": 3}
-MUST_COVER_WEIGHT = 2
-GOOD_TO_COVER_WEIGHT = 1
+CALL_STAGES = (
+    "opener",
+    "gatekeeper",
+    "discovery",
+    "technical",
+    "objection",
+    "pricing",
+    "procurement",
+    "closing",
+)
+PRODUCT_AREAS = ("saas", "ai", "data", "security", "devtools", "cloud")
+SKILLS = (
+    "Earning the next 30 seconds",
+    "Getting past the gatekeeper",
+    "Qualifying the pain",
+    "Quantifying impact",
+    "Mapping the decision process",
+    "Answering technical questions",
+    "Handling the brush-off",
+    "Handling objections",
+    "Defending value on price",
+    "Navigating security review",
+    "Securing the next step",
+    "Multi-threading the deal",
+)
+TEXT_FIELDS = ("situation", "prompt", "reference_answer")
+# Mirrors the scenarios CHECK: the only placeholders render_scenario_text() fills.
+PLACEHOLDER = re.compile(r"\{product(?:_summary)?\}")
 
 
 class Criterion(TypedDict):
@@ -47,6 +72,9 @@ class Scenario(TypedDict):
     slug: str
     kind: str
     title: str
+    call_stage: str
+    product_area: str
+    buyer_persona: str
     topic: str
     skill: str
     difficulty: int
@@ -80,54 +108,37 @@ def rubric(criteria: list[Criterion], red_flags: list[RedFlag]) -> Rubric:
     return {"criteria": criteria, "red_flags": red_flags}
 
 
-def split_labels(cell: str) -> list[str]:
-    return [label.strip() for label in cell.split("|") if label.strip()]
-
-
-def sales_criterion(label: str, weight: int) -> Criterion:
-    # The source data has labels only; they are imperatives, so this reads as an expectation.
-    return criterion(label, f"The answer should {label[0].lower()}{label[1:]}.", weight)
-
-
-def sales_scenario(row: dict[str, str]) -> Scenario:
-    if row["difficulty"] not in DIFFICULTY:
-        raise ValueError(f"{row['title']!r}: unknown difficulty {row['difficulty']!r}")
-    criteria = [sales_criterion(label, MUST_COVER_WEIGHT) for label in split_labels(row["must_cover"])]
-    criteria += [sales_criterion(label, GOOD_TO_COVER_WEIGHT) for label in split_labels(row["good_to_cover"])]
-    return {
-        "slug": f"sales-{slugify(row['title'])}",
-        "kind": "sales",
-        "title": row["title"],
-        "topic": row["topic"],
-        "skill": row["skill"],
-        "difficulty": DIFFICULTY[row["difficulty"]],
-        "situation": row["situation"],
-        "prompt": row["prompt"],
-        "rubric": rubric(criteria, [red_flag(label) for label in split_labels(row["red_flags"])]),
-        "reference_answer": row["reference_answer"],
-    }
-
-
-def interview_scenario(item: dict[str, object]) -> Scenario:
+def scenario(item: dict[str, object]) -> Scenario:
     def text(key: str) -> str:
-        value = item[key]
+        value = item.get(key)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{item.get('slug')!r}: {key} must be a non-empty string")
         return value
 
-    difficulty = item["difficulty"]
-    if not isinstance(difficulty, int) or difficulty not in DIFFICULTY.values():
+    def one_of(key: str, allowed: Sequence[str]) -> str:
+        value = text(key)
+        if value not in allowed:
+            raise ValueError(f"{item.get('slug')!r}: {key} {value!r} is not one of {list(allowed)}")
+        return value
+
+    difficulty = item.get("difficulty")
+    if not isinstance(difficulty, int) or difficulty not in (1, 2, 3):
         raise ValueError(f"{item.get('slug')!r}: difficulty must be 1, 2 or 3")
-    raw_criteria = item["criteria"]
-    raw_flags = item["red_flags"]
+    raw_criteria, raw_flags = item.get("criteria"), item.get("red_flags")
     if not isinstance(raw_criteria, list) or not isinstance(raw_flags, list):
         raise ValueError(f"{item.get('slug')!r}: criteria and red_flags must be lists")
+    for key in TEXT_FIELDS:
+        if "{" in PLACEHOLDER.sub("", text(key)) or "}" in PLACEHOLDER.sub("", text(key)):
+            raise ValueError(f"{item.get('slug')!r}: {key} has a placeholder other than {{product}}")
     return {
         "slug": text("slug"),
-        "kind": "interview",
+        "kind": "sales",
         "title": text("title"),
+        "call_stage": one_of("call_stage", CALL_STAGES),
+        "product_area": one_of("product_area", PRODUCT_AREAS),
+        "buyer_persona": text("buyer_persona"),
         "topic": text("topic"),
-        "skill": text("skill"),
+        "skill": one_of("skill", SKILLS),
         "difficulty": difficulty,
         "situation": text("situation"),
         "prompt": text("prompt"),
@@ -139,11 +150,9 @@ def interview_scenario(item: dict[str, object]) -> Scenario:
     }
 
 
-def load_scenarios(data_dir: Path = DATA_DIR) -> list[Scenario]:
-    with (data_dir / "sales_scenarios.csv").open(newline="", encoding="utf-8") as f:
-        scenarios = [sales_scenario(row) for row in csv.DictReader(f)]
-    with (data_dir / "interview_scenarios.json").open(encoding="utf-8") as f:
-        scenarios += [interview_scenario(item) for item in json.load(f)]
+def load_scenarios(path: Path = DATA) -> list[Scenario]:
+    with path.open(encoding="utf-8") as f:
+        scenarios = [scenario(item) for item in json.load(f)]
     slugs = [s["slug"] for s in scenarios]
     duplicates = sorted({slug for slug in slugs if slugs.count(slug) > 1})
     if duplicates:
@@ -157,40 +166,53 @@ def sql_literal(value: str | int) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
-def sql_row(scenario: Scenario) -> str:
-    rubric_json = json.dumps(scenario["rubric"], ensure_ascii=False)
-    values = [
-        sql_literal(scenario["slug"]),
-        f"{sql_literal(scenario['kind'])}::public.scenario_kind",
-        sql_literal(scenario["title"]),
-        sql_literal(scenario["topic"]),
-        sql_literal(scenario["skill"]),
-        sql_literal(scenario["difficulty"]),
-        sql_literal(scenario["situation"]),
-        sql_literal(scenario["prompt"]),
-        f"{sql_literal(rubric_json)}::jsonb",
-        sql_literal(scenario["reference_answer"]),
-    ]
+COLUMNS = (
+    "slug",
+    "kind",
+    "title",
+    "call_stage",
+    "product_area",
+    "buyer_persona",
+    "topic",
+    "skill",
+    "difficulty",
+    "situation",
+    "prompt",
+    "rubric",
+    "reference_answer",
+)
+
+
+def sql_row(s: Scenario) -> str:
+    values = []
+    for column in COLUMNS:
+        if column == "kind":
+            values.append(f"{sql_literal(s['kind'])}::public.scenario_kind")
+        elif column == "rubric":
+            values.append(f"{sql_literal(json.dumps(s['rubric'], ensure_ascii=False))}::jsonb")
+        else:
+            values.append(sql_literal(s[column]))  # type: ignore[literal-required]
     return "  (" + ", ".join(values) + ")"
 
 
-def render_migration(scenarios: Iterable[Scenario]) -> str:
+def render_migration(scenarios: Sequence[Scenario]) -> str:
+    slugs = ", ".join(sql_literal(s["slug"]) for s in scenarios)
     rows = ",\n".join(sql_row(s) for s in scenarios)
+    updates = "\n".join(f"  {c} = excluded.{c}," for c in COLUMNS if c != "slug")
     return f"""-- Generated by supabase/scripts/build_scenarios.py from supabase/data. Do not edit by hand.
+
+-- Archive, never delete, every scenario that is not in the data (D21): attempts and evaluations
+-- keep pointing at it, so history stays readable, but practice no longer offers it.
+update public.scenarios set archived_at = now()
+where archived_at is null and slug <> all (array[{slugs}]);
+
 insert into public.scenarios
-  (slug, kind, title, topic, skill, difficulty, situation, prompt, rubric, reference_answer)
+  ({", ".join(COLUMNS)})
 values
 {rows}
 on conflict (slug) do update set
-  kind = excluded.kind,
-  title = excluded.title,
-  topic = excluded.topic,
-  skill = excluded.skill,
-  difficulty = excluded.difficulty,
-  situation = excluded.situation,
-  prompt = excluded.prompt,
-  rubric = excluded.rubric,
-  reference_answer = excluded.reference_answer,
+{updates}
+  archived_at = null,
   -- Evaluations record the rubric version they were graded against.
   rubric_version = scenarios.rubric_version + (scenarios.rubric is distinct from excluded.rubric)::integer,
   -- A stale embedding would retrieve the wrong scenario; the coach re-embeds rows where it is null.
