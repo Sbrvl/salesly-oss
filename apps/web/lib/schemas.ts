@@ -161,6 +161,8 @@ export const coachConfigSchema = z.object({
   voice_enabled: z.boolean(),
   daily_attempt_limit: z.number().int(),
   max_answer_chars: z.number().int(),
+  // Optional: older coaches do not report it, and lib/pending.ts falls back to the default.
+  pending_timeout_seconds: z.number().positive().optional(),
   // pydantic serialises Decimal as a JSON string, e.g. "0.0042".
   estimated_cost_usd_per_attempt: z.coerce.number().nonnegative(),
 })

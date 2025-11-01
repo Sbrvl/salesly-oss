@@ -16,6 +16,7 @@ import {
   initialFeedback,
   type RubricCriterion,
 } from '@/lib/feedback/reducer'
+import { pollDelayMs } from '@/lib/pending'
 import { answerForCoach, wordsNeeded, type AttemptRequest } from '@/lib/schemas'
 import { cn } from '@/lib/utils'
 import type { SpeechMetrics } from '@/lib/speech'
@@ -45,7 +46,13 @@ export function PracticeWorkspace({
   maxChars: number
   isGuest: boolean
   /** An answer still grading when the page loaded: its feedback is replayed, never asked again. */
-  resumed?: { attemptId: string; request: AttemptRequest; evaluation?: EvaluationView }
+  resumed?: {
+    attemptId: string
+    request: AttemptRequest
+    evaluation?: EvaluationView
+    /** After this the coach counts the attempt as failed, so polling stops. */
+    expiresAt?: string
+  }
   /** The answer in `restored` was cut off before grading: say so, and offer to send it again. */
   interrupted?: boolean
   /** In a round each moment is graded once, so retries give way to the next moment. */
@@ -53,7 +60,7 @@ export function PracticeWorkspace({
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { state, submit, resume, reset } = useAttemptStream(
+  const { state, submit, resume, interrupt, reset } = useAttemptStream(
     resumed?.evaluation
       ? feedbackFromEvaluation(resumed.evaluation)
       : interrupted
@@ -97,11 +104,26 @@ export function PracticeWorkspace({
   }, [round, state.attemptId, phase, pathname])
 
   // Grading runs elsewhere (another server, or after a restart): the stored row will settle it.
+  // Polls back off, and stop once the coach would count the attempt as failed.
   useEffect(() => {
     if (phase !== 'waiting') return
-    const timer = setInterval(() => router.refresh(), 4000)
-    return () => clearInterval(timer)
-  }, [phase, router])
+    const expiresAt = Date.parse(resumed?.expiresAt ?? '')
+    let timer: ReturnType<typeof setTimeout>
+    const poll = (round: number) => {
+      timer = setTimeout(() => {
+        if (Date.now() >= expiresAt) {
+          interrupt()
+          if (resumed) update({ answer: resumed.request.answer })
+          return
+        }
+        router.refresh()
+        poll(round + 1)
+      }, pollDelayMs(round))
+    }
+    poll(0)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restarts only with the phase
+  }, [phase])
 
   // A graded answer is safe in the database, so its draft can go, but only that draft: a retry
   // typed after it (and restored on a reload) is new work.

@@ -1,6 +1,8 @@
 import 'server-only'
 import { z } from 'zod'
 import { requireUser } from '@/lib/auth'
+import { getPendingTimeoutMs } from '@/lib/coach'
+import { isStalePending } from '@/lib/pending'
 import { criterionSchema } from '@/lib/feedback/events'
 import { momentDone, roundMoments, type GradedAttempt, type LiveAttempt } from '@/lib/rounds'
 
@@ -23,7 +25,7 @@ export async function getRound(id: string) {
   if (error) throw new Error(`Could not load the round: ${error.message}`)
   if (!round) return null
 
-  const [scenarios, attempts] = await Promise.all([
+  const [scenarios, attempts, timeoutMs] = await Promise.all([
     supabase
       .from('scenarios')
       .select(
@@ -32,17 +34,27 @@ export async function getRound(id: string) {
       .in('id', round.scenario_ids),
     supabase
       .from('attempts')
-      .select('id, scenario_id, status, evaluation:evaluations(score, criteria)')
+      .select('id, scenario_id, status, created_at, evaluation:evaluations(score, criteria)')
       .eq('user_id', userId)
       .eq('round_id', id)
       .order('created_at', { ascending: false }),
+    getPendingTimeoutMs(),
   ])
   if (scenarios.error) throw new Error(`Could not load scenarios: ${scenarios.error.message}`)
   if (attempts.error) throw new Error(`Could not load attempts: ${attempts.error.message}`)
 
   // Newest first, so a moment's live attempt is its latest pending or failed one.
-  const live: LiveAttempt[] = attempts.data.flatMap(({ id: attemptId, scenario_id, status }) =>
-    status === 'evaluated' ? [] : [{ id: attemptId, scenario_id, status }],
+  // A pending attempt past the coach's timeout died while grading: it frees its moment.
+  const live: LiveAttempt[] = attempts.data.flatMap((attempt) =>
+    attempt.status === 'evaluated'
+      ? []
+      : [
+          {
+            id: attempt.id,
+            scenario_id: attempt.scenario_id,
+            status: isStalePending(attempt, timeoutMs) ? 'failed' : attempt.status,
+          },
+        ],
   )
   const graded: GradedAttempt[] = attempts.data.flatMap(
     ({ id: attemptId, scenario_id, status, evaluation }) => {
@@ -66,11 +78,12 @@ export async function listRounds() {
   const { supabase, userId } = await requireUser()
   const { data, error } = await supabase
     .from('practice_rounds')
-    .select(`${roundColumns}, attempts(id, scenario_id, status)`)
+    .select(`${roundColumns}, attempts(id, scenario_id, status, created_at)`)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(10)
   if (error) throw new Error(`Could not load rounds: ${error.message}`)
+  const timeoutMs = await getPendingTimeoutMs()
   const ids = [...new Set(data.flatMap((round) => round.scenario_ids))]
   const { data: scenarios, error: scenariosError } = await supabase
     .from('scenarios')
@@ -82,7 +95,15 @@ export async function listRounds() {
       .filter((a) => a.status === 'evaluated')
       .map((a) => ({ id: a.id, scenario_id: a.scenario_id, score: 0, levels: [] }))
     const live = attempts.flatMap((a) =>
-      a.status === 'evaluated' ? [] : [{ id: a.id, scenario_id: a.scenario_id, status: a.status }],
+      a.status === 'evaluated'
+        ? []
+        : [
+            {
+              id: a.id,
+              scenario_id: a.scenario_id,
+              status: isStalePending(a, timeoutMs) ? ('failed' as const) : a.status,
+            },
+          ],
     )
     const moments = roundMoments(round.scenario_ids, scenarios, graded, live)
     return { ...round, done: moments.filter(momentDone).length, size: moments.length }

@@ -73,5 +73,12 @@ export function useAttemptStream(initial: FeedbackState = initialFeedback) {
     dispatch({ type: 'reset' })
   }, [])
 
-  return { state, submit, resume, reset }
+  /** Grading died without a word (past the pending timeout): offer to send the answer again. */
+  const interrupt = useCallback(() => {
+    inFlight.current?.abort()
+    inFlight.current = null
+    dispatch({ type: 'fail', error: attemptError('interrupted') })
+  }, [])
+
+  return { state, submit, resume, interrupt, reset }
 }

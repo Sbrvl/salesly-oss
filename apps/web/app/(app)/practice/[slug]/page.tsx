@@ -9,6 +9,7 @@ import { fetchCoachConfig } from '@/lib/coach'
 import { getAttempt } from '@/lib/data/attempts'
 import { requirePersonalised } from '@/lib/data/profile'
 import { getScenario, toWorkspaceScenario } from '@/lib/data/scenarios'
+import { isStalePending, pendingExpiresAt, pendingTimeoutMs } from '@/lib/pending'
 import { MAX_ANSWER_CHARS, rubricCriteriaSchema } from '@/lib/schemas'
 
 type Props = {
@@ -48,8 +49,14 @@ export default async function ScenarioPage({ params, searchParams }: Props) {
     )
   }
   const own = shown?.scenario.id === scenario.id ? shown : null
+  const timeoutMs = pendingTimeoutMs(config)
+  // A pending attempt past the coach's timeout died while grading: it reads as interrupted.
+  const status =
+    own && isStalePending({ status: own.status, created_at: own.createdAt }, timeoutMs)
+      ? 'failed'
+      : own?.status
   const failed =
-    own?.status === 'failed'
+    own && status === 'failed'
       ? own
       : retried?.scenario.id === scenario.id && retried.status === 'failed'
         ? retried
@@ -63,7 +70,7 @@ export default async function ScenarioPage({ params, searchParams }: Props) {
     : undefined
   // Still grading or graded: shown as it is, never offered as a fresh answer box.
   const resumed =
-    own && own.status !== 'failed'
+    own && status !== 'failed'
       ? {
           attemptId: own.id,
           request: {
@@ -74,7 +81,8 @@ export default async function ScenarioPage({ params, searchParams }: Props) {
               ? { mode: 'voice' as const, speech: own.speech }
               : { mode: 'text' as const }),
           },
-          ...(own.status === 'evaluated' && own.evaluation ? { evaluation: own.evaluation } : {}),
+          ...(status === 'evaluated' && own.evaluation ? { evaluation: own.evaluation } : {}),
+          expiresAt: pendingExpiresAt(own.createdAt, timeoutMs),
         }
       : undefined
 
@@ -82,12 +90,12 @@ export default async function ScenarioPage({ params, searchParams }: Props) {
     <PracticeWorkspace
       // A new scenario starts a fresh workspace rather than reusing the previous one's state.
       // Remounts when the shown attempt settles, so a stored score replaces the waiting state.
-      key={`${scenario.id}:${own?.status ?? ''}`}
+      key={`${scenario.id}:${status ?? ''}`}
       scenario={toWorkspaceScenario(scenario)}
       criteria={rubricCriteriaSchema.parse(scenario.rubric)}
       restored={restored}
       resumed={resumed}
-      interrupted={own?.status === 'failed'}
+      interrupted={status === 'failed'}
       voiceEnabled={config?.voice_enabled ?? false}
       isGuest={auth.isAnonymous}
       maxChars={Math.min(config?.max_answer_chars ?? MAX_ANSWER_CHARS, MAX_ANSWER_CHARS)}

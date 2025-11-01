@@ -15,6 +15,7 @@ import { requirePersonalised } from '@/lib/data/profile'
 import { getRound } from '@/lib/data/rounds'
 import { renderScenario, toWorkspaceScenario } from '@/lib/data/scenarios'
 import { currentMoment } from '@/lib/rounds'
+import { pendingExpiresAt, pendingTimeoutMs } from '@/lib/pending'
 import { MAX_ANSWER_CHARS, rubricCriteriaSchema } from '@/lib/schemas'
 
 export const metadata: Metadata = { title: 'Random round' }
@@ -44,11 +45,14 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
   }
 
   const moment = moments[index]!
-  const [scenario, config, pending] = await Promise.all([
+  const [scenario, config, live] = await Promise.all([
     renderScenario(moment.scenario),
     getAccessToken(auth).then(fetchCoachConfig),
-    moment.live?.status === 'pending' ? getAttempt(moment.live.id) : null,
+    moment.live ? getAttempt(moment.live.id) : null,
   ])
+  const pending = moment.live?.status === 'pending' ? live : null
+  // A failed attempt, or one whose grading died (past the coach's pending timeout).
+  const interrupted = moment.live?.status === 'failed' ? live : null
   // A round mixes product areas only when the user's area had too few scenarios when it was drawn.
   const mixed = new Set(moments.map((m) => m.scenario.product_area)).size > 1
   const lastOpen = moments.slice(index + 1).every((m) => m.retired)
@@ -63,13 +67,9 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
             : null
         }
       />
-      {moment.live?.status === 'failed' && (
-        <p role="status" className="bg-sunken text-small text-fg mb-6 rounded-md px-4 py-3">
-          Your last answer to this moment could not be graded, so you can answer it again.
-        </p>
-      )}
       <PracticeWorkspace
-        key={scenario.id}
+        // Remounts when the moment's attempt changes state, e.g. grading ends while polling.
+        key={`${scenario.id}:${moment.live?.status ?? ''}`}
         scenario={toWorkspaceScenario(scenario)}
         criteria={rubricCriteriaSchema.parse(scenario.rubric)}
         voiceEnabled={config?.voice_enabled ?? false}
@@ -87,9 +87,12 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
                     ? { mode: 'voice', speech: pending.speech }
                     : { mode: 'text' }),
                 },
+                expiresAt: pendingExpiresAt(pending.createdAt, pendingTimeoutMs(config)),
               }
             : undefined
         }
+        restored={interrupted ? { answer: interrupted.answer } : undefined}
+        interrupted={Boolean(interrupted)}
         round={{ id: round.id, next: <NextMoment last={lastOpen} /> }}
       />
     </>
