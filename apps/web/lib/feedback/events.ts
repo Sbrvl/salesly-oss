@@ -81,7 +81,8 @@ export const coachEventSchema = z.discriminatedUnion('event', [
   }),
   z.object({
     event: z.literal('done'),
-    data: z.object({ status: z.enum(['evaluated', 'failed']) }),
+    // pending only comes from a replay: the grading runs on another server or was cut off.
+    data: z.object({ status: z.enum(['evaluated', 'failed', 'pending']) }),
   }),
 ])
 export type CoachEvent = z.infer<typeof coachEventSchema>

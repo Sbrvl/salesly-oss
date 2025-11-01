@@ -19,6 +19,8 @@ const stageCopy: Record<Stage, string> = {
 function statusText(phase: FeedbackPhase, stage: Stage | null, score: number | null): string {
   if (phase === 'submitting') return 'Sending your answer'
   if (phase === 'streaming') return stage ? `${stageCopy[stage]}…` : 'Starting…'
+  if (phase === 'waiting')
+    return 'Still grading on the server. This page updates once the score is stored…'
   if (phase === 'evaluated' && score !== null) return `Feedback ready. Score ${score} out of 100.`
   return ''
 }
@@ -49,7 +51,7 @@ export function StageStatus({
   score: number | null
 }) {
   const text = statusText(phase, stage, score)
-  const busy = phase === 'submitting' || phase === 'streaming'
+  const busy = phase === 'submitting' || phase === 'streaming' || phase === 'waiting'
   const seconds = useElapsedSeconds(busy)
   return (
     <p

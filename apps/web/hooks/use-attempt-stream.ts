@@ -7,8 +7,9 @@ import { createSseParser, toCoachEvent } from '@/lib/feedback/sse'
 import type { AttemptRequest } from '@/lib/schemas'
 
 /**
- * Posts an answer and folds the coach's event stream into feedback state. One request at a
- * time: a second submit while one is in flight is ignored. Leaving the page aborts the request.
+ * Posts an answer, or reconnects to one still grading, and folds the coach's event stream into
+ * feedback state. One request at a time: a second call while one is in flight is ignored. Leaving
+ * the page closes the stream; the grading itself carries on in the coach.
  */
 export function useAttemptStream() {
   const [state, dispatch] = useReducer(feedbackReducer, initialFeedback)
@@ -16,18 +17,13 @@ export function useAttemptStream() {
 
   useEffect(() => () => inFlight.current?.abort(), [])
 
-  const submit = useCallback(async (body: AttemptRequest) => {
+  const follow = useCallback(async (request: (signal: AbortSignal) => Promise<Response>) => {
     if (inFlight.current) return
     const controller = new AbortController()
     inFlight.current = controller
     dispatch({ type: 'submit' })
     try {
-      const response = await fetch('/api/attempts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
+      const response = await request(controller.signal)
       if (!response.ok || !response.body) {
         const refused = await response.json().catch(() => null)
         dispatch({ type: 'fail', error: errorForStatus(response.status, refused) })
@@ -51,11 +47,31 @@ export function useAttemptStream() {
     }
   }, [])
 
+  const submit = useCallback(
+    (body: AttemptRequest) =>
+      follow((signal) =>
+        fetch('/api/attempts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal,
+        }),
+      ),
+    [follow],
+  )
+
+  /** Replays an attempt that is still grading (after a reload), then follows it live. */
+  const resume = useCallback(
+    (attemptId: string) =>
+      follow((signal) => fetch(`/api/attempts/${attemptId}/events`, { signal })),
+    [follow],
+  )
+
   const reset = useCallback(() => {
     inFlight.current?.abort()
     inFlight.current = null
     dispatch({ type: 'reset' })
   }, [])
 
-  return { state, submit, reset }
+  return { state, submit, resume, reset }
 }

@@ -86,6 +86,12 @@ describe('feedbackReducer', () => {
     expect(state.error?.message).toMatch(/answer is kept/)
   })
 
+  it('waits for the stored row when a replay finds no live grading', () => {
+    expect(run([{ event: 'done', data: { status: 'pending' } }]).phase).toBe('waiting')
+    // A lone evaluated done: graded on another server, so the score is read from the database.
+    expect(run([{ event: 'done', data: { status: 'evaluated' } }]).phase).toBe('waiting')
+  })
+
   it('treats a stream that ends without done as a dropped connection', () => {
     const state = feedbackReducer(run([{ event: 'stage', data: { stage: 'grading' } }]), {
       type: 'end',

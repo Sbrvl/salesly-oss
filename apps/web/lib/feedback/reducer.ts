@@ -8,7 +8,8 @@ export type CriterionView = Omit<CriterionResult, 'weight' | 'supported'> & {
   verified: boolean
 }
 
-export type FeedbackPhase = 'idle' | 'submitting' | 'streaming' | 'evaluated' | 'failed'
+/** waiting: a replay found no live grading here, so the stored row is the only source left. */
+export type FeedbackPhase = 'idle' | 'submitting' | 'streaming' | 'evaluated' | 'failed' | 'waiting'
 
 export type FeedbackState = {
   phase: FeedbackPhase
@@ -117,6 +118,11 @@ function onEvent(state: FeedbackState, event: CoachEvent): FeedbackState {
       // Our copy, not the coach's: it also tells the user their answer is kept.
       return { ...state, error: attemptError('model') }
     case 'done':
+      // A lone done (nothing streamed before it) comes from a replay with no live grading here.
+      const lone = state.pendingScore === null && state.criteria.length === 0
+      if (event.data.status === 'pending' || (event.data.status === 'evaluated' && lone)) {
+        return { ...state, phase: 'waiting', stage: null }
+      }
       if (event.data.status === 'evaluated' && state.pendingScore !== null) {
         return { ...state, phase: 'evaluated', score: state.pendingScore, stage: null }
       }

@@ -44,7 +44,8 @@ export function FeedbackBody({
   live?: boolean
 }) {
   const evaluated = state.phase === 'evaluated'
-  const grading = state.phase === 'submitting' || state.phase === 'streaming'
+  const grading =
+    state.phase === 'submitting' || state.phase === 'streaming' || state.phase === 'waiting'
   const slots = criterionSlots(grading ? (rubric ?? []) : [], state.criteria)
   return (
     <div className="grid grid-cols-1 gap-6">

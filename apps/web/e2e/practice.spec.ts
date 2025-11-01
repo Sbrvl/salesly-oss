@@ -181,20 +181,14 @@ test('reloading while a round moment is grading never offers the moment twice', 
   await expect(status).toHaveText(/Taking a second look/)
   await page.reload()
 
-  // Held while grading; freed with a notice once the coach stops grading the closed stream; or
-  // moved on if the score was stored first. Never an empty composer for a held moment.
-  const grading = page.getByText('Still grading your answer')
-  const failed = page.getByText('Your last answer to this moment could not be graded')
-  const moved = page.getByText('Moment 2 of 3', { exact: true })
-  await expect(grading.or(failed).or(moved)).toBeVisible()
-  await expect(failed.or(moved)).toBeVisible({ timeout: 30_000 })
-  if (await failed.isVisible()) {
-    // The draft survived the reload; answering again is allowed because the failed attempt freed it.
-    await page.getByRole('button', { name: /Get feedback/ }).click()
-    await waitForFeedback(page)
-    await page.getByRole('button', { name: 'Next moment' }).click()
-  }
-  await expect(moved).toBeVisible({ timeout: 30_000 })
+  // The grading outlived the closed stream: the page replays it to the end. The moment is
+  // never offered again: no answer box, and the round moves on from the stored score.
+  const feedback = page.getByRole('region', { name: 'Feedback' })
+  await expect(feedback.getByRole('status')).toHaveText(/Feedback ready/, { timeout: 30_000 })
+  await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveCount(0)
+  await expect(page.getByText('Your last answer to this moment could not be graded')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Next moment' }).click()
+  await expect(page.getByText('Moment 2 of 3', { exact: true })).toBeVisible()
 })
 
 test('the command menu draws one round and says so while it does', async ({ page }) => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { FeedbackBody, type ParentSnapshot } from '@/components/feedback/feedback-body'
 import { HighlightProvider } from '@/components/feedback/highlight-context'
@@ -28,6 +28,7 @@ export function PracticeWorkspace({
   maxChars,
   isGuest,
   restored,
+  resumed,
   round,
 }: {
   scenario: WorkspaceScenario
@@ -36,16 +37,19 @@ export function PracticeWorkspace({
   voiceEnabled: boolean
   maxChars: number
   isGuest: boolean
+  /** An answer still grading when the page loaded: its feedback is replayed, never asked again. */
+  resumed?: { attemptId: string; request: AttemptRequest }
   /** In a round each moment is graded once, so retries give way to the next moment. */
   round?: { id: string; next: React.ReactNode }
 }) {
   const pathname = usePathname()
-  const { state, submit, reset } = useAttemptStream()
+  const router = useRouter()
+  const { state, submit, resume, reset } = useAttemptStream()
   const { draft, update, clear } = useDraft(scenario.id, restored)
   const defaultMode: AnswerMode = voiceEnabled ? 'voice' : 'text'
   const [mode, setMode] = useState<AnswerMode>(defaultMode)
   const [speech, setSpeech] = useState<SpeechMetrics | null>(null)
-  const [submitted, setSubmitted] = useState<AttemptRequest | null>(null)
+  const [submitted, setSubmitted] = useState<AttemptRequest | null>(resumed?.request ?? null)
   const [parent, setParent] = useState<ParentSnapshot | null>(null)
   const answerHeading = useRef<HTMLHeadingElement>(null)
   const answerColumn = useRef<HTMLElement>(null)
@@ -53,7 +57,8 @@ export function PracticeWorkspace({
 
   const { phase } = state
   const showSaveProgress = useSaveProgressPrompt(isGuest && phase === 'evaluated')
-  const composing = phase === 'idle' || phase === 'failed'
+  // A resumed answer holds the moment from the first render, before its replay connects.
+  const composing = (phase === 'idle' && !resumed) || phase === 'failed'
   const prompt = composing ? draft.prompt : submitted?.prompt
 
   // The answer is in the draft now; drop ?retry so a reload does not overwrite later edits.
@@ -61,6 +66,18 @@ export function PracticeWorkspace({
     if (restored) window.history.replaceState(null, '', pathname)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, after the restore
   }, [])
+
+  useEffect(() => {
+    if (resumed) void resume(resumed.attemptId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, [])
+
+  // Grading runs elsewhere (another server, or after a restart): the stored row will settle it.
+  useEffect(() => {
+    if (phase !== 'waiting') return
+    const timer = setInterval(() => router.refresh(), 4000)
+    return () => clearInterval(timer)
+  }, [phase, router])
 
   // A graded answer is safe in the database, so its draft can go.
   useEffect(() => {
