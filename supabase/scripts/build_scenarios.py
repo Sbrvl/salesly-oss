@@ -238,7 +238,8 @@ on conflict (slug) do update set
   end;
 
 -- Retired moments: an archived scenario no longer counts in a round, so a round whose remaining
--- moments were all archived is complete (docs/architecture.md, "Choosing scenarios").
+-- moments were all archived is complete. Same rule as public.settle_round, inlined so this
+-- migration does not depend on a later one (docs/architecture.md, "Choosing scenarios").
 update public.practice_rounds r set completed_at = now()
 where r.completed_at is null
   and not exists (

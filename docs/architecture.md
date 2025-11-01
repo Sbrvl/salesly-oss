@@ -146,7 +146,7 @@ Answering a round:
   sees the first and the round cannot stay open for good.
 - **Retired moments.** A moment whose scenario is archived after the round started is skipped:
   the coach still refuses new attempts on it (422 "scenario is archived"), but completion only
-  counts moments whose scenario is active. Completion is re-checked on every evaluation, and the
+  counts moments whose scenario is active (`public.settle_round`, which the coach calls). Completion is re-checked on every evaluation, and the
   scenario migration that archives completes rounds left with only archived moments, so a round
   never gets stuck.
 

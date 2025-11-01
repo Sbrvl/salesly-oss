@@ -147,7 +147,8 @@ select set_eq(
     ('authenticated', 'render_scenario_text'),
     ('authenticated', 'start_round'),
     ('salesly_coach', 'count_attempts_last_24h'),
-    ('salesly_coach', 'render_scenario_text')
+    ('salesly_coach', 'render_scenario_text'),
+    ('salesly_coach', 'settle_round')
   $$,
   'executable public functions match the snapshot'
 );

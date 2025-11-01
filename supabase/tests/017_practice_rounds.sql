@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(33);
 
 select tests.create_user('alice');
 select tests.create_user('bob');
@@ -254,6 +254,42 @@ select lives_ok(
 select throws_ok(
   $$ update public.practice_rounds set scenario_ids = scenario_ids[1:3] $$,
   '42501', null, 'the coach cannot change the scenarios of a round'
+);
+
+-- Retired moments
+
+reset role;
+select set_config('tests.retire_round', (
+  select id::text from public.practice_rounds where user_id = tests.uid('alice') and size = 3
+), true);
+insert into public.attempts (user_id, scenario_id, mode, prompt, answer, round_id, status)
+select tests.uid('alice'), r.scenario_ids[1], 'text', 'p', 'An answer.', r.id, 'evaluated'
+from public.practice_rounds r where r.id = current_setting('tests.retire_round')::uuid;
+select tests.authenticate_as_coach('alice');
+
+select public.settle_round(current_setting('tests.retire_round')::uuid);
+select is(
+  (select completed_at from public.practice_rounds where id = current_setting('tests.retire_round')::uuid),
+  null,
+  'a round with unanswered active moments stays open'
+);
+
+reset role;
+update public.scenarios set archived_at = now()
+where id in (select unnest(scenario_ids[2:3]) from public.practice_rounds where id = current_setting('tests.retire_round')::uuid);
+select tests.authenticate_as_coach('alice');
+
+select public.settle_round(current_setting('tests.retire_round')::uuid);
+select isnt(
+  (select completed_at from public.practice_rounds where id = current_setting('tests.retire_round')::uuid),
+  null,
+  'moments archived after the round started are skipped, so the round completes'
+);
+
+select tests.authenticate_as('alice');
+select throws_ok(
+  $$ select public.settle_round(gen_random_uuid()) $$,
+  '42501', null, 'users cannot settle rounds'
 );
 
 select * from finish();
