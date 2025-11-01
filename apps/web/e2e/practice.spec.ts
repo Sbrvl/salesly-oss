@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ANSWER, startAsGuest, submitAnswer, waitForFeedback } from './helpers'
+import { ANSWER, PRODUCT, startAsGuest, submitAnswer, waitForFeedback } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await startAsGuest(page)
@@ -36,6 +36,12 @@ test('a text answer streams back levels with evidence, follow-ups, a summary and
   await expect(feedback.getByRole('region', { name: 'Coach' })).toContainText(
     'Your strongest line was',
   )
+
+  // The database fills the example answer with the learner's product: no placeholder is left.
+  await page.getByRole('button', { name: 'Example answer' }).click()
+  const example = page.locator('#reference-answer')
+  await expect(example).toContainText(PRODUCT.name)
+  await expect(example).not.toContainText('{')
 })
 
 test('a quote the answer does not contain is caught and regraded', async ({ page }) => {

@@ -8,8 +8,9 @@ import { cn } from '@/lib/utils'
 type State = { status: 'closed' | 'open'; answer?: string | null; failed?: boolean }
 
 /**
- * "Example answer": loaded on first open, released by the database only after grading and
- * rendered there with the user's product name.
+ * "Example answer": loaded on first open. get_reference_answer releases it only after one of the
+ * user's answers is graded, and fills its placeholders with their product through
+ * render_scenario_text (migration 20261219180000); the e2e suite checks no "{" reaches the page.
  */
 export function ReferenceAnswer({ scenarioId }: { scenarioId: string }) {
   const [state, setState] = useState<State>({ status: 'closed' })
