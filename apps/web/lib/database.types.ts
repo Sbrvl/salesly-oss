@@ -32,6 +32,7 @@ export type Database = {
           mode: Database['public']['Enums']['answer_mode']
           parent_attempt_id: string | null
           prompt: string
+          round_id: string | null
           scenario_id: string
           speech: Json | null
           status: Database['public']['Enums']['attempt_status']
@@ -45,6 +46,7 @@ export type Database = {
           mode: Database['public']['Enums']['answer_mode']
           parent_attempt_id?: string | null
           prompt: string
+          round_id?: string | null
           scenario_id: string
           speech?: Json | null
           status?: Database['public']['Enums']['attempt_status']
@@ -57,6 +59,7 @@ export type Database = {
           mode?: Database['public']['Enums']['answer_mode']
           parent_attempt_id?: string | null
           prompt?: string
+          round_id?: string | null
           scenario_id?: string
           speech?: Json | null
           status?: Database['public']['Enums']['attempt_status']
@@ -76,6 +79,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: 'attempts'
             referencedColumns: ['id', 'user_id', 'scenario_id']
+          },
+          {
+            foreignKeyName: 'attempts_round_fkey'
+            columns: ['round_id', 'user_id']
+            isOneToOne: false
+            referencedRelation: 'practice_rounds'
+            referencedColumns: ['id', 'user_id']
           },
           {
             foreignKeyName: 'attempts_scenario_id_fkey'
@@ -189,6 +199,37 @@ export type Database = {
           },
         ]
       }
+      practice_rounds: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          id: string
+          scenario_ids: string[]
+          seed: number
+          size: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          scenario_ids: string[]
+          seed: number
+          size: number
+          user_id?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          scenario_ids?: string[]
+          seed?: number
+          size?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           context: string | null
@@ -197,6 +238,9 @@ export type Database = {
           focus: Database['public']['Enums']['scenario_kind']
           id: string
           onboarded_at: string | null
+          product_area: string | null
+          product_name: string | null
+          product_summary: string | null
           role_title: string | null
           updated_at: string
           weekly_goal: number
@@ -209,6 +253,9 @@ export type Database = {
           focus?: Database['public']['Enums']['scenario_kind']
           id: string
           onboarded_at?: string | null
+          product_area?: string | null
+          product_name?: string | null
+          product_summary?: string | null
           role_title?: string | null
           updated_at?: string
           weekly_goal?: number
@@ -220,6 +267,9 @@ export type Database = {
           focus?: Database['public']['Enums']['scenario_kind']
           id?: string
           onboarded_at?: string | null
+          product_area?: string | null
+          product_name?: string | null
+          product_summary?: string | null
           role_title?: string | null
           updated_at?: string
           weekly_goal?: number
@@ -228,11 +278,15 @@ export type Database = {
       }
       scenarios: {
         Row: {
+          archived_at: string | null
+          buyer_persona: string | null
+          call_stage: string | null
           created_at: string
           difficulty: number
           embedding: string | null
           id: string
           kind: Database['public']['Enums']['scenario_kind']
+          product_area: string | null
           prompt: string
           reference_answer: string
           rubric: NonNullable<Json>
@@ -245,11 +299,15 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived_at?: string | null
+          buyer_persona?: string | null
+          call_stage?: string | null
           created_at?: string
           difficulty: number
           embedding?: string | null
           id?: string
           kind: Database['public']['Enums']['scenario_kind']
+          product_area?: string | null
           prompt: string
           reference_answer: string
           rubric: NonNullable<Json>
@@ -261,11 +319,15 @@ export type Database = {
           topic: string
         }
         Update: {
+          archived_at?: string | null
+          buyer_persona?: string | null
+          call_stage?: string | null
           created_at?: string
           difficulty?: number
           embedding?: string | null
           id?: string
           kind?: Database['public']['Enums']['scenario_kind']
+          product_area?: string | null
           prompt?: string
           reference_answer?: string
           rubric?: NonNullable<Json>
@@ -359,6 +421,29 @@ export type Database = {
       count_attempts_last_24h: { Args: Record<PropertyKey, never>; Returns: number }
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined }
       get_reference_answer: { Args: { p_scenario_id: string }; Returns: string }
+      pick_round_scenarios: { Args: { p_seed: number; p_size: number }; Returns: string[] }
+      render_scenario_text: {
+        Args: { product_name: string; product_summary: string; template: string }
+        Returns: string
+      }
+      start_round: {
+        Args: { size?: number }
+        Returns: {
+          completed_at: string | null
+          created_at: string
+          id: string
+          scenario_ids: string[]
+          seed: number
+          size: number
+          user_id: string
+        }
+        SetofOptions: {
+          from: '*'
+          to: 'practice_rounds'
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
       answer_mode: 'text' | 'voice'
