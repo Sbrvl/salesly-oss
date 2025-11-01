@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report it privately through GitHub: the repository's **Security** tab, then **Report a
-vulnerability**. Do not open a public issue. Include the steps to reproduce and the impact you
+vulnerability** ([direct link](https://github.com/Sbrvl/salesly-oss/security/advisories/new)). Do not open a public issue. Include the steps to reproduce and the impact you
 expect. You will get an acknowledgement within a week, and credit in the fix's release notes if you
 want it.
 
