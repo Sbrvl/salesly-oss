@@ -304,3 +304,17 @@ Each entry records the context, the options, the panel views that weighed in, th
 **Decision.** Vercel for the web app, Fly.io for the coach container (embedding model baked in), Supabase cloud for Postgres and Auth.
 
 **Consequences.** Three providers to configure; local development stays `supabase start` plus `docker compose up`.
+
+## D17. Database: the coach is the only writer of scores
+
+**Context.** The prototype wrote to every table with the service-role key and let the browser submit attempts. Scores need to be trustworthy, and anonymous users must be able to practise.
+
+**Options considered.**
+
+- Users insert their own attempts, the coach writes evaluations
+- The coach writes both attempts and evaluations through a dedicated role
+- The coach uses the secret (service-role) key
+
+**Decision.** Users can only read their own attempts and evaluations, update whitelisted profile columns, and give feedback on their own evaluations. A `salesly_coach` role (no login in migrations, no RLS bypass) is the only writer of attempts and evaluations, with column-level grants and its own policies. A composite foreign key keeps retry chains within one user, and `delete_my_account()` cascades every user row away. pgTAP tests in CI prove each rule and fail if a table ever lacks RLS or a policy.
+
+**Consequences.** Every answer goes through the coach, even when grading fails (status `failed`). The coach's password is set per environment; the local one lives in `supabase/seed.sql`. Scenario data is generated into an upsert migration from `supabase/data`; once applied to a hosted project, data changes go into a new migration.
