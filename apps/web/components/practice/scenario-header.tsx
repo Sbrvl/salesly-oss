@@ -30,12 +30,15 @@ export type WorkspaceScenario = {
 /** Stage, product area and level, the labels every scenario view shares. */
 export function ScenarioBadges({
   scenario,
+  hideStage = false,
 }: {
   scenario: Pick<WorkspaceScenario, 'call_stage' | 'product_area' | 'difficulty'>
+  /** In a round the rail above already names the stage. */
+  hideStage?: boolean
 }) {
   return (
     <>
-      {scenario.call_stage && (
+      {scenario.call_stage && !hideStage && (
         <Badge variant="sky">{callStageLabels[scenario.call_stage as CallStage]}</Badge>
       )}
       {scenario.product_area && (
@@ -50,9 +53,11 @@ export function ScenarioBadges({
 export function ScenarioHeader({
   scenario,
   compact,
+  inRound = false,
 }: {
   scenario: WorkspaceScenario
   compact: boolean
+  inRound?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
   const showBrief = !compact || expanded
@@ -60,8 +65,12 @@ export function ScenarioHeader({
   return (
     <header className={cn('grid gap-4', compact && 'border-border border-b pb-4')}>
       <div className="flex flex-wrap items-center gap-2">
-        <ScenarioBadges scenario={scenario} />
-        <span className="text-small text-muted">{scenario.skill}</span>
+        <ScenarioBadges scenario={scenario} hideStage={inRound} />
+        <span className="text-small text-muted">
+          <span aria-hidden>· </span>
+          <span className="sr-only">Skill: </span>
+          {scenario.skill}
+        </span>
       </div>
       <div className="flex items-start justify-between gap-4">
         <h1

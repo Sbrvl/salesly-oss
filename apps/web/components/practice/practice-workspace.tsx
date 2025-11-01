@@ -103,81 +103,93 @@ export function PracticeWorkspace({
 
   return (
     <HighlightProvider>
-      <div className="grid grid-cols-1 gap-8">
-        <ScenarioHeader
-          scenario={scenario}
-          compact={!composing || draft.answer.length > 0 || !!parent}
-        />
-        {prompt && <FollowUpPrompt question={prompt} />}
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
-          <section
-            ref={answerColumn}
-            aria-label="Your answer"
-            // Sticky keeps quotes beside their criteria; only when it fits, or its end is unreachable.
-            className={cn('grid gap-4', !composing && stickyFits && 'lg:sticky lg:top-6')}
-          >
-            {composing ? (
-              <>
-                {state.error && (
-                  <AttemptErrorNotice error={state.error} onRetry={send} returnTo={pathname} />
-                )}
-                <ModeSwitch
-                  mode={mode}
-                  onChange={(next) => {
-                    setMode(next)
-                    setSpeech(null)
-                  }}
-                  voiceEnabled={voiceEnabled}
-                />
-                {mode === 'voice' && !speech ? (
-                  <VoiceRecorder
-                    onTranscript={({ transcript, metrics }) => {
-                      setSpeech(metrics)
-                      update({ ...draft, answer: transcript })
-                    }}
-                  />
-                ) : (
-                  <AnswerComposer
-                    value={draft.answer}
-                    onChange={(answer) => update({ ...draft, answer })}
-                    onSubmit={send}
-                    maxChars={maxChars}
-                    busy={false}
-                    transcribed={mode === 'voice'}
-                  />
-                )}
-              </>
-            ) : (
-              submitted && (
-                <SubmittedAnswer
-                  ref={answerHeading}
-                  answer={submitted.answer}
-                  state={state}
-                  onRetry={round ? undefined : () => startRetry()}
-                  next={round?.next}
-                />
-              )
-            )}
-            {showSaveProgress && <SaveProgressCard />}
-          </section>
-          <section aria-label="Feedback" className="grid grid-cols-1 gap-3">
-            <StageStatus phase={phase} stage={state.stage} score={state.score} />
-            {composing ? (
-              <GradingPreview criteria={criteria.map(({ label }) => label)} />
-            ) : (
-              <FeedbackBody
-                live
-                state={state}
-                rubric={criteria}
-                answer={submitted?.answer ?? ''}
-                scenarioId={scenario.id}
-                speech={submitted?.speech}
-                parent={parent}
-                onAnswerFollowUp={round ? undefined : startRetry}
-              />
-            )}
-          </section>
+      {/* While composing, the brief and the answer share the left column and what will be graded
+          sits beside them from the top; once graded, the brief spans both columns. */}
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
+        <div className={cn('grid gap-8', composing ? 'lg:col-start-1' : 'lg:col-span-2')}>
+          <ScenarioHeader
+            scenario={scenario}
+            compact={!composing || draft.answer.length > 0 || !!parent}
+            inRound={Boolean(round)}
+          />
+          {prompt && <FollowUpPrompt question={prompt} />}
         </div>
+        <section
+          ref={answerColumn}
+          aria-label="Your answer"
+          // Sticky keeps quotes beside their criteria; only when it fits, or its end is unreachable.
+          className={cn(
+            'grid gap-4 lg:col-start-1',
+            !composing && stickyFits && 'lg:sticky lg:top-6',
+          )}
+        >
+          {composing ? (
+            <>
+              {state.error && (
+                <AttemptErrorNotice error={state.error} onRetry={send} returnTo={pathname} />
+              )}
+              <ModeSwitch
+                mode={mode}
+                onChange={(next) => {
+                  setMode(next)
+                  setSpeech(null)
+                }}
+                voiceEnabled={voiceEnabled}
+              />
+              {mode === 'voice' && !speech ? (
+                <VoiceRecorder
+                  onTranscript={({ transcript, metrics }) => {
+                    setSpeech(metrics)
+                    update({ ...draft, answer: transcript })
+                  }}
+                />
+              ) : (
+                <AnswerComposer
+                  value={draft.answer}
+                  onChange={(answer) => update({ ...draft, answer })}
+                  onSubmit={send}
+                  maxChars={maxChars}
+                  busy={false}
+                  transcribed={mode === 'voice'}
+                />
+              )}
+            </>
+          ) : (
+            submitted && (
+              <SubmittedAnswer
+                ref={answerHeading}
+                answer={submitted.answer}
+                state={state}
+                onRetry={round ? undefined : () => startRetry()}
+                next={round?.next}
+              />
+            )
+          )}
+          {showSaveProgress && <SaveProgressCard />}
+        </section>
+        <section
+          aria-label="Feedback"
+          className={cn(
+            'grid grid-cols-1 gap-3',
+            composing && 'lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1',
+          )}
+        >
+          <StageStatus phase={phase} stage={state.stage} score={state.score} />
+          {composing ? (
+            <GradingPreview criteria={criteria.map(({ label }) => label)} />
+          ) : (
+            <FeedbackBody
+              live
+              state={state}
+              rubric={criteria}
+              answer={submitted?.answer ?? ''}
+              scenarioId={scenario.id}
+              speech={submitted?.speech}
+              parent={parent}
+              onAnswerFollowUp={round ? undefined : startRetry}
+            />
+          )}
+        </section>
       </div>
     </HighlightProvider>
   )
