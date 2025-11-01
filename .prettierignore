@@ -1,0 +1,13 @@
+pnpm-lock.yaml
+**/.next
+**/node_modules
+**/.venv
+*.csv
+*.sql
+
+# Lint ratchet: v0 prototype files, removed from this list as they are rewritten (docs/plan.md).
+apps/web/app
+apps/web/components
+apps/web/hooks
+apps/web/lib
+apps/web/middleware.ts

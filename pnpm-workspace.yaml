@@ -1,0 +1,5 @@
+packages:
+  - apps/*
+allowBuilds:
+  '@openrouter/sdk': false
+  lefthook: true
