@@ -157,3 +157,38 @@ test('a round left halfway is resumed from history', async ({ page }) => {
   await expect(page).toHaveURL(roundUrl)
   await expect(page.getByText('Moment 2 of 3', { exact: true })).toBeVisible()
 })
+
+test('reloading while a round moment is grading never offers the moment twice', async ({
+  page,
+}) => {
+  await page.goto('/practice')
+  await page
+    .getByRole('region', { name: 'Random round' })
+    .getByRole('button', { name: '3 moments' })
+    .click()
+  await expect(page).toHaveURL(/\/practice\/rounds\//, { timeout: 20_000 })
+  // "second look" makes the mock invent a quote, so the coach regrades after a pause: the
+  // attempt is stored and still grading when the page reloads.
+  await submitAnswer(
+    page,
+    'Let me take a second look at your usage before we talk price. Platform teams like yours set a hard cap per project.',
+  )
+  const status = page.getByRole('region', { name: 'Feedback' }).getByRole('status')
+  await expect(status).toHaveText(/Taking a second look/)
+  await page.reload()
+
+  // Held while grading; freed with a notice once the coach stops grading the closed stream; or
+  // moved on if the score was stored first. Never an empty composer for a held moment.
+  const grading = page.getByText('Still grading your answer')
+  const failed = page.getByText('Your last answer to this moment could not be graded')
+  const moved = page.getByText('Moment 2 of 3', { exact: true })
+  await expect(grading.or(failed).or(moved)).toBeVisible()
+  await expect(failed.or(moved)).toBeVisible({ timeout: 30_000 })
+  if (await failed.isVisible()) {
+    // The draft survived the reload; answering again is allowed because the failed attempt freed it.
+    await page.getByRole('button', { name: /Get feedback/ }).click()
+    await waitForFeedback(page)
+    await page.getByRole('button', { name: 'Next moment' }).click()
+  }
+  await expect(moved).toBeVisible({ timeout: 30_000 })
+})
