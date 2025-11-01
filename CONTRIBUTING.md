@@ -36,8 +36,29 @@ What a change needs:
   grant, and an updated privilege snapshot (`supabase/tests/011_privilege_snapshot.sql`).
 - **Prompts or grading:** bump `PROMPT_VERSION` and run `make evals`; include the before and after
   report in the PR.
-- **Scenarios:** edit `supabase/data`, then run `python3 supabase/scripts/build_scenarios.py` to
-  regenerate the seed migration. CI fails if it is stale.
+- **Scenarios:** see [Adding a scenario](#adding-a-scenario).
+
+## Adding a scenario
+
+Scenarios are moments of a tech sales phone call. They live in one file,
+`supabase/data/tech_sales_scenarios.json`, and a script turns it into a migration.
+
+1. Add an object to the array with a new, kebab-case `slug` (by convention
+   `<call_stage>-<product_area>-<short-name>`) and these fields:
+   - `call_stage`: `opener`, `gatekeeper`, `discovery`, `technical`, `objection`, `pricing`,
+     `procurement` or `closing`.
+   - `product_area`: `saas`, `ai`, `data`, `security`, `devtools` or `cloud`.
+   - `buyer_persona`: who is on the line, for example "VP of Engineering at a 300-person fintech".
+   - `title`, `topic`, `skill` and `difficulty` (1 foundational, 2 intermediate, 3 advanced).
+   - `situation` (the context before the call) and `prompt` (what the buyer just said, in their
+     words). Write `{product}` where the learner's product name goes and `{product_summary}` for
+     their one-line description; the database fills them in, with a neutral fallback.
+   - `criteria` (label, description, weight 1 to 3), `red_flags` and a `reference_answer` that
+     would earn Strong on every criterion. It is shown as the "Example answer".
+2. Run `python3 supabase/scripts/build_scenarios.py` to regenerate the scenario migration, then
+   `supabase migration up` and `make test-db`. CI fails if the migration is stale.
+3. To retire a scenario, remove it from the file: the migration archives it instead of deleting
+   it, so attempts on it stay readable and are labelled "Retired scenario" in history.
 
 ## Commits
 

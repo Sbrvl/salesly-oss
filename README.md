@@ -1,6 +1,6 @@
 # Salesly
 
-Rehearse sales objections and interview questions by text or voice, and get feedback you can check: every rubric level is backed by a quote from your own answer.
+Practise the moments of a tech sales phone call, from the cold open to the close, out loud or typed, and get feedback you can check: every rubric level is backed by a quote from your own answer.
 
 [![CI](https://github.com/Sbrvl/salesly-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/Sbrvl/salesly-oss/actions/workflows/ci.yml)
 [![Evals](https://github.com/Sbrvl/salesly-oss/actions/workflows/evals.yml/badge.svg)](docs/evals.md)
@@ -8,21 +8,38 @@ Rehearse sales objections and interview questions by text or voice, and get feed
 [![Coverage coach](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Sbrvl/salesly-oss/badges/coverage-coach.json)](.github/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-![Answering an objection and watching the evidence-backed feedback arrive](docs/media/demo.gif)
+![Answering a buyer on a tech sales call and watching the evidence-backed feedback arrive](docs/media/demo.gif)
 
-A guest goes from the landing page to a graded answer in about 35 seconds ([video](docs/media/demo.mp4)). Recorded on a fresh clone with `make dev` and a local model through Ollama; the grading wait is sped up three times.
+A guest picks what they sell, names their product and answers a buyer on a discovery call, from the landing page to graded feedback in about 36 seconds ([video](docs/media/demo.mp4)). Recorded with `make dev` and a local model through Ollama; the grading wait is sped up three times.
 
 [Quickstart](#quickstart) · [How evaluation works](#how-evaluation-works) · [Architecture](docs/architecture.md) · [Deploy](docs/deploy.md) · [Contributing](CONTRIBUTING.md)
 
 ## Why
 
-Practice tools for sales calls and interviews tend to hand out a single number with a paragraph of generic advice. You cannot tell what earned the score, so you cannot tell what to change. Salesly grades each rubric criterion separately, shows the words from your answer that justify each level, and computes the score in code rather than asking the model for one. Then it gives you the follow-up question the buyer or interviewer would ask next, so the next rep is better than the last.
+Selling software, AI models, data or infrastructure over the phone comes down to a handful of moments: the first thirty seconds, the gatekeeper, the discovery questions, the engineer's hard technical question, the objection, the pricing pushback, procurement and the close. Practice tools tend to hand out a single number with a paragraph of generic advice, so you cannot tell what earned the score or what to change. Salesly grades each rubric criterion separately, shows the words from your answer that justify each level, and computes the score in code rather than asking the model for one. Then it gives you the buyer's next line, so the next rep is better than the last.
 
-- 83 authored scenarios: 59 sales objections and 24 interview questions, each with a rubric.
-- Answer by typing, or by voice with an editable transcript and pace, filler and pause metrics.
-- Retry with a follow-up and see, criterion by criterion, what changed.
-- History, a weekly goal and the skill that needs the most work.
+It is for SDRs and BDRs, account executives, sales engineers and founders selling technical products.
+
+- 76 authored call moments across eight call stages and six product areas, each with a buyer persona and a rubric.
+- Personalised: onboarding asks what you sell, your role and your product in one line. Buyers mention your product by name; the rubric and the scoring never change with it.
+- Recommendations that explain themselves ("Why this one: ...") and random rounds of 3, 5 or 8 moments in call order, with a summary computed only from the stored scores.
+- Answer out loud, like on the call, with an editable transcript and pace, filler and pause metrics, or type it.
+- Retry with the buyer's follow-up and see, criterion by criterion, what changed.
+- History, a weekly goal and progress by call stage and skill.
 - Try it without an account: a guest session, upgraded to email when you want to keep it.
+
+| Call stage  | Scenarios |     | Product area    | Scenarios |
+| ----------- | --------: | --- | --------------- | --------: |
+| Opener      |         6 |     | SaaS            |        12 |
+| Gatekeeper  |         6 |     | AI              |        14 |
+| Discovery   |        12 |     | Data            |        13 |
+| Technical   |        10 |     | Security        |        14 |
+| Objection   |        14 |     | Developer tools |        11 |
+| Pricing     |        12 |     | Cloud           |        12 |
+| Procurement |         6 |     |                 |           |
+| Closing     |        10 |     |                 |           |
+
+Counted from [supabase/data/tech_sales_scenarios.json](supabase/data/tech_sales_scenarios.json): 23 foundational, 34 intermediate and 19 advanced. The 83 scenarios from before the tech sales focus are archived, not deleted, so past attempts on them stay readable in history.
 
 ## How evaluation works
 
@@ -75,7 +92,7 @@ make setup     # checks prerequisites, creates .env, installs dependencies
 make dev       # Supabase, migrations, embeddings, coach on :8000, web on :3000
 ```
 
-Open http://localhost:3000 and choose "Try one answer, no sign-up". Sign-in emails go to the local mail viewer that `make dev` prints. The first run downloads the Supabase images and a 130 MB embedding model, so allow a few minutes.
+Open http://localhost:3000 and choose "Try one answer, no sign-up". Onboarding takes four short steps (what you sell, your role, your product, a weekly goal) and cannot be skipped: every scenario is written around your product. Sign-in emails go to the local mail viewer that `make dev` prints. The first run downloads the Supabase images and a 130 MB embedding model, so allow a few minutes.
 
 **No API key at all.** Install [Ollama](https://ollama.com), pull a model that supports structured outputs, and in `.env` replace the OpenRouter block with the commented Ollama block:
 
@@ -130,13 +147,14 @@ With the default models, a graded answer costs about one US cent: roughly 3,000 
 
 ## Screenshots
 
-Captured from the production containers (`make docker`) grading with a local Ollama model.
+Captured from `make dev` grading with a local Ollama model. Every screen in light and dark, desktop and phone, with the pre-pivot set for comparison: [docs/screenshots](docs/screenshots/README.md).
 
-|                                                                                                                        |                                                                    |
-| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| ![Landing page](docs/screenshots/landing.png)                                                                          | ![Onboarding, first step](docs/screenshots/onboarding.png)         |
-| ![Feedback: each level highlighted in the answer, the coach's summary and the criteria](docs/screenshots/feedback.png) | ![History grouped by scenario](docs/screenshots/history.png)       |
-| ![Progress: weekly goal, weakest skill, skills](docs/screenshots/progress.png)                                         | ![Scenario list in dark mode](docs/screenshots/scenarios-dark.png) |
+|                                                                                                                |                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| ![Landing page](docs/screenshots/landing-desktop-light.png)                                                    | ![Onboarding: what do you sell?](docs/screenshots/onboarding-1-desktop-light.png)                                      |
+| ![A scenario: the buyer on the line and what they just said](docs/screenshots/workspace-desktop-light.png)     | ![Feedback: each level highlighted in the answer, and the criteria](docs/screenshots/attempt-detail-desktop-light.png) |
+| ![A random round's summary, computed from the stored scores](docs/screenshots/round-summary-desktop-light.png) | ![Practice grouped by call stage, in dark mode](docs/screenshots/practice-desktop-dark.png)                            |
+| ![History grouped by scenario, with random rounds](docs/screenshots/history-desktop-light.png)                 | ![Progress by call stage and skill](docs/screenshots/progress-desktop-light.png)                                       |
 
 ## Testing
 
@@ -146,7 +164,9 @@ Captured from the production containers (`make docker`) grading with a local Oll
   - **The language model**, by a [deterministic mock](apps/web/e2e/mock-llm/server.py) that grades by quoting the typed answer. For answers that mention a "second look" it invents one quote, so the coach's evidence check rejects it and the regrade path runs for real.
   - **Two UI states, stubbed in the browser** with `page.route`: the daily limit (a canned 429; the coach's limiter has its own unit tests) and Retry after a failed send.
 
-  The coach-down state is real: a second web server runs the same build with `COACH_URL` pointing at a closed port, and its route handler answers 502. The suite covers the landing page, guest onboarding with the mouse and with the keyboard alone, streamed feedback with evidence, the regrade, retrying with a follow-up, history, progress, settings, a phone viewport and dark mode.
+  The coach-down state is real: a second web server runs the same build with `COACH_URL` pointing at a closed port, and its route handler answers 502. The suite covers the landing page, guest onboarding with the mouse and with the keyboard alone, that onboarding cannot be skipped, the buyer's line naming the user's product, streamed feedback with evidence, the regrade, retrying with a follow-up, a full three-moment random round and resuming one from history, history, progress, settings, a phone viewport and dark mode.
+
+- **Recommendation parity:** `lib/recommend.ts` ranks scenarios exactly like the database's `pick_round_scenarios`; a Vitest suite runs the same inputs through both against the local database (`make test-db`).
 
 - **Evals:** calibration against the real model; see [docs/evals.md](docs/evals.md).
 
@@ -154,14 +174,14 @@ Captured from the production containers (`make docker`) grading with a local Oll
 
 - Scores depend on the grader model. They are reproducible for a given set of verified levels, not across models; the model and prompt version are stored with each evaluation.
 - Quote verification proves the words exist in the answer, not that they support the level. Calibration evals and the "I disagree with this score" button are how drift is caught.
-- Single-turn only: you answer one prompt, then a follow-up. There is no live back-and-forth roleplay yet.
-- Scenarios are authored, in English, and cover general B2B sales and common interview questions.
+- One moment at a time: you answer one line from the buyer, then their follow-up. There is no live back-and-forth roleplay yet, and it does not listen to real calls.
+- Scenarios are authored, in English, and cover tech sales phone calls only. Some situations describe a specific kind of product in an area (a GPU cloud, an accounts payable agent), so a learner whose product differs sees a slight mismatch.
 - Guest sessions live in one browser until an email is added. Guests are rate-limited like everyone else; public deployments should also turn on Turnstile CAPTCHA ([deploy guide](docs/deploy.md)).
 - Local models are slow and less consistent at structured grading than the hosted defaults.
 
 ## Roadmap
 
-- Multi-turn roleplay where the buyer or interviewer pushes back for several turns.
+- Multi-turn roleplay where the buyer pushes back for several turns.
 - Scenarios generated from a pasted job description or product page.
 - Team views for managers and coaches.
 - An MCP server so assistants can run practice sessions.
