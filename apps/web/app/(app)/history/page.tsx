@@ -20,7 +20,7 @@ export default async function HistoryPage() {
         <EmptyState
           icon={HistoryIcon}
           title="No attempts yet"
-          description="Your first rep takes about three minutes. Scores and feedback will collect here."
+          description="Your first rep takes about five minutes. Scores and feedback will collect here."
           action={
             <Button asChild>
               <Link href="/practice">Start practising</Link>

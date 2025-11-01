@@ -1,3 +1,4 @@
+import { SaveProgressCard } from '@/components/save-progress-card'
 import { Button } from '@/components/ui/button'
 import Link from 'next/link'
 import { DeleteAccountDialog } from './delete-account-dialog'
@@ -30,6 +31,7 @@ export function AccountSection({
           <SignOutButton />
         </div>
       </div>
+      {isAnonymous && <SaveProgressCard allowLater={false} />}
       <div className="border-border flex items-center justify-between gap-4 rounded-lg border p-4">
         <div>
           <p className="text-small text-fg font-medium">Delete account</p>

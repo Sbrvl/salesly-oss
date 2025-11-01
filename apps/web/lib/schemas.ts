@@ -19,6 +19,11 @@ export const profileSchema = z.object({
 })
 export type ProfileInput = z.input<typeof profileSchema>
 
+/** Onboarding asks for everything in the profile except the display name. */
+export const onboardingSchema = profileSchema.omit({ display_name: true }).extend({
+  role_title: z.string().trim().min(2).max(120),
+})
+
 export const deleteAccountSchema = z.object({ confirm: z.literal('delete') })
 
 export const scoreFeedbackSchema = z.object({

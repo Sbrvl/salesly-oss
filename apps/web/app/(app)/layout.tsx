@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { AppShell } from '@/components/shell/app-shell'
 import { requireUser } from '@/lib/auth'
 import { getProfile } from '@/lib/data/profile'
@@ -13,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     listScenarios().catch(() => []),
     cookies(),
   ])
+  if (!profile?.onboarded_at) redirect('/onboarding')
 
   return (
     <AppShell

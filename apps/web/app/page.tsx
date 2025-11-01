@@ -1,33 +1,48 @@
-import Link from 'next/link'
-import { Wordmark } from '@/components/logo'
-import { Button } from '@/components/ui/button'
+import type { Metadata } from 'next'
+import { Instrument_Serif } from 'next/font/google'
+import { Delivery } from '@/components/landing/delivery'
+import { Explainable } from '@/components/landing/explainable'
+import { Hero } from '@/components/landing/hero'
+import { HowItWorks } from '@/components/landing/how-it-works'
+import { LimitsAndFaq } from '@/components/landing/limits-faq'
+import { OpenSource } from '@/components/landing/open-source'
+import { ProgressMemory } from '@/components/landing/progress-memory'
+import { ClosingCta, SiteFooter } from '@/components/landing/site-footer'
+import { SiteNav } from '@/components/landing/site-nav'
 
-export default function HomePage() {
+// Marketing pages only: the app itself stays in Geist.
+const serif = Instrument_Serif({
+  weight: '400',
+  subsets: ['latin'],
+  variable: '--font-instrument-serif',
+  display: 'swap',
+})
+
+export const metadata: Metadata = {
+  title: { absolute: 'Salesly: practise the hard conversations' },
+}
+
+export default function LandingPage() {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-6">
-      <header className="flex h-14 items-center justify-between">
-        <Wordmark />
-        <Button asChild variant="ghost">
-          <Link href="/login">Sign in</Link>
-        </Button>
-      </header>
-      <main className="flex flex-1 flex-col justify-center gap-6 pb-32">
-        <h1 className="text-display text-fg max-w-[18ch]">
-          Practise the hard conversations before they happen.
-        </h1>
-        <p className="text-body text-muted max-w-[56ch]">
-          Answer a sales objection or an interview question by text or voice. Every score comes with
-          the words from your answer that earned it, and a follow-up to try next.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Button asChild size="lg">
-            <Link href="/login">Try a rep, no account needed</Link>
-          </Button>
-          <Button asChild size="lg" variant="secondary">
-            <Link href="/practice">Open the library</Link>
-          </Button>
-        </div>
+    <div className={serif.variable}>
+      <a
+        href="#main"
+        className="bg-surface text-small sr-only z-50 rounded-md px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Skip to content
+      </a>
+      <SiteNav />
+      <main id="main">
+        <Hero />
+        <HowItWorks />
+        <Explainable />
+        <Delivery />
+        <ProgressMemory />
+        <OpenSource />
+        <LimitsAndFaq />
+        <ClosingCta />
       </main>
+      <SiteFooter />
     </div>
   )
 }

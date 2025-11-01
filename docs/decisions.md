@@ -332,3 +332,18 @@ Each entry records the context, the options, the panel views that weighed in, th
 **Decision.** Pages read on the server through `lib/data`, every function calls `requireUser()`, and mutations are zod-validated server actions; no browser Supabase client ships yet. Tokens follow research_design: warm neutrals, one clay accent used only for primary actions, the active nav item and evidence, Geist, a closed type scale. Motion stays in CSS (tw-animate-css) with reduced-motion handling; `motion` is added by the PR that needs a gesture or layout animation.
 
 **Consequences.** No user data reaches the client bundle beyond what a page renders, and there is one place to audit reads. The practice workspace (PR 8) adds the browser client only if it needs realtime.
+
+## D18. Landing and onboarding: the first rep before any account
+
+**Context.** PR 9 replaces the placeholder hero with the marketing page and adds onboarding. The panel's strongest point was that feedback must arrive before any sign-up wall.
+
+**Options considered.**
+
+- Sign the visitor in anonymously when onboarding opens, or when it is submitted
+- Redirect visitors without `onboarded_at` in `proxy.ts` (one profile query per request), or in the `(app)` layout, which already loads the profile
+- A product screenshot in the hero, or the report built in HTML
+- Instrument Serif everywhere, or only on marketing pages
+
+**Decision.** The anonymous session is created by the `completeOnboarding` server action, at the end, so a visitor who leaves halfway leaves no empty account. It saves focus, role, context, weekly goal and `onboarded_at`, then opens the easiest scenario of the chosen kind, preferring one whose title, topic or skill shares words with the role (`/practice/<slug>?first=1`). The onboarding gate lives in the `(app)` layout. The hero report is HTML with linked quote and criterion hover. Instrument Serif is loaded by the landing page only; the app stays in Geist. Guests upgrade with `auth.updateUser({ email })` from a reusable `SaveProgressCard`; when email confirmation is off (local), the account is upgraded at once and the session is refreshed so it stops reading as a guest.
+
+**Consequences.** Anonymous sign-ins depend on Supabase's per-IP limit; add a CAPTCHA before a public launch. The workspace (PR 8) shows `SaveProgressCard` after the first evaluation and can respect `sessionStorage['salesly:save-progress-later']`.
