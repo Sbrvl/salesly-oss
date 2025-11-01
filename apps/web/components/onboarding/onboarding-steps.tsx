@@ -1,12 +1,13 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { filterChips, weeklyGoals, type OnboardingAnswers } from '@/lib/onboarding'
 import {
-  normaliseProfileText,
+  profileTextLength,
   profileLimits,
   profileTextError,
   type ProfileTextField,
@@ -111,14 +112,42 @@ export function RoleStep({ answers, onAnswer }: StepProps) {
 }
 
 /** Characters counted as the server counts them, or the server's own message once something is typed. */
+/** Characters left below which the counter speaks up. */
+const NEAR_LIMIT = 10
+
+/** `value` once it has stopped changing for `ms`. */
+function useSettled<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(timer)
+  }, [value, ms])
+  return settled
+}
+
+/**
+ * The visible count is description text, not a live region, so typing is not read out key by
+ * key. A separate polite region speaks, after a pause, only a problem or the last few characters.
+ */
 function Counter({ id, field, value }: { id: string; field: ProfileTextField; value: string }) {
-  const length = normaliseProfileText(value, field).length
+  const length = profileTextLength(value, field)
   const { min, max } = profileLimits[field]
   const problem = value.trim() ? profileTextError(field, value) : null
+  const left = max - length
+  const spoken = useSettled(
+    problem ??
+      (left <= NEAR_LIMIT ? `${left} ${left === 1 ? 'character' : 'characters'} left` : ''),
+    600,
+  )
   return (
-    <p id={id} aria-live="polite" className="text-small text-muted tabular-nums">
-      {problem ?? (length < min ? `At least ${min} characters` : `${length} of ${max}`)}
-    </p>
+    <>
+      <p id={id} className="text-small text-muted tabular-nums">
+        {problem ?? (length < min ? `At least ${min} characters` : `${length} of ${max}`)}
+      </p>
+      <p aria-live="polite" className="sr-only">
+        {spoken}
+      </p>
+    </>
   )
 }
 
