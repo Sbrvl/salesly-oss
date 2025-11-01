@@ -59,8 +59,9 @@ _RECENT_ATTEMPTS = (
     "select count(*) from attempts where user_id = %s and created_at > now() - interval '24 hours'"
 )
 _INSERT_ATTEMPT = """
-insert into attempts (user_id, scenario_id, parent_attempt_id, mode, prompt, answer, status)
-values (%s, %s, %s, %s, %s, %s, 'pending')
+insert into attempts
+    (user_id, scenario_id, parent_attempt_id, mode, prompt, answer, speech, status)
+values (%s, %s, %s, %s, %s, %s, %s, 'pending')
 returning id
 """
 _INSERT_EVALUATION = """
@@ -173,6 +174,7 @@ class PostgresRepository:
                     attempt.mode,
                     attempt.prompt,
                     attempt.answer,
+                    Jsonb(attempt.speech.model_dump(mode="json")) if attempt.speech else None,
                 ),
             )
             inserted = await cursor.fetchone()

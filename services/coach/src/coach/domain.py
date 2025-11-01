@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from coach.speech import DeliveryMetrics
+
 
 class Level(IntEnum):
     MISSING = 0
@@ -88,9 +90,10 @@ class NewAttempt(BaseModel):
     user_id: UUID
     scenario_id: UUID
     parent_attempt_id: UUID | None
-    mode: Literal["text"]
+    mode: Literal["text", "voice"]
     prompt: str
     answer: str
+    speech: DeliveryMetrics | None = None
 
 
 class Evaluation(BaseModel):

@@ -3,14 +3,14 @@
 from collections.abc import AsyncIterable
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 import anyio
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
 from coach.auth import AuthenticatedUser, InvalidTokenError, KeySetUnavailableError, TokenVerifier
 from coach.config import Settings
@@ -20,6 +20,8 @@ from coach.graph import EvaluationGraph, GraphDeps
 from coach.llm import estimated_attempt_cost
 from coach.prompts import UserText
 from coach.runner import AdmittedAttempt, stream_evaluation
+from coach.speech import DeliveryMetrics
+from coach.stt import Transcriber
 
 DB_MAX_ANSWER_CHARS = 6000
 MAX_PROMPT_CHARS = 2000
@@ -35,13 +37,14 @@ class Services:
     verifier: TokenVerifier
     graph: EvaluationGraph
     graph_deps: GraphDeps
+    transcriber: Transcriber | None = None
 
 
 class AttemptRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     scenario_id: UUID
-    mode: Literal["text"]
+    mode: Literal["text", "voice"]
     answer: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=DB_MAX_ANSWER_CHARS)
     ]
@@ -52,6 +55,14 @@ class AttemptRequest(BaseModel):
         | None
     ) = None
     parent_attempt_id: UUID | None = None
+    # Delivery metrics from /v1/transcriptions; stored with a voice attempt, never scored.
+    speech: DeliveryMetrics | None = None
+
+    @model_validator(mode="after")
+    def _speech_matches_mode(self) -> Self:
+        if (self.mode == "voice") != (self.speech is not None):
+            raise ValueError("speech is required for voice answers and not allowed for text")
+        return self
 
 
 class CoachConfig(BaseModel):
@@ -123,6 +134,7 @@ async def admit_attempt(
         mode=body.mode,
         prompt=question,
         answer=body.answer,
+        speech=body.speech,
     )
     profile = await repository.load_profile(user.id)
     attempt_id = await repository.create_attempt(new_attempt, settings.daily_attempt_limit)
@@ -146,7 +158,7 @@ async def coach_config(services: ServicesDep) -> CoachConfig:
     return CoachConfig(
         grader_model=settings.grader_model,
         coach_model=settings.coach_model,
-        voice_enabled=False,
+        voice_enabled=services.transcriber is not None,
         daily_attempt_limit=settings.daily_attempt_limit,
         max_answer_chars=settings.max_answer_chars,
         estimated_cost_usd_per_attempt=estimated_attempt_cost(settings),
