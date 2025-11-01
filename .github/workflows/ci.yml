@@ -122,6 +122,10 @@ jobs:
         working-directory: services/coach
       - name: Supabase, coach with a mock LLM, production web build, Playwright
         run: bash scripts/e2e.sh
+      - name: Recommendation parity with the database's round picker
+        run: pnpm --filter @salesly/web exec vitest run lib/recommend.parity.test.ts
+        env:
+          PARITY_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

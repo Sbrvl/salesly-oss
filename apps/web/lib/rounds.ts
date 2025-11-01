@@ -1,0 +1,82 @@
+import type { Level } from './levels'
+import { callStages } from './scenarios'
+
+export const ROUND_SIZES = [3, 5, 8] as const
+export type RoundSize = (typeof ROUND_SIZES)[number]
+
+type MomentScenario = { id: string; skill: string; call_stage: string | null }
+
+/** A moment's graded attempt, as stored: its score and each criterion's level. */
+export type GradedAttempt = { id: string; scenario_id: string; score: number; levels: Level[] }
+
+export type Moment<S extends MomentScenario> = { scenario: S; attempt: GradedAttempt | null }
+
+const stageIndex = (stage: string | null) => {
+  const index = callStages.findIndex((s) => s === stage)
+  return index === -1 ? callStages.length : index
+}
+
+/**
+ * A round's moments in call order (opener to closing; the round's own order breaks ties), each
+ * with its graded attempt if there is one. A scenario the round does not hold is dropped.
+ */
+export function roundMoments<S extends MomentScenario>(
+  scenarioIds: string[],
+  scenarios: S[],
+  graded: GradedAttempt[],
+): Moment<S>[] {
+  const byId = new Map(scenarios.map((s) => [s.id, s]))
+  return scenarioIds
+    .map((id, order) => ({ scenario: byId.get(id), order }))
+    .filter((m): m is { scenario: S; order: number } => m.scenario !== undefined)
+    .sort(
+      (a, b) =>
+        stageIndex(a.scenario.call_stage) - stageIndex(b.scenario.call_stage) || a.order - b.order,
+    )
+    .map(({ scenario }) => ({
+      scenario,
+      // The coach allows one graded attempt per scenario per round.
+      attempt: graded.find((a) => a.scenario_id === scenario.id) ?? null,
+    }))
+}
+
+/** The index of the first moment still to answer, or null once every moment is graded. */
+export function currentMoment(moments: Moment<MomentScenario>[]): number | null {
+  const index = moments.findIndex((m) => m.attempt === null)
+  return index === -1 ? null : index
+}
+
+export type SkillScore = { skill: string; score: number }
+
+export type RoundSummary = {
+  graded: number
+  total: number
+  /** Mean of the stored scores, rounded; null before the first graded moment. */
+  average: number | null
+  strongest: SkillScore | null
+  /** Null when only one skill was graded, since it is also the strongest. */
+  weakest: SkillScore | null
+}
+
+/** The end-of-round numbers, computed from stored evaluations only. */
+export function summarizeRound(moments: Moment<MomentScenario>[]): RoundSummary {
+  const graded = moments.filter(
+    (m): m is Moment<MomentScenario> & { attempt: GradedAttempt } => m.attempt !== null,
+  )
+  const mean = (scores: number[]) =>
+    Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)
+  const bySkill = new Map<string, number[]>()
+  for (const { scenario, attempt } of graded) {
+    bySkill.set(scenario.skill, [...(bySkill.get(scenario.skill) ?? []), attempt.score])
+  }
+  const skills = [...bySkill]
+    .map(([skill, scores]) => ({ skill, score: mean(scores) }))
+    .sort((a, b) => b.score - a.score || a.skill.localeCompare(b.skill))
+  return {
+    graded: graded.length,
+    total: moments.length,
+    average: graded.length > 0 ? mean(graded.map(({ attempt }) => attempt.score)) : null,
+    strongest: skills[0] ?? null,
+    weakest: skills.length > 1 ? skills.at(-1)! : null,
+  }
+}
