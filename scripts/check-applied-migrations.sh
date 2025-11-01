@@ -6,7 +6,7 @@ set -euo pipefail
 
 base="${1:-origin/main}"
 if [ "$base" = "origin/main" ]; then
-  git fetch --no-tags --depth=1 --quiet origin main
+  git fetch --no-tags --depth=1 --quiet origin +refs/heads/main:refs/remotes/origin/main
 fi
 
 changed=$(git diff --name-only --diff-filter=MDR "$base" -- supabase/migrations)
