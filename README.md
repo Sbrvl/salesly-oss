@@ -10,7 +10,7 @@ Practise the moments of a tech sales phone call, from the cold open to the close
 
 ![Answering a buyer on a tech sales call and watching the evidence-backed feedback arrive](docs/media/demo.gif)
 
-A guest picks what they sell, names their product and answers a buyer on a discovery call, from the landing page to graded feedback in about 43 seconds ([video](docs/media/demo.mp4)). Recorded with `make dev` and a local model through Ollama; the grading wait is sped up six times.
+A guest picks what they sell, names their product and answers a buyer on a discovery call, from the landing page to graded feedback in about 35 seconds ([video](docs/media/demo.mp4)). Recorded with `make dev` and a local model through Ollama; the grading wait is sped up six times.
 
 [Quickstart](#quickstart) · [How evaluation works](#how-evaluation-works) · [Architecture](docs/architecture.md) · [Deploy](docs/deploy.md) · [Contributing](CONTRIBUTING.md)
 
