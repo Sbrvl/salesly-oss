@@ -5,6 +5,7 @@ export type AttemptErrorKind =
   | 'profile'
   | 'archived'
   | 'round_conflict'
+  | 'round_abandoned'
   | 'rate_limit'
   | 'budget'
   | 'unavailable'
@@ -32,6 +33,11 @@ const errors: Record<AttemptErrorKind, Omit<AttemptError, 'kind'>> = {
   round_conflict: {
     title: 'Already answered in this round',
     message: 'Each moment in a round is graded once. Reload to go to the next moment.',
+  },
+  round_abandoned: {
+    title: 'Round ended: you started a new one',
+    message:
+      'Starting a round ends the one before it, so this moment takes no more answers. Your answer is kept on this device.',
   },
   rate_limit: {
     title: 'Daily limit reached',
@@ -99,7 +105,8 @@ export function errorForStatus(
     )
   }
   if (status === 409) {
-    return attemptError(body?.error === 'profile_incomplete' ? 'profile' : 'round_conflict')
+    if (body?.error === 'profile_incomplete') return attemptError('profile')
+    return attemptError(body?.error === 'round_abandoned' ? 'round_abandoned' : 'round_conflict')
   }
   if (status === 422) {
     if (body?.error === 'archived') return attemptError('archived')

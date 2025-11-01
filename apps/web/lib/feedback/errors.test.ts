@@ -17,6 +17,7 @@ describe('errorForStatus', () => {
   it.each([
     [409, { error: 'profile_incomplete' }, 'profile'],
     [409, { error: 'round_conflict' }, 'round_conflict'],
+    [409, { error: 'round_abandoned' }, 'round_abandoned'],
     [422, { error: 'archived' }, 'archived'],
   ] as const)('%i %o -> %s', (status, body, kind) => {
     expect(errorForStatus(status, body).kind).toBe(kind)

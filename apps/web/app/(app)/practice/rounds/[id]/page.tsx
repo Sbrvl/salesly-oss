@@ -1,9 +1,12 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { EmptyState } from '@/components/empty-state'
 import { NextMoment } from '@/components/practice/next-moment'
 import { PracticeWorkspace } from '@/components/practice/practice-workspace'
 import { RoundProgress } from '@/components/practice/round-progress'
 import { RoundSummary } from '@/components/practice/round-summary'
+import { Button } from '@/components/ui/button'
 import { getAccessToken } from '@/lib/auth'
 import { fetchCoachConfig } from '@/lib/coach'
 import { getAttempt } from '@/lib/data/attempts'
@@ -23,6 +26,22 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
   const { round, moments } = loaded
   const index = currentMoment(moments)
   if (index === null) return <RoundSummary moments={moments} next={await recommendNext()} />
+
+  if (round.abandoned_at) {
+    const answered = moments.filter((m) => m.attempt).length
+    return (
+      <EmptyState
+        mood="hmm"
+        title="Round ended: you started a new one"
+        description={`Starting a round ends the one before it. You answered ${answered} of ${moments.length} moments here; those scores stay in your history.`}
+        action={
+          <Button asChild>
+            <Link href="/practice/rounds/latest">Go to your new round</Link>
+          </Button>
+        }
+      />
+    )
+  }
 
   const moment = moments[index]!
   const [scenario, config, pending] = await Promise.all([

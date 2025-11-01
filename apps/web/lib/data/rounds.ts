@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/auth'
 import { criterionSchema } from '@/lib/feedback/events'
 import { momentDone, roundMoments, type GradedAttempt, type LiveAttempt } from '@/lib/rounds'
 
-const roundColumns = 'id, size, scenario_ids, created_at, completed_at'
+const roundColumns = 'id, size, scenario_ids, created_at, completed_at, abandoned_at'
 const gradedSchema = z.object({
   score: z.number(),
   criteria: z.array(criterionSchema.pick({ level: true })),
@@ -90,3 +90,36 @@ export async function listRounds() {
 }
 
 export type RoundListItem = Awaited<ReturnType<typeof listRounds>>[number]
+
+/** The user's one open round (neither complete nor abandoned), if any. */
+export async function getOpenRoundId(): Promise<string | null> {
+  const { supabase, userId } = await requireUser()
+  const { data, error } = await supabase
+    .from('practice_rounds')
+    .select('id')
+    .eq('user_id', userId)
+    .is('completed_at', null)
+    .is('abandoned_at', null)
+    .maybeSingle()
+  if (error) throw new Error(`Could not load the open round: ${error.message}`)
+  return data?.id ?? null
+}
+
+/** Round starts allowed in any rolling 24 hours (practice_rounds_draw in the database). */
+const ROUND_STARTS_PER_DAY = 20
+
+/** When the oldest of the last day's round starts drops out of the 24-hour window. */
+export async function roundStartsResetAt(): Promise<string | null> {
+  const { supabase, userId } = await requireUser()
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  const { data, error } = await supabase
+    .from('practice_rounds')
+    .select('created_at')
+    .eq('user_id', userId)
+    .gt('created_at', since)
+    .order('created_at', { ascending: false })
+    .range(ROUND_STARTS_PER_DAY - 1, ROUND_STARTS_PER_DAY - 1)
+    .maybeSingle()
+  if (error || !data) return null
+  return new Date(Date.parse(data.created_at) + 24 * 60 * 60 * 1000).toISOString()
+}

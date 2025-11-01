@@ -23,6 +23,16 @@ export function AttemptErrorNotice({
       </div>
     )
   }
+  if (error.kind === 'round_abandoned') {
+    return (
+      <div className="grid grid-cols-1 gap-2">
+        <ErrorState title={error.title} description={error.message} />
+        <Button asChild variant="secondary" size="sm" className="justify-self-start">
+          <Link href="/practice/rounds/latest">Go to your new round</Link>
+        </Button>
+      </div>
+    )
+  }
   if (error.kind === 'profile') {
     return (
       <div className="grid grid-cols-1 gap-2">

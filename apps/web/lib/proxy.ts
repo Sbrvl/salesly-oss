@@ -48,6 +48,7 @@ export type ProxyErrorCode =
   | 'profile_incomplete'
   | 'archived'
   | 'round_conflict'
+  | 'round_abandoned'
 
 export type ProxyError = { error: ProxyErrorCode; resets_at?: string }
 
@@ -80,7 +81,8 @@ export function coachError(
     case 415:
       return fail('unsupported_media')
     case 409:
-      return fail(/profile/i.test(detail) ? 'profile_incomplete' : 'round_conflict')
+      if (/profile/i.test(detail)) return fail('profile_incomplete')
+      return fail(/abandoned/i.test(detail) ? 'round_abandoned' : 'round_conflict')
     case 422:
       if (/archived/i.test(detail)) return fail('archived')
       return fail(/\bwords?\b/i.test(detail) ? 'too_short' : 'invalid')

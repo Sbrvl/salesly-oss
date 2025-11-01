@@ -85,6 +85,9 @@ describe('coachError', () => {
     expect(coachError(409, { detail: 'already answered in this round' }, 'attempt').body).toEqual({
       error: 'round_conflict',
     })
+    expect(coachError(409, { detail: 'round is abandoned' }, 'attempt').body).toEqual({
+      error: 'round_abandoned',
+    })
     expect(coachError(422, { detail: 'scenario is archived' }, 'attempt').body).toEqual({
       error: 'archived',
     })
