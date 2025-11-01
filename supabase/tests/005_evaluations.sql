@@ -1,5 +1,5 @@
 begin;
-select plan(5);
+select plan(6);
 
 select tests.create_user('alice');
 select tests.create_user('bob');
@@ -12,6 +12,13 @@ select results_eq(
   'select attempt_id, score from public.evaluations',
   $$ values (current_setting('tests.alice_attempt')::uuid, 70::smallint) $$,
   'a user reads only evaluations of their own attempts'
+);
+
+select throws_ok(
+  'select trace_id, cost_usd, input_tokens, output_tokens, latency_ms from public.evaluations',
+  '42501',
+  null,
+  'users cannot read grading telemetry'
 );
 
 select throws_ok(

@@ -42,12 +42,14 @@ as $$
   select set_config('request.jwt.claims', '{"role": "anon"}', true);
 $$;
 
-create or replace function tests.authenticate_as_coach()
+-- Acts as the coach service; with a name, scoped to that user as the coach does per transaction.
+create or replace function tests.authenticate_as_coach(name text default null)
 returns void
 language sql
 as $$
   select set_config('role', 'salesly_coach', true);
   select set_config('request.jwt.claims', '', true);
+  select set_config('app.user_id', coalesce(tests.uid(name)::text, ''), true);
 $$;
 
 -- Creates an attempt on a seeded scenario, with an evaluation when a score is given.

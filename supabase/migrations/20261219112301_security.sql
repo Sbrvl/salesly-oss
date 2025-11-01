@@ -29,7 +29,10 @@ using (id = (select auth.uid()))
 with check (id = (select auth.uid()));
 
 -- Anonymous Supabase sign-ins also have the authenticated role, so a first rep needs no account.
-grant select on public.scenarios to authenticated;
+-- The rubric is readable on purpose: it is what the answer is graded on. The reference answer is
+-- not, so it cannot be pasted back as an answer; see get_reference_answer below.
+grant select (id, slug, kind, title, topic, skill, difficulty, situation, prompt, rubric, rubric_version, created_at)
+on public.scenarios to authenticated;
 
 create policy "signed-in users read scenarios" on public.scenarios
 for select to authenticated
@@ -41,7 +44,9 @@ create policy "users read their own attempts" on public.attempts
 for select to authenticated
 using (user_id = (select auth.uid()));
 
-grant select on public.evaluations to authenticated;
+-- Cost, tokens, latency and the trace id are internal telemetry.
+grant select (attempt_id, score, criteria, red_flags, follow_ups, summary, model, prompt_version, rubric_version, created_at)
+on public.evaluations to authenticated;
 
 create policy "users read evaluations of their own attempts" on public.evaluations
 for select to authenticated
@@ -100,23 +105,48 @@ for select to salesly_coach using (true);
 create policy "coach stores scenario embeddings" on public.scenarios
 for update to salesly_coach using (true) with check (true);
 
-create policy "coach reads attempts" on public.attempts
-for select to salesly_coach using (true);
+-- Contract: the coach starts every transaction with
+--   select set_config('app.user_id', '<verified token sub>', true);
+-- and every coach policy on user data only matches that user's rows. Without the setting the
+-- coach sees and writes nothing, so a query that forgets its user filter cannot leak another
+-- user's answers. This guards against coach bugs, not against a compromised coach.
 
-create policy "coach records attempts" on public.attempts
-for insert to salesly_coach with check (true);
+create policy "coach reads the current user's attempts" on public.attempts
+for select to salesly_coach
+using (user_id = nullif((select current_setting('app.user_id', true)), '')::uuid);
 
-create policy "coach updates attempt status and embedding" on public.attempts
-for update to salesly_coach using (true) with check (true);
+create policy "coach records attempts for the current user" on public.attempts
+for insert to salesly_coach
+with check (user_id = nullif((select current_setting('app.user_id', true)), '')::uuid);
 
-create policy "coach reads evaluations" on public.evaluations
-for select to salesly_coach using (true);
+create policy "coach updates the current user's attempts" on public.attempts
+for update to salesly_coach
+using (user_id = nullif((select current_setting('app.user_id', true)), '')::uuid)
+with check (user_id = nullif((select current_setting('app.user_id', true)), '')::uuid);
 
-create policy "coach records evaluations" on public.evaluations
-for insert to salesly_coach with check (true);
+create policy "coach reads the current user's evaluations" on public.evaluations
+for select to salesly_coach
+using (
+  exists (
+    select 1 from public.attempts a
+    where a.id = evaluations.attempt_id
+      and a.user_id = nullif((select current_setting('app.user_id', true)), '')::uuid
+  )
+);
 
-create policy "coach reads profiles" on public.profiles
-for select to salesly_coach using (true);
+create policy "coach records evaluations for the current user" on public.evaluations
+for insert to salesly_coach
+with check (
+  exists (
+    select 1 from public.attempts a
+    where a.id = evaluations.attempt_id
+      and a.user_id = nullif((select current_setting('app.user_id', true)), '')::uuid
+  )
+);
+
+create policy "coach reads the current user's profile" on public.profiles
+for select to salesly_coach
+using (id = nullif((select current_setting('app.user_id', true)), '')::uuid);
 
 -- Account deletion
 
@@ -131,3 +161,25 @@ $$;
 
 revoke execute on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- Reference answers
+
+-- The reference answer is shown only once the user has an evaluated attempt on the scenario.
+create function public.get_reference_answer(p_scenario_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select s.reference_answer
+  from public.scenarios s
+  where s.id = p_scenario_id
+    and exists (
+      select 1 from public.attempts a
+      where a.scenario_id = s.id and a.user_id = auth.uid() and a.status = 'evaluated'
+    );
+$$;
+
+revoke execute on function public.get_reference_answer(uuid) from public, anon;
+grant execute on function public.get_reference_answer(uuid) to authenticated;

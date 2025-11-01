@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(10);
 
 select tests.create_user('alice');
 select tests.authenticate_as('alice');
@@ -16,6 +16,20 @@ select throws_ok(
   '42501',
   null,
   'users cannot insert scenarios'
+);
+
+select throws_ok(
+  'select reference_answer from public.scenarios',
+  '42501',
+  null,
+  'users cannot read reference answers before answering'
+);
+
+select throws_ok(
+  'select embedding from public.scenarios',
+  '42501',
+  null,
+  'users cannot read scenario embeddings'
 );
 
 select throws_ok(
@@ -48,7 +62,23 @@ select throws_ok(
      values ('no-criteria', 'sales', 't', 't', 's', 1, 's', 'p', '{"criteria": [], "red_flags": []}', 'r') $$,
   '23514',
   null,
-  'a rubric must have criteria and red flags arrays'
+  'a rubric must have a non-empty criteria array'
+);
+
+select throws_ok(
+  $$ insert into public.scenarios (slug, kind, title, topic, skill, difficulty, situation, prompt, rubric, reference_answer)
+     values ('no-red-flags', 'sales', 't', 't', 's', 1, 's', 'p', '{"criteria": [{}]}', 'r') $$,
+  '23514',
+  null,
+  'a rubric must have a red flags array'
+);
+
+select throws_ok(
+  $$ insert into public.scenarios (slug, kind, title, topic, skill, difficulty, situation, prompt, rubric, reference_answer)
+     values ('scalar-rubric', 'sales', 't', 't', 's', 1, 's', 'p', '5', 'r') $$,
+  '23514',
+  null,
+  'a rubric cannot be a scalar'
 );
 
 select * from finish();

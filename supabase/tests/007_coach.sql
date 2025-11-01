@@ -1,24 +1,82 @@
 begin;
-select plan(16);
+select plan(29);
 
 select tests.create_user('alice');
+select tests.create_user('bob');
 update public.profiles set role_title = 'Account executive', context = 'Sells payroll software' where id = tests.uid('alice');
+select set_config('tests.alice_attempt', tests.create_attempt(tests.uid('alice'), 40::smallint)::text, true);
+select set_config('tests.bob_attempt', tests.create_attempt(tests.uid('bob'), 50::smallint)::text, true);
 insert into public.evaluation_feedback (attempt_id, user_id, agrees)
-values (tests.create_attempt(tests.uid('alice'), 40::smallint), tests.uid('alice'), false);
+values (current_setting('tests.alice_attempt')::uuid, tests.uid('alice'), false);
 
+-- Without app.user_id the coach sees scenarios but no user data.
 select tests.authenticate_as_coach();
+
+select is((select count(*)::integer from public.scenarios), 83, 'the coach reads scenarios without a user');
+select is_empty('select id from public.attempts', 'without a user the coach sees no attempts');
+select is_empty('select attempt_id from public.evaluations', 'without a user the coach sees no evaluations');
+select is_empty('select id from public.profiles', 'without a user the coach sees no profiles');
+select throws_ok(
+  $$ insert into public.attempts (user_id, scenario_id, mode, prompt, answer)
+     select tests.uid('alice'), id, 'text', prompt, 'An answer.' from public.scenarios limit 1 $$,
+  '42501',
+  null,
+  'without a user the coach cannot record attempts'
+);
+
+select tests.authenticate_as_coach('alice');
+
+select results_eq(
+  'select user_id from public.attempts',
+  $$ values (tests.uid('alice')) $$,
+  'the coach sees only the current user''s attempts'
+);
+
+select results_eq(
+  'select score from public.evaluations',
+  $$ values (40::smallint) $$,
+  'the coach sees only the current user''s evaluations'
+);
+
+select results_eq(
+  'select focus::text, role_title, context from public.profiles',
+  $$ values ('sales', 'Account executive', 'Sells payroll software') $$,
+  'the coach reads the current user''s profile fields that ground feedback'
+);
 
 select lives_ok(
   $$ insert into public.attempts (user_id, scenario_id, mode, prompt, answer)
      select tests.uid('alice'), id, 'voice', prompt, 'A transcribed answer.'
      from public.scenarios where slug = 'interview-greatest-strength' $$,
-  'the coach records an attempt'
+  'the coach records an attempt for the current user'
+);
+
+select throws_ok(
+  $$ insert into public.attempts (user_id, scenario_id, mode, prompt, answer)
+     select tests.uid('bob'), id, 'text', prompt, 'An answer.' from public.scenarios limit 1 $$,
+  '42501',
+  null,
+  'the coach cannot record an attempt for another user'
 );
 
 select lives_ok(
   $$ update public.attempts set status = 'evaluated', embedding = array_fill(0.1::real, array[384])::extensions.vector
      where answer = 'A transcribed answer.' $$,
   'the coach updates status and embedding'
+);
+
+select results_eq(
+  $$ with updated as (update public.attempts set status = 'failed' where user_id = tests.uid('bob') returning 1)
+     select count(*)::integer from updated $$,
+  $$ values (0) $$,
+  'the coach cannot update another user''s attempts'
+);
+
+select throws_ok(
+  $$ update public.attempts set user_id = tests.uid('bob') $$,
+  '42501',
+  null,
+  'the coach cannot move an attempt to another user'
 );
 
 select throws_ok(
@@ -32,7 +90,15 @@ select lives_ok(
   $$ insert into public.evaluations (attempt_id, score, criteria, red_flags, follow_ups, summary, model, prompt_version, rubric_version)
      select id, 72, '[]', '[]', '[]', 'Solid.', 'test-model', 'v1', 1
      from public.attempts where answer = 'A transcribed answer.' $$,
-  'the coach records an evaluation'
+  'the coach records an evaluation for the current user'
+);
+
+select throws_ok(
+  $$ insert into public.evaluations (attempt_id, score, criteria, red_flags, follow_ups, summary, model, prompt_version, rubric_version)
+     values (current_setting('tests.bob_attempt')::uuid, 90, '[]', '[]', '[]', 'Forged.', 'test-model', 'v1', 1) $$,
+  '42501',
+  null,
+  'the coach cannot record an evaluation for another user''s attempt'
 );
 
 select throws_ok(
@@ -56,17 +122,25 @@ select throws_ok(
   'the coach cannot delete attempts'
 );
 
-select results_eq(
-  'select focus::text, role_title, context from public.profiles',
-  $$ values ('sales', 'Account executive', 'Sells payroll software') $$,
-  'the coach reads the profile fields that ground feedback'
-);
-
 select throws_ok(
   'select display_name from public.profiles',
   '42501',
   null,
   'the coach cannot read display names'
+);
+
+select throws_ok(
+  $$ update public.profiles set role_title = 'Changed' $$,
+  '42501',
+  null,
+  'the coach cannot update profiles'
+);
+
+select throws_ok(
+  'select * from public.skill_progress',
+  '42501',
+  null,
+  'the coach cannot read progress'
 );
 
 select throws_ok(
