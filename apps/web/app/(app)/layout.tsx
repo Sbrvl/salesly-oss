@@ -1,0 +1,26 @@
+import { cookies } from 'next/headers'
+import { AppShell } from '@/components/shell/app-shell'
+import { requireUser } from '@/lib/auth'
+import { getProfile } from '@/lib/data/profile'
+import { listScenarios } from '@/lib/data/scenarios'
+import { sidebarCookie } from '@/lib/navigation'
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const { email, isAnonymous } = await requireUser()
+  const [profile, scenarios, cookieStore] = await Promise.all([
+    getProfile(),
+    // Scenario search in the command menu is optional; the practice page reports a real failure.
+    listScenarios().catch(() => []),
+    cookies(),
+  ])
+
+  return (
+    <AppShell
+      user={{ name: profile?.display_name ?? null, email, isAnonymous }}
+      scenarios={scenarios.map(({ slug, title }) => ({ slug, title }))}
+      defaultCollapsed={cookieStore.get(sidebarCookie)?.value === '1'}
+    >
+      {children}
+    </AppShell>
+  )
+}

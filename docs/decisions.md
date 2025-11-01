@@ -318,3 +318,17 @@ Each entry records the context, the options, the panel views that weighed in, th
 **Decision.** Users can only read their own attempts and evaluations, update whitelisted profile columns, and give feedback on their own evaluations. A `salesly_coach` role (no login in migrations, no RLS bypass) is the only writer of attempts and evaluations, with column-level grants and its own policies. Every coach policy on user data is scoped to the user the coach names per transaction (`app.user_id`), so a coach query missing its user filter returns nothing instead of another user's answers. Reference answers and grading telemetry are not readable by users; `get_reference_answer()` reveals a reference answer only after an evaluated attempt on that scenario. A composite foreign key keeps retry chains within one user and one scenario, and `delete_my_account()` cascades every user row away. Snapshot tests pin every grant, policy and executable function. pgTAP tests in CI prove each rule and fail if a table ever lacks RLS or a policy.
 
 **Consequences.** Every answer goes through the coach, even when grading fails (status `failed`). The coach's password is set per environment; the local one lives in `supabase/seed.sql`. Scenario data is generated into an upsert migration from `supabase/data`; once applied to a hosted project, data changes go into a new migration.
+
+## D18. Web foundation: server-first data, one accent, no animation library
+
+**Context.** PR 7 replaces the prototype UI with the base that the practice workspace and the landing page build on.
+
+**Options considered.**
+
+- Client-side data fetching with a browser Supabase client, or server components and server actions on the user's RLS-scoped client
+- shadcn defaults, or a token set from the design research (OKLCH, one clay accent)
+- `motion` for transitions now, or CSS transitions until an interaction needs more
+
+**Decision.** Pages read on the server through `lib/data`, every function calls `requireUser()`, and mutations are zod-validated server actions; no browser Supabase client ships yet. Tokens follow research_design: warm neutrals, one clay accent used only for primary actions, the active nav item and evidence, Geist, a closed type scale. Motion stays in CSS (tw-animate-css) with reduced-motion handling; `motion` is added by the PR that needs a gesture or layout animation.
+
+**Consequences.** No user data reaches the client bundle beyond what a page renders, and there is one place to audit reads. The practice workspace (PR 8) adds the browser client only if it needs realtime.

@@ -105,9 +105,8 @@ after an independent review whose comments are answered on the PR.
 
 ### Lint ratchet
 
-The prototype is replaced in PRs 7 to 9. Until then its paths are listed in
-`apps/web/eslint.config.mjs` and `.prettierignore`. Each PR that rewrites a path removes it, and
-the list must be empty before the repository is made public.
+PR 7 deleted the whole prototype at once, so the ratchet list and its mechanism are gone: every
+path in `apps/web` is linted and formatted.
 
 ## Out of scope for now
 

@@ -1,66 +1,33 @@
-"use client";
+import Link from 'next/link'
+import { Wordmark } from '@/components/logo'
+import { Button } from '@/components/ui/button'
 
-import { useUser } from "@auth0/nextjs-auth0/client";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { LandingPage } from "@/components/pages/landing-page";
-
-export default function Home() {
-  const { user, isLoading } = useUser();
-  const router = useRouter();
-  const [isCheckingOnboarding, setIsCheckingOnboarding] = useState(false);
-
-  useEffect(() => {
-    if (isLoading) return;
-    
-    // IF LOGGED IN: Check Database and Redirect
-    if (user) {
-      setIsCheckingOnboarding(true);
-      fetch('/api/auth/sync')
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.onboardingComplete === true) {
-            router.push('/dashboard');
-          } else {
-            router.push('/onboarding');
-          }
-        })
-        .catch((err) => {
-          console.error('Error checking onboarding status:', err);
-          // Default to onboarding if check fails
-          router.push('/onboarding');
-        })
-        .finally(() => {
-          setIsCheckingOnboarding(false);
-        });
-    }
-  }, [user, isLoading, router]);
-
-  // Show loader while Auth0 is loading OR while we're checking database after login
-  if (isLoading || (user && isCheckingOnboarding)) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-zinc-950 text-white">
-        Loading...
-      </div>
-    );
-  }
-
-  // IF NOT LOGGED IN: Show Landing Page
-  if (!user) {
-    return (
-      <main className="dark min-h-screen w-full">
-        <LandingPage 
-          onGetStarted={() => window.location.href = "/auth/login"} 
-          onSignIn={() => window.location.href = "/auth/login"} 
-        />
-      </main>
-    );
-  }
-
-  // If logged in but redirect hasn't happened yet, show loader
+export default function HomePage() {
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950 text-white">
-      Loading...
+    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-6">
+      <header className="flex h-14 items-center justify-between">
+        <Wordmark />
+        <Button asChild variant="ghost">
+          <Link href="/login">Sign in</Link>
+        </Button>
+      </header>
+      <main className="flex flex-1 flex-col justify-center gap-6 pb-32">
+        <h1 className="text-display text-fg max-w-[18ch]">
+          Practise the hard conversations before they happen.
+        </h1>
+        <p className="text-body text-muted max-w-[56ch]">
+          Answer a sales objection or an interview question by text or voice. Every score comes with
+          the words from your answer that earned it, and a follow-up to try next.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild size="lg">
+            <Link href="/login">Try a rep, no account needed</Link>
+          </Button>
+          <Button asChild size="lg" variant="secondary">
+            <Link href="/practice">Open the library</Link>
+          </Button>
+        </div>
+      </main>
     </div>
-  );
+  )
 }
