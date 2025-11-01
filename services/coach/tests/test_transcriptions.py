@@ -170,6 +170,8 @@ async def test_over_the_daily_quota_is_429_without_calling_the_provider(
     repository.transcriptions.extend([user_id] * settings.daily_transcription_limit)
     response = await transcribe(client, tokens, user_id)
     assert response.status_code == 429
+    assert response.json()["resets_at"] == repository.limit_resets_at.isoformat()
+    assert int(response.headers["Retry-After"]) > 0
     assert stt.uploads == []
     assert (await transcribe(client, tokens, uuid4())).status_code == 200  # others unaffected
 

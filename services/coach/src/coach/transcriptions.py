@@ -10,7 +10,7 @@ from pydantic import BaseModel, ValidationError
 from starlette.datastructures import UploadFile
 from starlette.types import Message
 
-from coach.api import CurrentUser, Services, ServicesDep
+from coach.api import CurrentUser, LimitReachedError, Services, ServicesDep
 from coach.audio import MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, AudioFormat, detect_format
 from coach.speech import DeliveryMetrics, Word, delivery_metrics
 from coach.stt import Transcriber, TranscriptionError
@@ -111,10 +111,9 @@ async def _transcribe(
     audio_format = _audio_format(audio)
     limit = services.settings.daily_transcription_limit
     # Reserved before the paid call and kept if the provider fails, so retries cannot run free.
-    if not await services.repository.reserve_transcription(user_id, limit):
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS, f"daily limit of {limit} transcriptions reached"
-        )
+    resets_at = await services.repository.reserve_transcription(user_id, limit)
+    if resets_at is not None:
+        raise LimitReachedError(f"daily limit of {limit} transcriptions reached", resets_at)
     try:
         transcript = await transcriber.transcribe(audio, audio_format)
     except TranscriptionError as error:

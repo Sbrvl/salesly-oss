@@ -78,11 +78,11 @@ class FakeRepository:
         self.attempts[attempt_id] = StoredAttempt(attempt)
         return attempt_id
 
-    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> bool:
+    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> datetime | None:
         if self.transcriptions.count(user_id) >= daily_limit:
-            return False
+            return self.limit_resets_at
         self.transcriptions.append(user_id)
-        return True
+        return None
 
     async def attempt_limit_resets_at(self, user_id: UUID) -> datetime:
         return self.limit_resets_at

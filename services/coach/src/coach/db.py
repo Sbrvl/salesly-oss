@@ -58,7 +58,7 @@ _RECENT_ATTEMPTS = (
     "select count(*) from attempts where user_id = %s and created_at > now() - interval '24 hours'"
 )
 _RECENT_TRANSCRIPTIONS = """
-select count(*) from usage_events
+select count(*), min(created_at) + interval '24 hours' from usage_events
 where user_id = %s and kind = 'transcription' and created_at > now() - interval '24 hours'
 """
 _INSERT_TRANSCRIPTION = "insert into usage_events (user_id, kind) values (%s, 'transcription')"
@@ -121,8 +121,8 @@ class AttemptRepository(Protocol):
         """Insert a pending attempt, or return None when the user is at the daily limit."""
         ...
 
-    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> bool:
-        """Record a transcription, or return False when the user is at the daily limit."""
+    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> datetime | None:
+        """Record a transcription; at the daily limit, return when the oldest one leaves it."""
         ...
 
     async def attempt_limit_resets_at(self, user_id: UUID) -> datetime:
@@ -207,14 +207,17 @@ class PostgresRepository:
             raise RuntimeError("insert into attempts returned no id")
         return UUID(str(inserted[0]))
 
-    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> bool:
+    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> datetime | None:
         async with self._as_user(user_id) as conn:
             await conn.execute(_LOCK_USER, (user_id,))
-            counted = await (await conn.execute(_RECENT_TRANSCRIPTIONS, (user_id,))).fetchone()
-            if counted is None or counted[0] >= daily_limit:
-                return False
+            row = await (await conn.execute(_RECENT_TRANSCRIPTIONS, (user_id,))).fetchone()
+            if row is None:
+                return datetime.now(UTC)
+            count, resets_at = row
+            if count >= daily_limit:
+                return resets_at or datetime.now(UTC)
             await conn.execute(_INSERT_TRANSCRIPTION, (user_id,))
-        return True
+        return None
 
     async def attempt_limit_resets_at(self, user_id: UUID) -> datetime:
         async with self._as_user(user_id) as conn:
