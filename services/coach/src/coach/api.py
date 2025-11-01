@@ -110,8 +110,11 @@ async def admit_attempt(
     if scenario is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="unknown scenario")
     parent = body.parent_attempt_id
-    if parent is not None and not await repository.owns_attempt(user.id, parent):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="parent attempt is not yours")
+    if parent is not None and not await repository.is_valid_parent(user.id, parent, scenario.id):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="parent attempt is not yours or belongs to another scenario",
+        )
     question = body.prompt or scenario.prompt
     new_attempt = NewAttempt(
         user_id=user.id,
@@ -127,7 +130,9 @@ async def admit_attempt(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail="daily attempt limit reached")
     _log.info("attempt_admitted", attempt_id=str(attempt_id), scenario_id=str(scenario.id))
     user_text = UserText(question=question, answer=body.answer, profile=profile)
-    return AdmittedAttempt(attempt_id=attempt_id, scenario=scenario, user_text=user_text)
+    return AdmittedAttempt(
+        attempt_id=attempt_id, user_id=user.id, scenario=scenario, user_text=user_text
+    )
 
 
 @router.get("/healthz")

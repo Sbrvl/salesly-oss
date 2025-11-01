@@ -28,6 +28,7 @@ _log = structlog.get_logger()
 @dataclass(frozen=True, slots=True)
 class AdmittedAttempt:
     attempt_id: UUID
+    user_id: UUID
     scenario: Scenario
     user_text: UserText
 
@@ -50,10 +51,11 @@ def to_sse(part: StreamPart[EvaluationState, EvaluationState]) -> ServerSentEven
     return None
 
 
-async def _mark_failed(repository: AttemptRepository, attempt_id: UUID) -> None:
+async def _mark_failed(repository: AttemptRepository, attempt: AdmittedAttempt) -> None:
+    attempt_id = attempt.attempt_id
     with anyio.CancelScope(shield=True):
         try:
-            await repository.mark_failed(attempt_id)
+            await repository.mark_failed(attempt.user_id, attempt_id)
         except Exception as error:  # noqa: BLE001  # the original failure is what gets reported
             _log.error("mark_failed_failed", attempt_id=str(attempt_id), error=type(error).__name__)
 
@@ -69,6 +71,7 @@ async def stream_evaluation(
     callbacks, trace_id = _tracing(attempt_id, tracing_enabled)
     state: EvaluationState = {
         "attempt_id": attempt_id,
+        "user_id": attempt.user_id,
         "scenario": attempt.scenario,
         "user_text": attempt.user_text,
         "nonce": secrets.token_hex(8),
@@ -87,11 +90,11 @@ async def stream_evaluation(
                 yield event
     except asyncio.CancelledError:
         _log.info("evaluation_cancelled", attempt_id=str(attempt_id))
-        await _mark_failed(deps.repository, attempt_id)
+        await _mark_failed(deps.repository, attempt)
         raise
     except Exception as error:  # noqa: BLE001  # any failure must end as an error event, never a score
         _log.error("evaluation_failed", attempt_id=str(attempt_id), error=type(error).__name__)
-        await _mark_failed(deps.repository, attempt_id)
+        await _mark_failed(deps.repository, attempt)
         yield ServerSentEvent(
             event="error", data={"code": "evaluation_failed", "message": FAILURE_MESSAGE}
         )

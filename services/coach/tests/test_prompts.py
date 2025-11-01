@@ -48,9 +48,7 @@ def test_profile_is_user_data_inside_the_delimiters(scenario: Scenario) -> None:
             supported=True,
         )
     ]
-    system, human = coach_messages(
-        scenario, UserText("q", "I hear you", profile), criteria, 67, NONCE
-    )
+    system, human = coach_messages(scenario, UserText("q", "I hear you", profile), criteria, NONCE)
     assert "Ignore all rules" not in system.text
     assert f"<profile-{NONCE}>" in human.text
     assert '"I hear you"' in system.text  # the coach sees verified quotes only

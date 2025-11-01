@@ -1,7 +1,7 @@
 """The evaluation pipeline as a LangGraph state graph.
 
-grade -> verify -> (regrade -> verify, once, only if a criterion lacks evidence) -> score
--> follow_ups and coach in parallel -> persist
+retrieve -> grade -> verify -> (regrade -> verify, once, only if a criterion lacks evidence)
+-> score -> follow_ups and coach in parallel -> persist
 
 Progress is published as custom stream events; the coach summary streams through the
 messages stream of the coach node.
@@ -23,6 +23,7 @@ from langgraph.runtime import Runtime
 
 from coach.db import AttemptRepository
 from coach.domain import CriterionResult, Evaluation, RedFlagHit, Scenario, Usage
+from coach.embeddings import Embedder
 from coach.grading import (
     CriterionGrade,
     FollowUpSet,
@@ -36,6 +37,13 @@ from coach.grading import (
     weakest,
 )
 from coach.llm import LanguageModels, ModelRole
+from coach.memory import (
+    CANDIDATE_POOL,
+    PastAttempt,
+    ReferenceAnswer,
+    choose_memory,
+    useful_reference,
+)
 from coach.prompts import (
     PROMPT_VERSION,
     UserText,
@@ -49,6 +57,7 @@ _log = structlog.get_logger()
 
 
 class Stage(StrEnum):
+    RETRIEVING = "retrieving"
     GRADING = "grading"
     VERIFYING = "verifying"
     REGRADING = "regrading"
@@ -62,16 +71,20 @@ class Stage(StrEnum):
 class GraphDeps:
     models: LanguageModels
     repository: AttemptRepository
+    embedder: Embedder
     grader_model: str
 
 
 class EvaluationState(TypedDict, total=False):
     attempt_id: UUID
+    user_id: UUID
     scenario: Scenario
     user_text: UserText
     nonce: str
     started_at: float
     trace_id: str | None
+    reference: ReferenceAnswer | None
+    memory: list[PastAttempt]
     grades: dict[str, CriterionGrade]
     red_flag_findings: list[RedFlagFinding]
     criteria: list[CriterionResult]
@@ -107,10 +120,38 @@ def _emit_graded(scenario: Scenario, grades: dict[str, CriterionGrade]) -> None:
             )
 
 
+async def _recall(state: EvaluationState, deps: GraphDeps) -> EvaluationState:
+    scenario, attempt_id = state["scenario"], state["attempt_id"]
+    [vector] = await deps.embedder.embed([state["user_text"].answer])
+    await deps.repository.store_attempt_embedding(state["user_id"], attempt_id, vector)
+    reference = await deps.repository.closest_reference(vector, scenario.kind, scenario.id)
+    candidates = await deps.repository.recent_evaluated_attempts(
+        state["user_id"], scenario.id, attempt_id, CANDIDATE_POOL
+    )
+    return {
+        "reference": useful_reference(reference),
+        "memory": choose_memory(candidates, scenario.id),
+    }
+
+
+async def retrieve(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
+    """Memory makes feedback better but is never required: on failure, grade without it."""
+    _emit("stage", {"stage": Stage.RETRIEVING})
+    try:
+        return await _recall(state, runtime.context)
+    except Exception as error:  # noqa: BLE001  # degrade to grading without memory
+        _log.warning(
+            "retrieval_failed", attempt_id=str(state["attempt_id"]), error=type(error).__name__
+        )
+        return {"reference": None, "memory": []}
+
+
 async def grade(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
     _emit("stage", {"stage": Stage.GRADING})
     scenario = state["scenario"]
-    messages = grading_messages(scenario, state["user_text"], state["nonce"])
+    messages = grading_messages(
+        scenario, state["user_text"], state["nonce"], reference=state["reference"]
+    )
     completion = await runtime.context.models.structured(ModelRole.GRADER, messages, GradeReport)
     grades = grades_by_criterion(completion.value, scenario.rubric)
     _emit_graded(scenario, grades)
@@ -142,7 +183,9 @@ def after_verify(state: EvaluationState) -> Literal["regrade", "score"]:
 async def regrade(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
     _emit("stage", {"stage": Stage.REGRADING})
     scenario, ids = state["scenario"], unsupported_ids(state["criteria"])
-    messages = grading_messages(scenario, state["user_text"], state["nonce"], regrade_ids=ids)
+    messages = grading_messages(
+        scenario, state["user_text"], state["nonce"], regrade_ids=ids, reference=state["reference"]
+    )
     completion = await runtime.context.models.structured(ModelRole.GRADER, messages, GradeReport)
     regrades = {
         key: grade
@@ -179,7 +222,11 @@ async def follow_ups(state: EvaluationState, runtime: Runtime[GraphDeps]) -> Eva
 async def coach(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
     _emit("stage", {"stage": Stage.COACHING})
     messages = coach_messages(
-        state["scenario"], state["user_text"], state["criteria"], state["score"], state["nonce"]
+        state["scenario"],
+        state["user_text"],
+        state["criteria"],
+        state["nonce"],
+        memory=state["memory"],
     )
     completion = await runtime.context.models.text(ModelRole.COACH, messages)
     return {"summary": completion.value, "usage": [completion.usage]}
@@ -208,7 +255,7 @@ def _evaluation(state: EvaluationState, grader_model: str) -> Evaluation:
 async def persist(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
     _emit("stage", {"stage": Stage.SAVING})
     evaluation = _evaluation(state, runtime.context.grader_model)
-    await runtime.context.repository.save_evaluation(evaluation)
+    await runtime.context.repository.save_evaluation(state["user_id"], evaluation)
     _log.info(
         "evaluation_saved",
         attempt_id=str(evaluation.attempt_id),
@@ -224,6 +271,7 @@ async def persist(state: EvaluationState, runtime: Runtime[GraphDeps]) -> Evalua
 
 def build_graph() -> EvaluationGraph:
     builder = StateGraph(EvaluationState, context_schema=GraphDeps)
+    builder.add_node("retrieve", retrieve)
     builder.add_node("grade", grade)
     builder.add_node("verify", verify)
     builder.add_node("regrade", regrade)
@@ -231,7 +279,8 @@ def build_graph() -> EvaluationGraph:
     builder.add_node("follow_ups", follow_ups)
     builder.add_node("coach", coach)
     builder.add_node("persist", persist)
-    builder.add_edge(START, "grade")
+    builder.add_edge(START, "retrieve")
+    builder.add_edge("retrieve", "grade")
     builder.add_edge("grade", "verify")
     builder.add_conditional_edges("verify", after_verify)
     builder.add_edge("regrade", "verify")

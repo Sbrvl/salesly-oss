@@ -14,7 +14,7 @@ from coach.graph import GraphDeps, build_graph
 from coach.llm import ModelOutputError
 from coach.main import create_app
 from tests.conftest import ANSWER, ModelsFactory
-from tests.fakes import FakeRepository, ScriptedModels, text_attempt
+from tests.fakes import FakeRepository, HashingEmbedder, ScriptedModels, text_attempt
 from tests.tokens import ISSUER, TokenFactory
 
 
@@ -42,7 +42,12 @@ async def client(
         repository=repository,
         verifier=TokenVerifier(issuer=ISSUER, audience="authenticated", key_set=tokens.key_set),
         graph=build_graph(),
-        graph_deps=GraphDeps(models=models, repository=repository, grader_model="grader/model"),
+        graph_deps=GraphDeps(
+            models=models,
+            repository=repository,
+            embedder=HashingEmbedder(),
+            grader_model="grader/model",
+        ),
     )
     transport = httpx.ASGITransport(app=create_app(settings, services))
     async with httpx.AsyncClient(transport=transport, base_url="http://coach") as http:
@@ -136,7 +141,7 @@ async def test_unknown_scenario_is_404(
     assert response.status_code == 404
 
 
-async def test_parent_attempt_must_belong_to_the_user(
+async def test_parent_attempt_must_be_the_users_own_on_the_same_scenario(
     client: httpx.AsyncClient,
     tokens: TokenFactory,
     user_id: UUID,
@@ -151,6 +156,11 @@ async def test_parent_attempt_must_belong_to_the_user(
     assert (await client.post("/v1/attempts", json=forbidden, headers=headers)).status_code == 403
     retry = body(scenario, parent_attempt_id=str(own), prompt="What are you comparing us to?")
     assert (await client.post("/v1/attempts", json=retry, headers=headers)).status_code == 200
+
+    elsewhere = await repository.create_attempt(text_attempt(user_id, uuid4()), daily_limit=5)
+    other_scenario = body(scenario, parent_attempt_id=str(elsewhere))
+    response = await client.post("/v1/attempts", json=other_scenario, headers=headers)
+    assert response.status_code == 403
 
 
 @pytest.mark.parametrize(

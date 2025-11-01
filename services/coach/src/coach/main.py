@@ -6,17 +6,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from langfuse import Langfuse
-from psycopg_pool import AsyncConnectionPool
 
 from coach.api import Services, router
 from coach.auth import TokenVerifier
 from coach.config import Settings, load_settings
-from coach.db import PostgresRepository
+from coach.db import PostgresRepository, open_pool
+from coach.embeddings import FastEmbedder
 from coach.graph import GraphDeps, build_graph
 from coach.llm import OpenRouterModels
 from coach.logs import RequestIdMiddleware, configure_logging
-
-POOL_OPEN_TIMEOUT_SECONDS = 10
 
 
 def _langfuse(settings: Settings) -> Langfuse | None:
@@ -31,32 +29,27 @@ def _langfuse(settings: Settings) -> Langfuse | None:
 
 @asynccontextmanager
 async def production_services(settings: Settings) -> AsyncIterator[Services]:
-    pool = AsyncConnectionPool(
-        settings.database_url.get_secret_value(),
-        open=False,
-        min_size=1,
-        max_size=10,
-        # prepare_threshold None keeps the pool usable behind a transaction-mode pooler.
-        kwargs={"autocommit": True, "prepare_threshold": None},
-    )
-    await pool.open(wait=True, timeout=POOL_OPEN_TIMEOUT_SECONDS)
+    embedder = await FastEmbedder.load(settings.embedding_model, settings.embedding_cache_dir)
     langfuse = _langfuse(settings)
-    repository = PostgresRepository(pool)
-    deps = GraphDeps(
-        models=OpenRouterModels(settings), repository=repository, grader_model=settings.grader_model
-    )
     try:
-        yield Services(
-            settings=settings,
-            repository=repository,
-            verifier=TokenVerifier.from_settings(settings),
-            graph=build_graph(),
-            graph_deps=deps,
-        )
+        async with open_pool(settings.database_url.get_secret_value(), max_size=10) as pool:
+            repository = PostgresRepository(pool)
+            deps = GraphDeps(
+                models=OpenRouterModels(settings),
+                repository=repository,
+                embedder=embedder,
+                grader_model=settings.grader_model,
+            )
+            yield Services(
+                settings=settings,
+                repository=repository,
+                verifier=TokenVerifier.from_settings(settings),
+                graph=build_graph(),
+                graph_deps=deps,
+            )
     finally:
         if langfuse is not None:
             langfuse.shutdown()
-        await pool.close()
 
 
 def create_app(settings: Settings, services: Services | None = None) -> FastAPI:

@@ -6,8 +6,9 @@ from dataclasses import dataclass
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from coach.domain import Criterion, CriterionResult, Profile, Scenario
+from coach.memory import PastAttempt, ReferenceAnswer, format_memory
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
 LEVEL_ANCHORS = """\
 Levels:
@@ -76,6 +77,7 @@ def grading_messages(
     user_text: UserText,
     nonce: str,
     regrade_ids: Sequence[str] = (),
+    reference: ReferenceAnswer | None = None,
 ) -> list[BaseMessage]:
     criteria = [c for c in scenario.rubric.criteria if not regrade_ids or c.id in regrade_ids]
     red_flags = "\n".join(f"- {flag.id}: {flag.label}" for flag in scenario.rubric.red_flags)
@@ -97,6 +99,12 @@ def grading_messages(
         sections.append(
             "A strong reference answer, for calibration only (other wording can be equally "
             f"good):\n{scenario.reference_answer}"
+        )
+    if reference is not None:
+        sections.append(
+            f'A strong answer to a similar scenario ("{reference.scenario_title}"), also for '
+            "calibration only. It is not the user's answer: never quote it as evidence.\n"
+            f"{reference.answer}"
         )
     if regrade_ids:
         sections.append(
@@ -137,19 +145,24 @@ def coach_messages(
     scenario: Scenario,
     user_text: UserText,
     criteria: Sequence[CriterionResult],
-    score: int,
     nonce: str,
+    memory: Sequence[PastAttempt] = (),
 ) -> list[BaseMessage]:
-    system = "\n\n".join(
-        [
-            "You are a candid practice coach. Write at most 90 words of plain prose.",
-            _scenario_brief(scenario),
-            f"Verified grading (score {score}/100):\n{_graded_lines(criteria)}",
-            "Say the single biggest strength, quoting the user's own words. Then the single most "
-            "important fix, with a concrete rewrite of one sentence from the answer. Be honest: "
-            "do not praise what the grading does not support, and do not restate the score.",
-            "If a profile is given, fit the advice to the user's role and focus.",
-            _data_rule(nonce),
-        ]
-    )
+    sections = [
+        "You are a candid practice coach. Write at most 90 words of plain prose.",
+        _scenario_brief(scenario),
+        f"Verified grading:\n{_graded_lines(criteria)}",
+        "Say the single biggest strength, quoting the user's own words. Then the single most "
+        "important fix, with a concrete rewrite of one sentence from the answer. Be honest: "
+        "do not praise what the grading does not support, and do not mention a score.",
+        "If a profile is given, fit the advice to the user's role and focus.",
+    ]
+    if memory:
+        sections.append(
+            "The user's recent attempts at this or similar scenarios:\n"
+            f"{format_memory(memory, scenario.id)}\n"
+            "In one short clause, say what improved or which weakness still repeats. Use only "
+            "what is listed; do not invent progress."
+        )
+    system = "\n\n".join([*sections, _data_rule(nonce)])
     return [SystemMessage(system), HumanMessage(_untrusted(user_text, nonce))]

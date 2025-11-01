@@ -1,38 +1,53 @@
 import asyncio
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+import structlog
 from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
 
 from coach.domain import Level, Scenario
+from coach.embeddings import Embedder, Vector
 from coach.grading import GradeReport, RedFlagFinding
 from coach.graph import GraphDeps, build_graph
 from coach.llm import Completion, ModelOutputError, ModelRole
+from coach.memory import PastAttempt, ReferenceAnswer
 from coach.prompts import UserText
 from coach.runner import AdmittedAttempt, stream_evaluation
 from tests.conftest import ANSWER, HONEST_REPORT, SUMMARY, ModelsFactory, grade, report
-from tests.fakes import FakeRepository, ScriptedModels, text_attempt
+from tests.fakes import FakeRepository, HashingEmbedder, ScriptedModels, text_attempt
 
 type Events = list[tuple[str, Any]]
 
 
 async def admitted(repository: FakeRepository, scenario: Scenario, answer: str) -> AdmittedAttempt:
+    user_id = uuid4()
     attempt_id = await repository.create_attempt(
-        text_attempt(uuid4(), scenario.id, answer), daily_limit=1
+        text_attempt(user_id, scenario.id, answer), daily_limit=1
     )
     assert attempt_id is not None
-    return AdmittedAttempt(attempt_id, scenario, UserText(scenario.prompt, answer))
+    return AdmittedAttempt(attempt_id, user_id, scenario, UserText(scenario.prompt, answer))
 
 
 async def run(
-    scenario: Scenario, models: ScriptedModels, answer: str = ANSWER
+    scenario: Scenario,
+    models: ScriptedModels,
+    answer: str = ANSWER,
+    repository: FakeRepository | None = None,
+    embedder: Embedder | None = None,
 ) -> tuple[Events, FakeRepository, UUID]:
-    repository = FakeRepository(scenarios={scenario.id: scenario})
+    repository = repository or FakeRepository(scenarios={scenario.id: scenario})
     attempt = await admitted(repository, scenario, answer)
-    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
+    deps = GraphDeps(
+        models=models,
+        repository=repository,
+        embedder=embedder or HashingEmbedder(),
+        grader_model="grader/model",
+    )
     events = [
         (event.event or "", event.data)
         async for event in stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False)
@@ -56,9 +71,9 @@ async def test_happy_path_streams_every_stage_and_persists(
     assert names(events)[:2] == ["attempt", "stage"]
     assert names(events)[-3:] == ["stage", "evaluation", "done"]
     stages = [s["stage"] for s in of(events, "stage")]
-    assert stages[:3] == ["grading", "verifying", "scoring"]
-    assert sorted(stages[3:5]) == ["coaching", "follow_ups"]  # parallel branch
-    assert stages[5:] == ["saving"]
+    assert stages[:4] == ["retrieving", "grading", "verifying", "scoring"]
+    assert sorted(stages[4:6]) == ["coaching", "follow_ups"]  # parallel branch
+    assert stages[6:] == ["saving"]
     assert of(events, "score") == [{"score": 80}]  # (1*2 + 2*3 + 2*2) / (5*3)
     assert of(events, "follow_ups") == [
         {"questions": ["What would ten hours a week be worth to you?", "Who else decides?"]}
@@ -177,7 +192,7 @@ async def test_model_failure_is_an_error_never_a_score(
     models = make_models(failure=ModelOutputError("grader returned no valid GradeReport"))
     events, repository, attempt_id = await run(scenario, models)
 
-    assert names(events) == ["attempt", "stage", "error", "done"]
+    assert names(events) == ["attempt", "stage", "stage", "error", "done"]
     assert of(events, "error")[0]["code"] == "evaluation_failed"
     assert of(events, "done") == [{"status": "failed"}]
     assert repository.attempts[attempt_id].status == "failed"
@@ -210,7 +225,12 @@ async def test_client_disconnect_cancels_the_graph_and_fails_the_attempt(
     models = HangingModels(scripted.grade_reports, scripted.follow_ups, scripted.summary)
     repository = FakeRepository(scenarios={scenario.id: scenario})
     attempt = await admitted(repository, scenario, ANSWER)
-    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
+    deps = GraphDeps(
+        models=models,
+        repository=repository,
+        embedder=HashingEmbedder(),
+        grader_model="grader/model",
+    )
     grading_started = asyncio.Event()
 
     async def consume() -> None:
@@ -225,3 +245,91 @@ async def test_client_disconnect_cancels_the_graph_and_fails_the_attempt(
         await task
     assert repository.attempts[attempt.attempt_id].status == "failed"
     assert repository.evaluations == {}
+
+
+REFERENCE = ReferenceAnswer(
+    scenario_title="We already use a competitor",
+    answer="Totally fair. What made you choose them, and what would you change if you could?",
+    similarity=0.82,
+)
+
+
+def past(scenario_id: UUID, days_ago: int, similarity: float | None, score: int) -> PastAttempt:
+    return PastAttempt(
+        attempt_id=uuid4(),
+        scenario_id=scenario_id,
+        scenario_title="Budget objection",
+        score=score,
+        created_at=datetime(2026, 12, 18, tzinfo=UTC) - timedelta(days=days_ago),
+        similarity=similarity,
+        weakest=["Discover"],
+    )
+
+
+def system_prompts(models: ScriptedModels, kind: str) -> list[str]:
+    return [messages[0].text for _, call, messages in models.calls if call == kind]
+
+
+async def test_retrieval_feeds_reference_to_grader_and_memory_to_coach(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    repository = FakeRepository(
+        scenarios={scenario.id: scenario},
+        reference=REFERENCE,
+        past_attempts=[past(scenario.id, 1, None, 55), past(uuid4(), 2, 0.2, 90)],
+    )
+    models = make_models()
+    embedder = HashingEmbedder()
+    _, repository, attempt_id = await run(
+        scenario, models, repository=repository, embedder=embedder
+    )
+
+    assert embedder.calls == [[ANSWER]]
+    assert repository.attempt_embeddings[attempt_id] == HashingEmbedder._vector(ANSWER)
+    grader_prompt = system_prompts(models, "GradeReport")[0]
+    assert REFERENCE.answer in grader_prompt
+    assert "never quote it as evidence" in grader_prompt
+    coach_prompt = system_prompts(models, "text")[0]
+    assert "this scenario: 55/100; weakest: Discover" in coach_prompt
+    assert "90/100" not in coach_prompt  # a dissimilar scenario is not memory
+
+
+async def test_quoting_the_reference_answer_is_not_evidence(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    borrowed = report(
+        grade("acknowledge", Level.SOLID, "I understand your concern about the price"),
+        grade("discover", Level.STRONG, "What made you choose them"),
+        grade("value", Level.SOLID, "usually save about ten hours a week"),
+    )
+    repository = FakeRepository(scenarios={scenario.id: scenario}, reference=REFERENCE)
+    _, repository, attempt_id = await run(
+        scenario, make_models(borrowed, borrowed), repository=repository
+    )
+    discover = next(c for c in repository.evaluations[attempt_id].criteria if c.id == "discover")
+    assert (discover.level, discover.supported) == (Level.MISSING, False)
+
+
+class BrokenEmbedder:
+    async def embed(self, texts: Sequence[str]) -> list[Vector]:
+        raise RuntimeError("model file missing")
+
+
+@pytest.mark.parametrize("failure", ["embedder", "database"])
+async def test_retrieval_failure_degrades_to_grading_without_memory(
+    scenario: Scenario, make_models: ModelsFactory, failure: str
+) -> None:
+    repository = FakeRepository(
+        scenarios={scenario.id: scenario},
+        past_attempts=[past(scenario.id, 1, None, 55)],
+        retrieval_failure=TimeoutError("statement timeout") if failure == "database" else None,
+    )
+    models = make_models()
+    embedder = BrokenEmbedder() if failure == "embedder" else HashingEmbedder()
+    with structlog.testing.capture_logs() as logs:
+        events, _, _ = await run(scenario, models, repository=repository, embedder=embedder)
+
+    assert of(events, "done") == [{"status": "evaluated"}]
+    assert of(events, "score") == [{"score": 80}]
+    assert "55/100" not in system_prompts(models, "text")[0]
+    assert [log["event"] for log in logs if log["log_level"] == "warning"] == ["retrieval_failed"]
