@@ -1,16 +1,21 @@
 'use client'
 
 import { ShuffleIcon } from 'lucide-react'
+import Link from 'next/link'
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/button'
 import { startRound, type StartRoundState } from '@/lib/actions/rounds'
-import { ROUND_SIZES } from '@/lib/rounds'
+import { ROUND_SIZES, roundStartError } from '@/lib/rounds'
 
-/** Starts a random round of 3, 5 or 8 moments, ordered like one call from opener to close. */
+/**
+ * Starts a random round of 3, 5 or 8 moments, ordered like one call from opener to close. With a
+ * round still open, the first press only warns: starting over ends that round.
+ */
 export function RoundStart() {
   const [state, action, pending] = useActionState<StartRoundState, FormData>(startRound, {
     error: null,
   })
+  const error = roundStartError(state)
   return (
     <section
       aria-labelledby="round-heading"
@@ -28,24 +33,43 @@ export function RoundStart() {
           </p>
         </div>
       </div>
-      <form action={action} className="grid grid-cols-3 gap-2" aria-busy={pending}>
-        {ROUND_SIZES.map((size) => (
-          <Button
-            key={size}
-            type="submit"
-            name="size"
-            value={size}
-            variant="secondary"
-            size="sm"
-            disabled={pending}
-          >
-            {size} moments
-          </Button>
-        ))}
-      </form>
-      {state.error && (
+      {state.openRoundId ? (
+        <div role="alert" className="bg-sunken grid gap-3 rounded-md p-3">
+          <p className="text-small text-fg">
+            <span className="font-medium">You have a round in progress: resume or start over.</span>{' '}
+            Starting over ends it; the moments you answered keep their scores in History.
+          </p>
+          <form action={action} className="flex flex-wrap gap-2" aria-busy={pending}>
+            <input type="hidden" name="size" value={state.size} />
+            <input type="hidden" name="restart" value="1" />
+            <Button asChild size="sm">
+              <Link href={`/practice/rounds/${state.openRoundId}`}>Resume</Link>
+            </Button>
+            <Button type="submit" variant="secondary" size="sm" disabled={pending}>
+              Start over with {state.size} moments
+            </Button>
+          </form>
+        </div>
+      ) : (
+        <form action={action} className="grid grid-cols-3 gap-2" aria-busy={pending}>
+          {ROUND_SIZES.map((size) => (
+            <Button
+              key={size}
+              type="submit"
+              name="size"
+              value={size}
+              variant="secondary"
+              size="sm"
+              disabled={pending}
+            >
+              {size} moments
+            </Button>
+          ))}
+        </form>
+      )}
+      {error && (
         <p role="alert" className="text-small text-danger">
-          {state.error}
+          {error}
         </p>
       )}
     </section>

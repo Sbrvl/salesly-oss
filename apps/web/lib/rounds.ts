@@ -1,8 +1,20 @@
+import { localTime } from './feedback/errors'
 import type { Level } from './levels'
 import { callStages } from './scenarios'
 
 export const ROUND_SIZES = [3, 5, 8] as const
 export type RoundSize = (typeof ROUND_SIZES)[number]
+
+/** What a refused round start says, with the local time the daily limit frees a slot. */
+export function roundStartError(
+  state: { error: string | null; resetsAt?: string },
+  now = new Date(),
+): string | null {
+  if (!state.error) return null
+  return state.resetsAt
+    ? `${state.error} You can start another at ${localTime(state.resetsAt, now)}.`
+    : state.error
+}
 
 type MomentScenario = {
   id: string

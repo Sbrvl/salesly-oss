@@ -7,6 +7,7 @@ import {
   summarizeRound,
   type GradedAttempt,
   type LiveAttempt,
+  roundStartError,
 } from './rounds'
 
 const scenario = (
@@ -163,5 +164,17 @@ describe('ungraded attempts', () => {
     expect(momentDone(failed[0]!)).toBe(false)
     const graded80 = roundMoments(ids, scenarios, [graded('open', 80)], [live('open', 'failed')])
     expect(graded80[0]!.live).toBeNull()
+  })
+})
+
+describe('roundStartError', () => {
+  it('adds when the daily limit frees a slot, in local time', () => {
+    const now = new Date('2026-12-19T10:00:00')
+    const resetsAt = new Date('2026-12-19T14:30:00').toISOString()
+    expect(roundStartError({ error: 'Limit.', resetsAt }, now)).toMatch(
+      /^Limit\. You can start another at .*2.*30/,
+    )
+    expect(roundStartError({ error: 'Limit.' }, now)).toBe('Limit.')
+    expect(roundStartError({ error: null }, now)).toBeNull()
   })
 })

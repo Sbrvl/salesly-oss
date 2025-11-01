@@ -201,3 +201,31 @@ test('the command menu draws one round and says so while it does', async ({ page
   await expect(page.getByText('Moment 1 of 3', { exact: true })).toBeVisible()
   await expect(page.getByText('Drawing your round…')).toHaveCount(0)
 })
+
+test('starting a round with one open warns first, and the old one reads as ended', async ({
+  page,
+}) => {
+  const roundCard = page.getByRole('region', { name: 'Random round' })
+  await page.goto('/practice')
+  await roundCard.getByRole('button', { name: '3 moments' }).click()
+  await expect(page).toHaveURL(/\/practice\/rounds\//, { timeout: 20_000 })
+  const first = page.url()
+
+  await page.goto('/practice')
+  await roundCard.getByRole('button', { name: '5 moments' }).click()
+  await expect(
+    roundCard.getByText('You have a round in progress: resume or start over.'),
+  ).toBeVisible()
+  await roundCard.getByRole('button', { name: 'Start over with 5 moments' }).click()
+  await expect(page.getByText('Moment 1 of 5', { exact: true })).toBeVisible({ timeout: 20_000 })
+
+  await page.goto(first)
+  await expect(
+    page.getByRole('heading', { name: 'Round ended: you started a new one' }),
+  ).toBeVisible()
+  await page.getByRole('link', { name: 'Go to your new round' }).click()
+  await expect(page.getByText('Moment 1 of 5', { exact: true })).toBeVisible()
+
+  await page.goto('/history')
+  await expect(page.getByRole('region', { name: 'Random rounds' })).toContainText('Round ended')
+})

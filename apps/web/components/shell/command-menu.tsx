@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/command'
 import { startRound } from '@/lib/actions/rounds'
 import { appNav } from '@/lib/navigation'
-import { ROUND_SIZES } from '@/lib/rounds'
+import { ROUND_SIZES, roundStartError } from '@/lib/rounds'
 import { navShortcut } from '@/lib/shortcuts'
 import { navIcons } from './nav-icons'
 import { ShortcutKeys } from './shortcut-keys'
@@ -71,16 +71,28 @@ export function CommandMenu({
     setOpen(false)
     action()
   }
-  function round(size: number) {
+  function round(size: number, restart = false) {
     // One round at a time: a second Enter while this one is drawn does nothing.
     if (drawing) return
     const form = new FormData()
     form.set('size', String(size))
+    if (restart) form.set('restart', '1')
     toast.loading('Drawing your round…', { id: DRAWING_TOAST })
     startDrawing(async () => {
-      // On success the action redirects to the round; it only returns on failure.
-      const { error } = await startRound({ error: null }, form)
+      // On success the action redirects to the round; it only returns otherwise.
+      const state = await startRound({ error: null }, form)
+      const error = roundStartError(state)
       if (error) toast.error(error, { id: DRAWING_TOAST })
+      else if (state.openRoundId) {
+        const open = state.openRoundId
+        toast('You have a round in progress: resume or start over.', {
+          id: DRAWING_TOAST,
+          description: 'Starting over ends it; the moments you answered keep their scores.',
+          duration: 15_000,
+          action: { label: 'Start over', onClick: () => round(size, true) },
+          cancel: { label: 'Resume', onClick: () => router.push(`/practice/rounds/${open}`) },
+        })
+      }
     })
   }
 
