@@ -85,6 +85,7 @@ def test_a_key_removed_upstream_stops_verifying_once_the_set_expires(
     monkeypatch.setattr(key_set, "fetch_data", lambda: served["jwks"])
     token = revoked.issue(user_id)
     assert verifier.verify(token).id == user_id
+    assert key_set.uri == f"{settings.supabase_auth_url}/.well-known/jwks.json"
 
     served["jwks"] = replacement.key_set.fetch_data()
     later = time.monotonic() + 601  # past the 600 s lifespan of the cached set

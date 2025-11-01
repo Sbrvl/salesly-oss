@@ -37,6 +37,9 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     supabase_url: AnyHttpUrl
+    # The `iss` claim, when tokens are issued under another URL than the one the coach reaches,
+    # as in Docker Compose (host.docker.internal) against a local stack. Empty: derived.
+    supabase_jwt_issuer: str | None = None
     supabase_jwt_audience: str = "authenticated"
     # Local development only: the local Supabase stack may sign tokens with HS256.
     supabase_jwt_secret: SecretStr | None = None
@@ -82,6 +85,10 @@ class Settings(BaseSettings):
 
     @property
     def supabase_issuer(self) -> str:
+        return self.supabase_jwt_issuer or self.supabase_auth_url
+
+    @property
+    def supabase_auth_url(self) -> str:
         return f"{str(self.supabase_url).rstrip('/')}/auth/v1"
 
     @property
