@@ -1,0 +1,114 @@
+"""Service configuration, read from the environment and validated at startup."""
+
+from decimal import Decimal
+from typing import Annotated, Self
+
+from pydantic import (
+    AnyHttpUrl,
+    BaseModel,
+    Field,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class ModelPrice(BaseModel):
+    """USD per million tokens, used when the provider does not report a cost."""
+
+    input_per_million: Decimal = Field(ge=0)
+    output_per_million: Decimal = Field(ge=0)
+
+
+DEFAULT_MODEL_PRICES = {
+    "openai/gpt-6.1-terra": ModelPrice(input_per_million=Decimal(1), output_per_million=Decimal(5)),
+    "anthropic/claude-haiku-5.5": ModelPrice(
+        input_per_million=Decimal("0.10"), output_per_million=Decimal("0.50")
+    ),
+}
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_ignore_empty=True, extra="ignore", frozen=True
+    )
+
+    database_url: SecretStr
+    supabase_url: AnyHttpUrl
+    # The `iss` claim, when tokens are issued under another URL than the one the coach reaches,
+    # as in Docker Compose (host.docker.internal) against a local stack. Empty: derived.
+    supabase_jwt_issuer: str | None = None
+    supabase_jwt_audience: str = "authenticated"
+    # Local development only: the local Supabase stack may sign tokens with HS256.
+    supabase_jwt_secret: SecretStr | None = None
+
+    llm_base_url: AnyHttpUrl = AnyHttpUrl("https://openrouter.ai/api/v1")
+    llm_api_key: SecretStr
+    grader_model: str = "openai/gpt-6.1-terra"
+    coach_model: str = "anthropic/claude-haiku-5.5"
+    model_prices: dict[str, ModelPrice] = Field(default_factory=dict)
+    app_url: str = "https://github.com/Sbrvl/salesly-oss"
+    # Model calls in flight at once per process; 1 suits a single-request local server (Ollama).
+    llm_max_concurrency: int = Field(default=4, ge=1)
+
+    daily_attempt_limit: int = Field(default=30, ge=1)
+    # Safety budget across all users, so a flood of new accounts cannot run up the model bill.
+    global_daily_attempt_limit: int = Field(default=2000, ge=1)
+    max_answer_chars: int = Field(default=6000, ge=1, le=6000)
+
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_host: AnyHttpUrl | None = None
+
+    allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
+
+    @field_validator("model_prices", mode="after")
+    @classmethod
+    def _merge_default_prices(cls, prices: dict[str, ModelPrice]) -> dict[str, ModelPrice]:
+        return {**DEFAULT_MODEL_PRICES, **prices}
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, origins: object) -> object:
+        if isinstance(origins, str):
+            return [origin.strip() for origin in origins.split(",") if origin.strip()]
+        return origins
+
+    @model_validator(mode="after")
+    def _check_consistency(self) -> Self:
+        for model in (self.grader_model, self.coach_model):
+            if model not in self.model_prices:
+                raise ValueError(f"MODEL_PRICES has no entry for {model}")
+        if (self.langfuse_public_key is None) != (self.langfuse_secret_key is None):
+            raise ValueError("set both LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, or neither")
+        return self
+
+    @property
+    def supabase_issuer(self) -> str:
+        return self.supabase_jwt_issuer or self.supabase_auth_url
+
+    @property
+    def supabase_auth_url(self) -> str:
+        return f"{str(self.supabase_url).rstrip('/')}/auth/v1"
+
+    @property
+    def langfuse_enabled(self) -> bool:
+        return self.langfuse_public_key is not None
+
+
+class ConfigurationError(RuntimeError):
+    """Raised at startup when the environment is incomplete or invalid."""
+
+
+def load_settings() -> Settings:
+    """Read settings, reporting problems by variable name without echoing any value."""
+    try:
+        return Settings()
+    except ValidationError as error:
+        problems = "; ".join(
+            f"{'.'.join(str(part) for part in issue['loc']).upper() or 'settings'}: {issue['msg']}"
+            for issue in error.errors(include_input=False, include_url=False)
+        )
+        raise ConfigurationError(f"invalid coach configuration: {problems}") from None

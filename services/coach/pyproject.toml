@@ -1,0 +1,53 @@
+[project]
+name = "coach"
+version = "0.1.0"
+description = "Salesly coach: evidence-checked rubric grading of practice answers, streamed over SSE."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.128.0",
+    "httpx>=0.28.1",
+    "langchain-core>=1.2.7",
+    "langchain-openai>=1.1.7",
+    "langfuse>=3.12.0",
+    "langgraph>=1.0.6",
+    "psycopg[binary,pool]>=3.3.10",
+    "pydantic>=2.12.5",
+    "pydantic-settings>=2.12.0",
+    "pyjwt[crypto]>=2.15.1",
+    "structlog>=25.5.0",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.21,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.19.1",
+    "pytest>=9.0.2",
+    "pytest-asyncio>=1.3.0",
+    "ruff>=0.14.13",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "N", "S", "ASYNC", "PT", "RET", "TC", "PL", "T20", "BLE", "ERA"]
+ignore = ["PLR2004", "TC001", "TC002", "TC003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "PLR0913", "PLR0917"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
