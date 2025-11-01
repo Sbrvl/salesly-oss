@@ -11,7 +11,7 @@ ITEM: dict[str, object] = {
     "topic": "Brush-off",
     "skill": "Handling the brush-off",
     "difficulty": 1,
-    "situation": "You cold call about {product}. Twenty seconds in, the buyer wants out.",
+    "situation": "You cold call about {product} ({product_summary}). Twenty seconds in, the buyer wants out.",
     "prompt": "Look, just send me an email about {product} and I’ll take a look.",
     "criteria": [
         {"label": "Agree without folding", "description": "Agrees to send it.", "weight": 2},
@@ -76,6 +76,24 @@ class ScenarioTest(unittest.TestCase):
                 b.scenario({**ITEM, "prompt": text})
 
 
+    def test_rejects_a_situation_that_describes_the_product(self) -> None:
+        for situation in (
+            "You sell {product}, an HR platform ({product_summary}).",
+            "You call about {product}. {product} is a CRM; {product_summary}.",
+            "You call about {product} — an HR tool ({product_summary}).",
+        ):
+            with self.subTest(situation=situation), self.assertRaisesRegex(ValueError, "describes"):
+                b.scenario({**ITEM, "situation": situation})
+
+    def test_rejects_a_situation_that_names_a_product_type(self) -> None:
+        with self.assertRaisesRegex(ValueError, "product type"):
+            b.scenario({**ITEM, "situation": "You sell an AI agent called {product} ({product_summary})."})
+
+    def test_a_situation_needs_the_product_and_its_summary(self) -> None:
+        with self.assertRaisesRegex(ValueError, "product_summary"):
+            b.scenario({**ITEM, "situation": "You cold call about {product}."})
+
+
 class SqlTest(unittest.TestCase):
     def test_escapes_single_quotes(self) -> None:
         self.assertEqual(b.sql_literal("We're happy"), "'We''re happy'")
@@ -93,6 +111,12 @@ class SqlTest(unittest.TestCase):
         self.assertLess(archive, sql.index("insert into public.scenarios"))
         self.assertIn("slug <> all (array['objection-data-send-me-an-email'])", sql)
         self.assertNotIn("delete from", sql)
+
+    def test_completes_rounds_left_with_only_archived_moments_after_the_upsert(self) -> None:
+        sql = b.render_migration([b.scenario(ITEM)])
+        complete = sql.index("update public.practice_rounds r set completed_at = now()")
+        self.assertGreater(complete, sql.index("insert into public.scenarios"))
+        self.assertIn("s.archived_at is null", sql[complete:])
 
 
 class SourceDataTest(unittest.TestCase):
@@ -120,9 +144,11 @@ class SourceDataTest(unittest.TestCase):
             actual = sum(s["difficulty"] == level for s in self.scenarios) / total
             self.assertAlmostEqual(actual, share, delta=0.07, msg=f"difficulty {level}")
 
-    def test_most_scenarios_are_adapted_to_the_learners_product(self) -> None:
-        adapted = [s for s in self.scenarios if "{product}" in s["prompt"] + s["situation"]]
-        self.assertGreaterEqual(len(adapted) / len(self.scenarios), 0.6)
+    def test_every_scenario_is_adapted_to_the_learners_product(self) -> None:
+        for s in self.scenarios:
+            with self.subTest(s["slug"]):
+                self.assertIn("{product} ({product_summary})", s["situation"])
+                self.assertIn("{product}", s["reference_answer"])
 
     def test_every_scenario_is_written_for_a_spoken_answer(self) -> None:
         for s in self.scenarios:

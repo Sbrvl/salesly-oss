@@ -19,7 +19,8 @@ from typing import TypedDict
 
 SUPABASE_DIR = Path(__file__).resolve().parents[1]
 DATA = SUPABASE_DIR / "data" / "tech_sales_scenarios.json"
-OUTPUT = SUPABASE_DIR / "migrations" / "20261219150100_tech_sales_scenarios.sql"
+# 20261219150100_tech_sales_scenarios.sql holds the first version and is never re-run.
+OUTPUT = SUPABASE_DIR / "migrations" / "20261219180100_tech_sales_scenarios_neutral.sql"
 
 CALL_STAGES = (
     "opener",
@@ -49,6 +50,13 @@ SKILLS = (
 TEXT_FIELDS = ("situation", "prompt", "reference_answer")
 # Mirrors the scenarios CHECK: the only placeholders render_scenario_text() fills.
 PLACEHOLDER = re.compile(r"\{product(?:_summary)?\}")
+# The learner's product is only ever {product} ({product_summary}). Describing it ("{product}, an
+# HR platform") splices their product into a different one, and the rubric then grades the wrong
+# product.
+DESCRIBES_PRODUCT = re.compile(
+    r"\{product\}\s*(?:,\s*(?:a|an|the)\b|(?:is|was)\s+(?:a|an|the)\b|[–—]|-\s)", re.I
+)
+NAMES_PRODUCT_TYPE = re.compile(r"\b(?:sell|sells|selling|pitch|pitches|pitching)\s+(?:a|an)\b", re.I)
 
 
 class Criterion(TypedDict):
@@ -130,6 +138,13 @@ def scenario(item: dict[str, object]) -> Scenario:
     for key in TEXT_FIELDS:
         if "{" in PLACEHOLDER.sub("", text(key)) or "}" in PLACEHOLDER.sub("", text(key)):
             raise ValueError(f"{item.get('slug')!r}: {key} has a placeholder other than {{product}}")
+        if DESCRIBES_PRODUCT.search(text(key)):
+            raise ValueError(f"{item.get('slug')!r}: {key} describes {{product}}; use {{product_summary}}")
+    situation = text("situation")
+    if "{product}" not in situation or "{product_summary}" not in situation:
+        raise ValueError(f"{item.get('slug')!r}: situation needs {{product}} and {{product_summary}}")
+    if NAMES_PRODUCT_TYPE.search(situation):
+        raise ValueError(f"{item.get('slug')!r}: situation names a product type the learner did not give")
     return {
         "slug": text("slug"),
         "kind": "sales",
@@ -221,6 +236,19 @@ on conflict (slug) do update set
       is not distinct from (excluded.title, excluded.situation, excluded.prompt, excluded.reference_answer)
     then scenarios.embedding
   end;
+
+-- Retired moments: an archived scenario no longer counts in a round, so a round whose remaining
+-- moments were all archived is complete (docs/architecture.md, "Choosing scenarios").
+update public.practice_rounds r set completed_at = now()
+where r.completed_at is null
+  and not exists (
+    select 1 from unnest(r.scenario_ids) as moment(id)
+    join public.scenarios s on s.id = moment.id and s.archived_at is null
+    where not exists (
+      select 1 from public.attempts a
+      where a.round_id = r.id and a.scenario_id = moment.id and a.status = 'evaluated'
+    )
+  );
 """
 
 
