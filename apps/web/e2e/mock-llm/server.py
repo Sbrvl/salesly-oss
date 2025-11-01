@@ -12,9 +12,10 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LEVELS = (3, 2, 1, 2, 3, 1)
+# The buyer's next line on the call, in persona.
 FOLLOW_UPS = [
-    "What would you say if I told you a competitor is half the price?",
-    "Can you give me one number that proves this works for teams like mine?",
+    "Okay, but the open-source option is half the price. Why would I pay more?",
+    "Give me one number from a team our size that proves the bill stays predictable.",
 ]
 # An answer containing this phrase trips the scenario's first red flag.
 RED_FLAG_PHRASE = "just trust me"

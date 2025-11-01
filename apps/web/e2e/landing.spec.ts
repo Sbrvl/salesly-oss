@@ -2,12 +2,16 @@ import { expect, test } from '@playwright/test'
 
 test('the landing page renders and its call to action starts onboarding', async ({ page }) => {
   await page.goto('/')
+  await expect(page).toHaveTitle(/tech sales call/)
   await expect(
-    page.getByRole('heading', { level: 1, name: /Practise the hard conversations/ }),
+    page.getByRole('heading', {
+      level: 1,
+      name: /Practise the tech sales call before you’re on it/,
+    }),
   ).toBeVisible()
   await page.getByRole('link', { name: 'Try one answer, no sign-up' }).first().click()
   await expect(page).toHaveURL(/\/onboarding(\?step=1)?$/)
-  await expect(page.getByRole('heading', { name: 'What are you practising?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What do you sell?' })).toBeVisible()
 })
 
 test.describe('on a phone', () => {
@@ -21,7 +25,7 @@ test.describe('on a phone', () => {
     )
     expect(overflow).toBeLessThanOrEqual(0)
     await page.getByRole('link', { name: 'Try one answer, no sign-up' }).first().tap()
-    await expect(page.getByRole('heading', { name: 'What are you practising?' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'What do you sell?' })).toBeVisible()
   })
 })
 

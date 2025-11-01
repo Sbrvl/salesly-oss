@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { startAsGuest } from './helpers'
+import { PRODUCT, startAsGuest } from './helpers'
 
 test('profile changes are saved and survive a reload', async ({ page }) => {
   await startAsGuest(page)
@@ -15,4 +15,17 @@ test('profile changes are saved and survive a reload', async ({ page }) => {
   await expect(profile.getByRole('textbox', { name: 'Role' })).toHaveValue(
     'Senior account executive',
   )
+})
+
+test('settings validate the product like onboarding does', async ({ page }) => {
+  await startAsGuest(page)
+  await page.goto('/settings')
+  const profile = page.getByRole('region', { name: 'Profile' })
+  const summary = profile.getByRole('textbox', { name: 'What it does, and for whom' })
+  await expect(summary).toHaveValue(PRODUCT.summary)
+  // Past the browser's own length check, the server's schema answers.
+  await summary.evaluate((field) => field.removeAttribute('minlength'))
+  await summary.fill('{Too short}')
+  await profile.getByRole('button', { name: 'Save changes' }).click()
+  await expect(profile.getByText(/at least 10|Too small/i)).toBeVisible()
 })

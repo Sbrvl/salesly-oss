@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ANSWER, startAsGuest, submitAnswer } from './helpers'
+import { ANSWER, startAsGuest, submitAnswer, waitForFeedback } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await startAsGuest(page)
@@ -94,4 +94,60 @@ test('history and progress show the graded attempt', async ({ page }) => {
       .getByRole('region', { name: 'Recent attempts' })
       .getByRole('link', { name: new RegExp(title) }),
   ).toBeVisible()
+})
+
+test('a random round of three moments runs to a summary built from the stored scores', async ({
+  page,
+}) => {
+  await page.goto('/practice')
+  await page
+    .getByRole('region', { name: 'Random round' })
+    .getByRole('button', { name: '3 moments' })
+    .click()
+  await expect(page).toHaveURL(/\/practice\/rounds\/[0-9a-f-]+$/, { timeout: 20_000 })
+
+  for (const moment of [1, 2, 3]) {
+    await expect(page.getByText(`Random round · Moment ${moment} of 3`)).toBeVisible()
+    await expect(page.getByText(/^On the line:/)).toBeVisible()
+    await submitAnswer(page)
+    await waitForFeedback(page)
+    // One graded answer per moment: no retry inside a round.
+    await expect(page.getByRole('button', { name: 'Try this scenario again' })).toHaveCount(0)
+    await page
+      .getByRole('button', { name: moment === 3 ? 'See the round summary' : 'Next moment' })
+      .click()
+  }
+
+  await expect(page.getByRole('heading', { name: 'Round complete' })).toBeVisible()
+  const moments = page.getByRole('region', { name: 'Moments' }).getByRole('listitem')
+  await expect(moments).toHaveCount(3)
+  await expect(page.getByRole('link', { name: /^Criteria and quotes/ })).toHaveCount(3)
+  await expect(page.getByText('Average of the 3 stored scores.', { exact: false })).toBeVisible()
+
+  // Each score opens the criteria and quotes behind it.
+  await page
+    .getByRole('link', { name: /^Criteria and quotes/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/\/history\/[0-9a-f-]+$/)
+  await expect(page.locator('mark').first()).toBeVisible()
+})
+
+test('a round left halfway is resumed from history', async ({ page }) => {
+  await page.goto('/practice')
+  await page
+    .getByRole('region', { name: 'Random round' })
+    .getByRole('button', { name: '3 moments' })
+    .click()
+  await expect(page).toHaveURL(/\/practice\/rounds\//, { timeout: 20_000 })
+  const roundUrl = page.url()
+  await submitAnswer(page)
+  await waitForFeedback(page)
+
+  await page.getByRole('link', { name: 'History' }).click()
+  const rounds = page.getByRole('region', { name: 'Random rounds' })
+  await expect(rounds).toContainText('Round in progress · Moment 2 of 3')
+  await rounds.getByRole('link', { name: 'Resume' }).click()
+  await expect(page).toHaveURL(roundUrl)
+  await expect(page.getByText('Random round · Moment 2 of 3')).toBeVisible()
 })
