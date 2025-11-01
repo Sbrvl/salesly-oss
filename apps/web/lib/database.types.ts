@@ -432,6 +432,7 @@ export type Database = {
         Args: { product_name: string; product_summary: string; template: string }
         Returns: string
       }
+      settle_round: { Args: { p_round_id: string }; Returns: undefined }
       start_round: {
         Args: { size?: number }
         Returns: {
