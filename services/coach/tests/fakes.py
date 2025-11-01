@@ -56,6 +56,9 @@ class FakeRepository:
         evaluation = self.evaluations.get(attempt_id)
         return [] if evaluation is None else evaluation.follow_ups
 
+    async def count_recent_attempts(self) -> int:
+        return len(self.attempts)
+
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
         used = sum(1 for s in self.attempts.values() if s.attempt.user_id == attempt.user_id)
         if used >= daily_limit:

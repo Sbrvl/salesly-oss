@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 
-from coach.api import Services
+from coach.api import GLOBAL_LIMIT_MESSAGE, Services
 from coach.auth import TokenVerifier
 from coach.config import Settings
 from coach.domain import Evaluation, Scenario
@@ -262,3 +262,20 @@ async def test_daily_limit_is_429_before_any_model_call(
     response = await client.post("/v1/attempts", json=body(scenario), headers=auth(tokens, user_id))
     assert response.status_code == 429
     assert models.calls == []
+
+
+async def test_global_budget_is_a_distinct_429_before_any_model_call(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    models: ScriptedModels,
+    repository: FakeRepository,
+) -> None:
+    for _ in range(3):  # the settings fixture allows three a day across all users
+        await repository.create_attempt(text_attempt(uuid4(), scenario.id), daily_limit=1)
+    response = await client.post("/v1/attempts", json=body(scenario), headers=auth(tokens, user_id))
+    assert response.status_code == 429
+    assert response.json()["detail"] == GLOBAL_LIMIT_MESSAGE
+    assert models.calls == []
+    assert len(repository.attempts) == 3

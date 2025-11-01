@@ -119,7 +119,8 @@ select set_eq(
   $$,
   $$ values
     ('authenticated', 'delete_my_account'),
-    ('authenticated', 'get_reference_answer')
+    ('authenticated', 'get_reference_answer'),
+    ('salesly_coach', 'count_attempts_last_24h')
   $$,
   'executable public functions match the snapshot'
 );

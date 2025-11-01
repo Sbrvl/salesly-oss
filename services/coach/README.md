@@ -42,7 +42,8 @@ a required one is missing or invalid, and names the variable in the error.
 `POST /v1/attempts` takes `{scenario_id, mode: "text", answer, prompt?, parent_attempt_id?}`
 and answers 401 (bad token), 403 (parent attempt not yours, or for another scenario), 404
 (unknown scenario), 422 (invalid body, or a `prompt` that is not one of the parent evaluation's
-follow-up questions) or 429 (daily limit), all before any model call. Otherwise it streams:
+follow-up questions) or 429 (the user's daily limit, or a distinct message when all users together
+have used `GLOBAL_DAILY_ATTEMPT_LIMIT` in 24 hours), all before any model call. Otherwise it streams:
 
 | Event           | Data                                                                                                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |

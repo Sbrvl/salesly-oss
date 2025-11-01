@@ -36,7 +36,7 @@ class RecordingConnection:
     def __init__(self, log: list[tuple[bool, str, tuple[Any, ...]]], row: Any) -> None:
         self._log, self._row, self._in_transaction = log, row, False
 
-    async def execute(self, sql: str, params: tuple[Any, ...]) -> RecordingCursor:
+    async def execute(self, sql: str, params: tuple[Any, ...] = ()) -> RecordingCursor:
         self._log.append((self._in_transaction, sql, params))
         return RecordingCursor(self._row)
 
@@ -130,3 +130,9 @@ async def test_parent_lookup_matches_user_and_scenario(
     _, sql, params = pool.transactions[0][1]
     assert "a.user_id = %s and a.scenario_id = %s" in sql
     assert params == (attempt_id, user_id, scenario_id)
+
+
+async def test_global_count_uses_the_security_definer_function() -> None:
+    repo, pool = repository((7,))
+    assert await repo.count_recent_attempts() == 7
+    assert pool.transactions == [[(False, "select public.count_attempts_last_24h()", ())]]

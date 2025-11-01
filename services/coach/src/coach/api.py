@@ -24,6 +24,7 @@ from coach.runner import AdmittedAttempt, stream_evaluation
 
 DB_MAX_ANSWER_CHARS = 6000
 MAX_PROMPT_CHARS = 2000
+GLOBAL_LIMIT_MESSAGE = "the coach has reached today's attempt budget for everyone; try again later"
 
 _log = structlog.get_logger()
 router = APIRouter()
@@ -159,6 +160,11 @@ async def admit_attempt(
         answer=body.answer,
     )
     profile = await repository.load_profile(user.id)
+    # shortcut: checked without a lock, so concurrent requests can pass the budget by a few
+    # attempts; a budget, not a quota, so that is acceptable until it needs to be exact.
+    if await repository.count_recent_attempts() >= settings.global_daily_attempt_limit:
+        _log.warning("global_attempt_limit_reached", limit=settings.global_daily_attempt_limit)
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=GLOBAL_LIMIT_MESSAGE)
     attempt_id = await repository.create_attempt(new_attempt, settings.daily_attempt_limit)
     if attempt_id is None:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail="daily attempt limit reached")

@@ -34,6 +34,8 @@ _LOCK_USER = "select pg_advisory_xact_lock(hashtextextended(%s::text, 0))"
 _RECENT_ATTEMPTS = (
     "select count(*) from attempts where user_id = %s and created_at > now() - interval '24 hours'"
 )
+# Runs as the function's owner: the count covers every user, which RLS would hide from the coach.
+_ALL_RECENT_ATTEMPTS = "select public.count_attempts_last_24h()"
 _INSERT_ATTEMPT = """
 insert into attempts (user_id, scenario_id, parent_attempt_id, mode, prompt, answer, status)
 values (%s, %s, %s, %s, %s, %s, 'pending')
@@ -57,6 +59,10 @@ class AttemptRepository(Protocol):
         self, user_id: UUID, scenario_id: UUID, attempt_id: UUID
     ) -> list[str] | None:
         """The parent's follow-up questions, or None unless it is this user's, for this scenario."""
+        ...
+
+    async def count_recent_attempts(self) -> int:
+        """Attempts by all users in the last 24 hours."""
         ...
 
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
@@ -100,6 +106,13 @@ class PostgresRepository:
             cursor = await conn.execute(_PARENT_FOLLOW_UPS, (attempt_id, user_id, scenario_id))
             row = await cursor.fetchone()
         return None if row is None else [str(question) for question in row[0]]
+
+    async def count_recent_attempts(self) -> int:
+        async with self._pool.connection() as conn:
+            row = await (await conn.execute(_ALL_RECENT_ATTEMPTS)).fetchone()
+        if row is None:
+            raise RuntimeError("count_attempts_last_24h returned no row")
+        return int(row[0])
 
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
         async with self._as_user(attempt.user_id) as conn:
