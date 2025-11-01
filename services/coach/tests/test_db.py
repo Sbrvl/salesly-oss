@@ -102,6 +102,7 @@ async def test_every_user_data_call_scopes_its_transaction_first() -> None:
         (None, lambda repo: repo.parent_follow_ups(user_id, uuid4(), attempt_id)),
         (None, lambda repo: repo.save_evaluation(user_id, evaluation(attempt_id))),
         (None, lambda repo: repo.mark_failed(user_id, attempt_id)),
+        ((0, None), lambda repo: repo.reserve_transcription(user_id, daily_limit=1)),
     ]
     for row, call in calls:
         repo, pool = repository(row)

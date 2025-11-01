@@ -2,17 +2,17 @@
 
 import unicodedata
 from collections.abc import AsyncIterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 import anyio
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator, model_validator
 
 from coach.auth import AuthenticatedUser, InvalidTokenError, KeySetUnavailableError, TokenVerifier
 from coach.config import Settings
@@ -22,9 +22,14 @@ from coach.graph import EvaluationGraph, GraphDeps
 from coach.llm import estimated_attempt_cost
 from coach.prompts import UserText
 from coach.runner import AdmittedAttempt, stream_evaluation
+from coach.speech import DeliveryMetrics
+from coach.stt import Transcriber
 
 DB_MAX_ANSWER_CHARS = 6000
 MAX_PROMPT_CHARS = 2000
+# Each transcription holds its audio in memory while the provider works, so a process runs only
+# this many at once.
+MAX_CONCURRENT_TRANSCRIPTIONS = 4
 # shortcut: the global window frees capacity gradually; an hour is advice, not a computed
 # reset time. Compute it from the oldest counted attempt if clients need it exact.
 GLOBAL_RETRY_AFTER = timedelta(hours=1)
@@ -41,6 +46,10 @@ class Services:
     verifier: TokenVerifier
     graph: EvaluationGraph
     graph_deps: GraphDeps
+    transcriber: Transcriber | None = None
+    transcription_slots: anyio.Semaphore = field(
+        default_factory=lambda: anyio.Semaphore(MAX_CONCURRENT_TRANSCRIPTIONS)
+    )
 
 
 class LimitReachedError(Exception):
@@ -56,7 +65,7 @@ class AttemptRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     scenario_id: UUID
-    mode: Literal["text"]
+    mode: Literal["text", "voice"]
     # Kept exactly as typed (only NFC-normalised): evidence offsets index this text.
     answer: Annotated[str, StringConstraints(min_length=1, max_length=DB_MAX_ANSWER_CHARS)]
     prompt: (
@@ -66,6 +75,14 @@ class AttemptRequest(BaseModel):
         | None
     ) = None
     parent_attempt_id: UUID | None = None
+    # Delivery metrics from /v1/transcriptions; stored with a voice attempt, never scored.
+    speech: DeliveryMetrics | None = None
+
+    @model_validator(mode="after")
+    def _speech_matches_mode(self) -> Self:
+        if (self.mode == "voice") != (self.speech is not None):
+            raise ValueError("speech is required for voice answers and not allowed for text")
+        return self
 
     @field_validator("answer", "prompt")
     @classmethod
@@ -172,6 +189,7 @@ async def admit_attempt(
         mode=body.mode,
         prompt=question,
         answer=body.answer,
+        speech=body.speech,
     )
     profile = await repository.load_profile(user.id)
     # shortcut: checked without a lock, so concurrent requests can pass the budget by a few
@@ -201,7 +219,7 @@ async def coach_config(services: ServicesDep) -> CoachConfig:
     return CoachConfig(
         grader_model=settings.grader_model,
         coach_model=settings.coach_model,
-        voice_enabled=False,
+        voice_enabled=services.transcriber is not None,
         daily_attempt_limit=settings.daily_attempt_limit,
         max_answer_chars=settings.max_answer_chars,
         estimated_cost_usd_per_attempt=estimated_attempt_cost(settings),

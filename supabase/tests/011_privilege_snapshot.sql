@@ -18,7 +18,8 @@ select set_eq(
     ('salesly_coach', 'attempts', 'SELECT'),
     ('salesly_coach', 'evaluations', 'INSERT'),
     ('salesly_coach', 'evaluations', 'SELECT'),
-    ('salesly_coach', 'scenarios', 'SELECT')
+    ('salesly_coach', 'scenarios', 'SELECT'),
+    ('salesly_coach', 'usage_events', 'SELECT')
   $$,
   'table-level grants match the snapshot'
 );
@@ -74,7 +75,9 @@ select set_eq(
     ('salesly_coach', 'profiles', 'focus', 'SELECT'),
     ('salesly_coach', 'profiles', 'id', 'SELECT'),
     ('salesly_coach', 'profiles', 'role_title', 'SELECT'),
-    ('salesly_coach', 'scenarios', 'embedding', 'UPDATE')
+    ('salesly_coach', 'scenarios', 'embedding', 'UPDATE'),
+    ('salesly_coach', 'usage_events', 'kind', 'INSERT'),
+    ('salesly_coach', 'usage_events', 'user_id', 'INSERT')
   $$,
   'column-level grants match the snapshot'
 );
@@ -101,7 +104,9 @@ select set_eq(
     ('profiles', 'users update their own profile', '{authenticated}', 'UPDATE'),
     ('scenarios', 'coach reads scenarios', '{salesly_coach}', 'SELECT'),
     ('scenarios', 'coach stores scenario embeddings', '{salesly_coach}', 'UPDATE'),
-    ('scenarios', 'signed-in users read scenarios', '{authenticated}', 'SELECT')
+    ('scenarios', 'signed-in users read scenarios', '{authenticated}', 'SELECT'),
+    ('usage_events', 'coach reads the current user''s usage', '{salesly_coach}', 'SELECT'),
+    ('usage_events', 'coach records usage for the current user', '{salesly_coach}', 'INSERT')
   $$,
   'policies match the snapshot'
 );

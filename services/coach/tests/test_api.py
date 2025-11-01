@@ -1,53 +1,17 @@
 import json
 import unicodedata
-from collections.abc import AsyncIterator
 from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
 
-from coach.api import GLOBAL_LIMIT_MESSAGE, Services
-from coach.auth import TokenVerifier
-from coach.config import Settings
+from coach.api import GLOBAL_LIMIT_MESSAGE
 from coach.domain import Evaluation, Scenario
-from coach.graph import GraphDeps, build_graph
 from coach.llm import ModelOutputError
-from coach.main import create_app
-from tests.conftest import ANSWER, ModelsFactory
+from tests.conftest import ANSWER
 from tests.fakes import FakeRepository, ScriptedModels, text_attempt
-from tests.tokens import ISSUER, TokenFactory
-
-
-@pytest.fixture
-def tokens() -> TokenFactory:
-    return TokenFactory()
-
-
-@pytest.fixture
-def repository(scenario: Scenario) -> FakeRepository:
-    return FakeRepository(scenarios={scenario.id: scenario})
-
-
-@pytest.fixture
-def models(make_models: ModelsFactory) -> ScriptedModels:
-    return make_models()
-
-
-@pytest.fixture
-async def client(
-    settings: Settings, repository: FakeRepository, models: ScriptedModels, tokens: TokenFactory
-) -> AsyncIterator[httpx.AsyncClient]:
-    services = Services(
-        settings=settings,
-        repository=repository,
-        verifier=TokenVerifier(issuer=ISSUER, audience="authenticated", key_set=tokens.key_set),
-        graph=build_graph(),
-        graph_deps=GraphDeps(models=models, repository=repository, grader_model="grader/model"),
-    )
-    transport = httpx.ASGITransport(app=create_app(settings, services))
-    async with httpx.AsyncClient(transport=transport, base_url="http://coach") as http:
-        yield http
+from tests.tokens import TokenFactory
 
 
 def auth(tokens: TokenFactory, user_id: UUID) -> dict[str, str]:
@@ -84,6 +48,14 @@ async def test_config_is_public_and_estimates_cost(client: httpx.AsyncClient) ->
         "max_answer_chars": 6000,
         "estimated_cost_usd_per_attempt": "0.0095",
     }
+
+
+async def test_transcription_is_503_when_voice_is_disabled(
+    client: httpx.AsyncClient, tokens: TokenFactory, user_id: UUID
+) -> None:
+    files = {"audio": ("answer.ogg", b"OggS\x00\x02", "audio/ogg")}
+    response = await client.post("/v1/transcriptions", files=files, headers=auth(tokens, user_id))
+    assert response.status_code == 503
 
 
 async def test_attempt_streams_events_in_order(

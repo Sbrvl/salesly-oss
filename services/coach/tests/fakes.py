@@ -46,6 +46,7 @@ class FakeRepository:
     evaluations: dict[UUID, Evaluation] = field(default_factory=dict)
     past_attempts: list[PastAttempt] = field(default_factory=list)
     retrieval_failure: Exception | None = None
+    transcriptions: list[UUID] = field(default_factory=list)
     limit_resets_at: datetime = datetime(2030, 1, 1, tzinfo=UTC)
 
     async def load_scenario(self, scenario_id: UUID) -> Scenario | None:
@@ -76,6 +77,12 @@ class FakeRepository:
         attempt_id = uuid4()
         self.attempts[attempt_id] = StoredAttempt(attempt)
         return attempt_id
+
+    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> datetime | None:
+        if self.transcriptions.count(user_id) >= daily_limit:
+            return self.limit_resets_at
+        self.transcriptions.append(user_id)
+        return None
 
     async def attempt_limit_resets_at(self, user_id: UUID) -> datetime:
         return self.limit_resets_at

@@ -1,14 +1,21 @@
 from collections import deque
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from uuid import UUID, uuid4
 
+import httpx
 import pytest
 from pydantic import SecretStr
 
+from coach.api import Services
+from coach.auth import TokenVerifier
 from coach.config import Settings
 from coach.domain import Level, Rubric, Scenario
 from coach.grading import CriterionGrade, FollowUpSet, GradeReport, RedFlagFinding
-from tests.fakes import ScriptedModels
+from coach.graph import GraphDeps, build_graph
+from coach.main import create_app
+from coach.stt import Transcriber
+from tests.fakes import FakeRepository, ScriptedModels
+from tests.tokens import ISSUER, TokenFactory
 
 ANSWER = (
     "I hear you, budget matters and I understand your concern about the price. "
@@ -110,3 +117,45 @@ def make_models() -> ModelsFactory:
 @pytest.fixture
 def user_id() -> UUID:
     return uuid4()
+
+
+@pytest.fixture
+def tokens() -> TokenFactory:
+    return TokenFactory()
+
+
+@pytest.fixture
+def repository(scenario: Scenario) -> FakeRepository:
+    return FakeRepository(scenarios={scenario.id: scenario})
+
+
+@pytest.fixture
+def models(make_models: ModelsFactory) -> ScriptedModels:
+    return make_models()
+
+
+@pytest.fixture
+def transcriber() -> Transcriber | None:
+    """Voice disabled unless a test module overrides this fixture."""
+    return None
+
+
+@pytest.fixture
+async def client(
+    settings: Settings,
+    repository: FakeRepository,
+    models: ScriptedModels,
+    tokens: TokenFactory,
+    transcriber: Transcriber | None,
+) -> AsyncIterator[httpx.AsyncClient]:
+    services = Services(
+        settings=settings,
+        repository=repository,
+        verifier=TokenVerifier(issuer=ISSUER, audience="authenticated", key_set=tokens.key_set),
+        graph=build_graph(),
+        graph_deps=GraphDeps(models=models, repository=repository, grader_model="grader/model"),
+        transcriber=transcriber,
+    )
+    transport = httpx.ASGITransport(app=create_app(settings, services))
+    async with httpx.AsyncClient(transport=transport, base_url="http://coach") as http:
+        yield http

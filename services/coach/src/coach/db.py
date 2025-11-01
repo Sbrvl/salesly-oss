@@ -57,6 +57,11 @@ _LOCK_USER = "select pg_advisory_xact_lock(hashtextextended(%s::text, 0))"
 _RECENT_ATTEMPTS = (
     "select count(*) from attempts where user_id = %s and created_at > now() - interval '24 hours'"
 )
+_RECENT_TRANSCRIPTIONS = """
+select count(*), min(created_at) + interval '24 hours' from usage_events
+where user_id = %s and kind = 'transcription' and created_at > now() - interval '24 hours'
+"""
+_INSERT_TRANSCRIPTION = "insert into usage_events (user_id, kind) values (%s, 'transcription')"
 # Runs as the function's owner: the count covers every user, which RLS would hide from the coach.
 _ALL_RECENT_ATTEMPTS = "select public.count_attempts_last_24h()"
 # The oldest attempt in the window leaves it first, freeing one slot.
@@ -65,8 +70,9 @@ select min(created_at) + interval '24 hours' from attempts
 where user_id = %s and created_at > now() - interval '24 hours'
 """
 _INSERT_ATTEMPT = """
-insert into attempts (user_id, scenario_id, parent_attempt_id, mode, prompt, answer, status)
-values (%s, %s, %s, %s, %s, %s, 'pending')
+insert into attempts
+    (user_id, scenario_id, parent_attempt_id, mode, prompt, answer, speech, status)
+values (%s, %s, %s, %s, %s, %s, %s, 'pending')
 returning id
 """
 _INSERT_EVALUATION = """
@@ -113,6 +119,10 @@ class AttemptRepository(Protocol):
 
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
         """Insert a pending attempt, or return None when the user is at the daily limit."""
+        ...
+
+    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> datetime | None:
+        """Record a transcription; at the daily limit, return when the oldest one leaves it."""
         ...
 
     async def attempt_limit_resets_at(self, user_id: UUID) -> datetime:
@@ -189,12 +199,25 @@ class PostgresRepository:
                     attempt.mode,
                     attempt.prompt,
                     attempt.answer,
+                    Jsonb(attempt.speech.model_dump(mode="json")) if attempt.speech else None,
                 ),
             )
             inserted = await cursor.fetchone()
         if inserted is None:
             raise RuntimeError("insert into attempts returned no id")
         return UUID(str(inserted[0]))
+
+    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> datetime | None:
+        async with self._as_user(user_id) as conn:
+            await conn.execute(_LOCK_USER, (user_id,))
+            row = await (await conn.execute(_RECENT_TRANSCRIPTIONS, (user_id,))).fetchone()
+            if row is None:
+                return datetime.now(UTC)
+            count, resets_at = row
+            if count >= daily_limit:
+                return resets_at or datetime.now(UTC)
+            await conn.execute(_INSERT_TRANSCRIPTION, (user_id,))
+        return None
 
     async def attempt_limit_resets_at(self, user_id: UUID) -> datetime:
         async with self._as_user(user_id) as conn:

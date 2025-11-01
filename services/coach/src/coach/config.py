@@ -61,6 +61,13 @@ class Settings(StoreSettings):
     # Model calls in flight at once per process; 1 suits a single-request local server (Ollama).
     llm_max_concurrency: int = Field(default=4, ge=1)
 
+    stt_base_url: AnyHttpUrl = AnyHttpUrl("https://api.groq.com/openai/v1")
+    # Voice answers are enabled only when this is set.
+    stt_api_key: SecretStr | None = None
+    stt_model: str = "whisper-large-v3-turbo"
+    # Transcriptions each user may request in any rolling 24 hours; each is paid for.
+    daily_transcription_limit: int = Field(default=60, ge=1)
+
     daily_attempt_limit: int = Field(default=30, ge=1)
     # Safety budget across all users, so a flood of new accounts cannot run up the model bill.
     global_daily_attempt_limit: int = Field(default=2000, ge=1)
