@@ -10,6 +10,8 @@ Rehearse sales objections and interview questions by text or voice, and get feed
 
 ![Answering an objection and watching the evidence-backed feedback arrive](docs/media/demo.gif)
 
+A guest goes from the landing page to a graded answer in about 35 seconds ([video](docs/media/demo.mp4)). Recorded on a fresh clone with `make dev` and a local model through Ollama; the grading wait is sped up three times.
+
 [Quickstart](#quickstart) · [How evaluation works](#how-evaluation-works) · [Architecture](docs/architecture.md) · [Deploy](docs/deploy.md) · [Contributing](CONTRIBUTING.md)
 
 ## Why

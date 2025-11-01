@@ -48,8 +48,9 @@ Settings, API Keys) or delete the Auth0 application and the old Supabase project
 
 ## Process notes (no action needed)
 
-- **Reviews:** the Codex CLI usage limit was hit at 13:14 UTC (it resets around 17:10 UTC), so PRs
-  #13, #14, #16 and #17 were each reviewed by two independent agent reviewers instead of one agent
-  plus Codex.
+- **Reviews:** the Codex CLI usage limit was hit at 13:14 UTC (it resets around 17:10 UTC). PRs
+  #13, #14, #17, #19 and #20 were therefore reviewed by one independent agent reviewer each, without
+  Codex; #16 got two agent reviews (the second covered the workspace restyle). Running Codex over
+  those PRs once the limit resets is a cheap extra check.
 - **Rate limits:** GitHub's secondary rate limits on content creation slowed PR creation and review
   replies; the agents waited and retried rather than batching faster.
