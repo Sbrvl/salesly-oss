@@ -52,3 +52,4 @@ files = ["src", "tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+markers = ["db: runs against the Postgres at DATABASE_URL; skipped when it is unset"]
