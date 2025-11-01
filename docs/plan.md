@@ -39,8 +39,9 @@ cannot write them, so a score in the database is always one the grader produced.
 
 ### Evaluation pipeline (LangGraph)
 
-1. **retrieve**: embed the answer (local fastembed model, no API key), fetch the closest reference
-   answer and the user's own past attempts on similar scenarios (pgvector).
+1. **retrieve**: the user's own past attempts on this or a similar scenario (pgvector over
+   scenario embeddings from a local fastembed model, no API key), as levels per criterion. Under a
+   2 s timeout; grading goes on without memory on failure.
 2. **grade**: one structured LLM call grades every rubric criterion on a 0-3 level
    (Missing, Developing, Solid, Strong) and must cite verbatim evidence from the answer.
 3. **verify**: deterministic. Every quote must match the answer word for word after
@@ -64,7 +65,7 @@ transcription endpoint), and delivery metrics (pace, filler words, long pauses) 
 | ------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
 | `profiles`    | display name, focus (sales or interview), role, context, weekly goal                                                     | user (own row, whitelisted columns) |
 | `scenarios`   | kind, title, topic, skill, difficulty, situation, prompt, rubric (jsonb), reference answer, embedding                    | migrations and seed only            |
-| `attempts`    | user, scenario, parent attempt (retry chain), mode, prompt answered, answer text, speech metrics, status, embedding      | coach only                          |
+| `attempts`    | user, scenario, parent attempt (retry chain), mode, prompt answered, answer text, speech metrics, status                 | coach only                          |
 | `evaluations` | attempt, score, criteria (jsonb), red flags, follow-ups, summary, model, prompt version, tokens, cost, latency, trace id | coach only                          |
 
 Rubric shape: `{"criteria": [{"id", "label", "description", "weight"}], "red_flags": [{"id", "label"}]}`.
@@ -96,7 +97,7 @@ after an independent review whose comments are answered on the PR.
 | 1   | chore: monorepo layout, tooling and CI                                 | One place for web, coach and database; strict TypeScript, lint, format, pre-commit, CI, secret scanning                         |
 | 2   | feat(db): schema, row level security and policy tests                  | Replace hand-run SQL with migrations; RLS on every table, proven by pgTAP tests in CI; seed from the scenario data              |
 | 3   | feat(coach): evaluation service with evidence-checked rubric grading   | The core: LangGraph pipeline, deterministic scoring, SSE, JWT verification, rate limiting, cost accounting, Langfuse tracing    |
-| 4   | feat(coach): progress memory and reference answers with pgvector       | Feedback that remembers you: retrieval of your past attempts and the closest reference answer                                   |
+| 4   | feat(coach): progress memory and reference answers with pgvector       | Feedback that remembers you: retrieval of your past attempts on this and similar scenarios                                      |
 | 5   | feat(coach): voice answers with pace, filler and pause analysis        | Speech-to-text with word timestamps and delivery metrics computed in code                                                       |
 | 6   | test(coach): calibration evals with expected score ranges              | A fixed set of graded sample answers run against the real model in CI, with a committed report                                  |
 | 7   | feat(web): Supabase Auth, data layer and design system                 | Replace Auth0 and the service-role key; validated env, RLS-scoped reads, app shell, command menu, dark mode                     |

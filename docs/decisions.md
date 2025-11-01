@@ -102,6 +102,8 @@ Each entry records the context, the options, the panel views that weighed in, th
 
 **Consequences.** No embedding API key or cost. The coach image is larger because the model is baked in.
 
+**Revision (PR 4 review).** The reference-answer anchor was dropped: another scenario's reference could reach a user who had not answered it through the grader's unverified rationale, and the user's own answer steered which one was picked. Embeddings now have one job, progress memory, comparing scenarios (title, situation and prompt; never the reference answer) at a 0.8 cosine threshold measured on the seed data. Answers are no longer embedded, so the service never loads the model and `attempts.embedding` is dropped; only the scenario backfill uses it.
+
 ## D6. Voice: record, transcribe, correct, then evaluate
 
 **Context.** Speech recognition errors and slow replies are the top complaints about voice competitors; a missing text fallback was criticised in Interview Warmup.

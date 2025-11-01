@@ -7,15 +7,16 @@ The model grades each criterion on a 0-3 level and must quote the answer; the se
 every quote against the answer, re-grades unsupported criteria once, and computes the score
 itself. See [docs/plan.md](../../docs/plan.md) for the architecture and API contract.
 
-Before grading, the coach embeds the answer locally (fastembed, `BAAI/bge-small-en-v1.5`, 384
-dimensions, no API key) and retrieves two things with pgvector:
+Before grading, the coach retrieves the user's three most recent evaluated attempts on this
+scenario or on a similar one (scenario embeddings at cosine similarity 0.8 or more, compared with
+pgvector), with their level on each criterion, so the coach summary can say what improved or
+still repeats. Scores are never shown to the coach. The grader sees only the current scenario's
+own reference answer, as calibration, and is told never to reproduce it in a rationale.
 
-- the reference answer of the most similar other scenario of the same kind, shown to the grader
-  as a calibration example. It is never evidence: quotes must come from the user's answer.
-- the user's three most recent evaluated attempts on this or clearly similar scenarios, with their
-  scores and weakest criteria, so the coach summary can say what improved or still repeats.
-
-Retrieval is optional: if the model or the query fails, the attempt is graded without it.
+Scenario embeddings cover the title, situation and prompt (never the reference answer) and are
+computed locally by the backfill below (fastembed, `BAAI/bge-small-en-v1.5`, 384 dimensions, no
+API key). The service itself never loads the model. Retrieval is optional: if the query fails or
+takes more than 2 seconds, the attempt is graded without memory.
 
 Every user-scoped query sets `app.user_id` for its transaction first; the database policies for
 the `salesly_coach` role match only that user's rows.
@@ -29,7 +30,7 @@ uv run uvicorn --factory coach.main:app_from_env --reload
 ```
 
 Embed the scenarios once after seeding (idempotent, only scenarios without an embedding; pass
-`--refresh` after changing the model):
+`--refresh` after changing the model or the embedded text):
 
 ```sh
 uv run python -m coach.embed_scenarios
