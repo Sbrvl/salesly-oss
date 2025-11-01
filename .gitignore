@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js / build output
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
+.vercel/
+.claude/settings.local.json
+
+# Supabase local state
+supabase/.branches/
+supabase/.temp/
+
+# Data dumps
+*.dump
+*.sql.gz
+*.backup
+dumps/
+
+# Logs and OS noise
+*.log
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+graphify-out/
