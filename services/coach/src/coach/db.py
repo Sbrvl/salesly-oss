@@ -74,17 +74,19 @@ select 1 from practice_rounds
 where id = (select round_id from attempts where id = %s)
 for update
 """
-# Runs in the evaluation's transaction: the round is complete once every scenario in it has an
-# evaluated attempt in it.
+# Runs in the evaluation's transaction: the round is complete once every moment in it has an
+# evaluated attempt in it. A moment whose scenario was archived after the round started is
+# skipped (retired), so a round never waits on a scenario practice no longer offers.
 _COMPLETE_ROUND = """
 update practice_rounds r set completed_at = now()
 from attempts a
 where a.id = %s and r.id = a.round_id and r.completed_at is null
   and not exists (
-    select 1 from unnest(r.scenario_ids) as scenario(id)
+    select 1 from unnest(r.scenario_ids) as moment(id)
+    join scenarios s on s.id = moment.id and s.archived_at is null
     where not exists (
       select 1 from attempts b
-      where b.round_id = r.id and b.scenario_id = scenario.id and b.status = 'evaluated'
+      where b.round_id = r.id and b.scenario_id = moment.id and b.status = 'evaluated'
     )
   )
 """

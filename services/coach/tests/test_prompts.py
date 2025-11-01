@@ -112,7 +112,7 @@ def every_system_prompt(scenario: Scenario, user_text: UserText) -> list[str]:
 
 
 def test_prompt_version_is_v4() -> None:
-    assert PROMPT_VERSION == "v4"
+    assert PROMPT_VERSION == "v4.1"
 
 
 def test_every_prompt_is_a_tech_sales_phone_call_with_the_buyer(scenario: Scenario) -> None:

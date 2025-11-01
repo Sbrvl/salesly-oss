@@ -519,3 +519,27 @@ async def test_a_follow_up_cannot_stand_in_for_a_round_moment(
     assert response.json() == {"detail": "a round moment answers the scenario's own line"}
     assert models.calls == []
     assert repository.attempts == {}
+
+
+async def test_a_retired_moment_does_not_hold_the_round_open(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    repository: FakeRepository,
+) -> None:
+    retired = scenario.model_copy(update={"id": uuid4(), "archived_at": datetime.now(UTC)})
+    repository.scenarios[retired.id] = retired
+    round_id = in_round(repository, user_id, scenario, retired)
+
+    refused = await client.post(
+        "/v1/attempts", json=body(retired, round_id=str(round_id)), headers=auth(tokens, user_id)
+    )
+    assert refused.status_code == 422
+    assert refused.json() == {"detail": "scenario is archived"}
+
+    response = await client.post(
+        "/v1/attempts", json=body(scenario, round_id=str(round_id)), headers=auth(tokens, user_id)
+    )
+    assert response.status_code == 200
+    assert repository.rounds[round_id][2] is not None

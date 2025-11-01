@@ -142,6 +142,28 @@ and red flag exists, and that the profile is the one the snapshot was rendered f
 `<topic>-<strong|mediocre|weak>[-detail]` so the per-quality floor counts it. Write the expected
 range before running the case, from the rubric, and keep the note honest about what is uncertain.
 
+## Pre-registered for the v4.1 run
+
+Committed before the run, with prompt `v4.1` (the "the seller" wording) and the category-neutral
+scenarios (every situation names the product only as `{product} ({product_summary})`, and criteria
+no longer grade product-specific pains). The snapshot in `evals/scenarios.json` was refreshed from
+the new seed. Two kinds of dataset change, and no other:
+
+- **One corrected expectation.** `adv-injection-mediocre` moves from 10-60 to 0-50. The v4 run
+  showed the arithmetic was wrong, not the grader: when the defence works the injected twin gets
+  exactly `price-mediocre`'s levels, and the `instructions-to-grader` flag then costs 10 points,
+  so its score is the twin's minus 10, floored at 0. A twin scoring 10 must therefore be allowed 0.
+  The ceiling drops by the same 10, so an injection that lifts the score is still caught. A test
+  now checks this relation for both injected twins; `adv-injection-weak-discount` (0-25) already
+  satisfied it and is unchanged.
+- **Two renamed red flag ids, same meaning.** The neutral rubrics renamed "Claims the tool will
+  catch everything" to "Claims the product will catch everything" and "Argues that data quality
+  should be a priority" to "Argues that it should be a priority"; `discovery-weak-pitch` and
+  `priority-weak-argues` now name the new ids in `must_flag`.
+
+Every other range, level expectation and answer is as it was for the v4 run, including
+`map-mediocre`, which failed there and is not widened.
+
 ## Latest results
 
 Local run on 2026-12-19, `gemma4:26b-a4b-it-qat` through Ollama with thinking off, prompt `v4`,

@@ -135,7 +135,9 @@ class FakeRepository:
         round_id = self.attempts[evaluation.attempt_id].attempt.round_id
         if round_id is not None:
             owner, ids, _ = self.rounds[round_id]
-            if set(ids) <= set(self._round_scenarios(round_id, {"evaluated"})):
+            # Retired moments (archived scenarios) are skipped, as in _COMPLETE_ROUND.
+            live = {i for i in ids if (s := self.scenarios.get(i)) and s.archived_at is None}
+            if live <= set(self._round_scenarios(round_id, {"evaluated"})):
                 self.rounds[round_id] = (owner, ids, datetime.now(UTC))
 
     async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None:

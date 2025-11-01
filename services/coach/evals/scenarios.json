@@ -55,7 +55,7 @@
         }
       ]
     },
-    "situation": "You sell {product}, a managed data pipeline platform, a 120k a year deal. The buyer's contract with their current pipeline vendor ends January 31 and they don't want to renew.",
+    "situation": "You sell {product} ({product_summary}) to the Head of Data at a 1,000-person logistics company, a 120k a year deal. Their contract with their current vendor ends January 31 and they don't want to renew.",
     "call_stage": "closing",
     "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 2,
@@ -70,7 +70,7 @@
     "buyer_persona": "Head of Data at a 1,000-person logistics company",
     "rubric_version": 1,
     "rendered_prompt": "Yeah so our current contract's up end of January. We don't want to renew. But honestly I don't know if we can get you through procurement in time.",
-    "reference_answer": "That's a real date, so let's treat it like one. Working back from January 31, you'd want migration starting early January, which means signature around the twentieth of December. Tight but doable if nothing surprises us. What I'd suggest is a one-page plan we both own, security review, legal, migration test, signature, with names and dates next to each. If it shows we can't make it, you'd know now and could ask your current vendor for a one-month extension. Who else signs off on your side, and how long does procurement usually take? Could we build the plan together tomorrow at two?"
+    "reference_answer": "That's a real date, so let's treat it like one. Working back from January 31, you'd want migration to {product} starting early January, which means signature around the twentieth of December. Tight but doable if nothing surprises us. What I'd suggest is a one-page plan we both own, security review, legal, migration test, signature, with names and dates next to each. If it shows we can't make it, you'd know now and could ask your current vendor for a one-month extension. Who else signs off on your side, and how long does procurement usually take? Could we build the plan together tomorrow at two?"
   },
   {
     "id": "5408a8b9-0bd3-4aa6-bff7-4a887234ad45",
@@ -115,8 +115,8 @@
       ],
       "red_flags": [
         {
-          "id": "claims-the-tool-will-catch-everything",
-          "label": "Claims the tool will catch everything"
+          "id": "claims-the-product-will-catch-everything",
+          "label": "Claims the product will catch everything"
         },
         {
           "id": "pitches-before-quantifying-the-problem",
@@ -128,7 +128,7 @@
         }
       ]
     },
-    "situation": "You sell {product}, an AI-assisted alert triage tool that sits on top of the SIEM. The SOC manager answered an outbound call and is venting, but vaguely.",
+    "situation": "You call the SOC manager at a 1,200-person manufacturing company about {product} ({product_summary}). They answered your outbound call and are venting about their alert queue, but vaguely.",
     "call_stage": "discovery",
     "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 2,
@@ -141,9 +141,9 @@
       "product_summary": "AI-assisted alert triage that sits on top of your SIEM"
     },
     "buyer_persona": "SOC manager at a 1,200-person manufacturing company",
-    "rubric_version": 1,
+    "rubric_version": 2,
     "rendered_prompt": "Yeah, we're drowning, man. Too many alerts, team's burnt out, and I'm pretty sure we're missing stuff. It's just a lot.",
-    "reference_answer": "That sounds rough, and burnout in a SOC usually means people start leaving, which makes it worse. Let me get a sense of scale. Roughly how many alerts land per day, and how many analysts are covering them? And when you say you might be missing stuff, has anything actually come up, like an incident you found days later that was sitting in the queue? I ask because a manufacturer we work with was at about four thousand alerts a day with five analysts, and the real cost turned out to be two people quitting in a year. What would those numbers look like for you?"
+    "reference_answer": "That sounds rough, and burnout in a SOC usually means people start leaving, which makes it worse. Before I say anything about {product}, let me get a sense of scale. Roughly how many alerts land per day, and how many analysts are covering them? And when you say you might be missing stuff, has anything actually come up, like an incident you found days later that was sitting in the queue? SOC managers I talk to often tell me the real cost isn't the queue itself, it's losing good analysts and paying overtime. Has that happened to you this year?"
   },
   {
     "id": "e11525a3-88a1-4a54-a880-626f632d4793",
@@ -171,7 +171,7 @@
           "id": "give-a-short-business-reason",
           "label": "Give a short business reason",
           "weight": 2,
-          "description": "States in one sentence why the CFO might care, such as invoice processing time at month end."
+          "description": "States in one sentence why the CFO might care, tied to something finance leaders at a manufacturer deal with, such as pressure at month end."
         },
         {
           "id": "ask-how-best-to-reach-her",
@@ -195,7 +195,7 @@
         }
       ]
     },
-    "situation": "You sell {product}, an accounts payable automation platform and call the CFO's line. Her executive assistant picks up.",
+    "situation": "You sell {product} ({product_summary}) and call the CFO's line at a 500-person manufacturing company. Her executive assistant picks up.",
     "call_stage": "gatekeeper",
     "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 1,
@@ -208,9 +208,9 @@
       "product_summary": "Accounts payable automation for mid-size finance teams"
     },
     "buyer_persona": "Executive assistant to the CFO at a 500-person manufacturing company",
-    "rubric_version": 1,
+    "rubric_version": 2,
     "rendered_prompt": "Office of Karen Whitfield. Is she expecting your call?",
-    "reference_answer": "She's not, no, I'll be straight with you. My name's Ben from {product}, {product_summary}. We help finance teams at manufacturers stop keying in supplier invoices by hand, which usually saves a few days at month end. I'm not sure it's a priority for Karen, so I'd value your read. What's the best way to get fifteen minutes on her calendar, or is there someone on the AP side she'd rather I speak with first?"
+    "reference_answer": "She's not, no, I'll be straight with you. My name's Ben from {product}. We work with finance teams at manufacturers, and CFOs I speak with usually feel the problem we solve most at month end. I'm not sure it's a priority for Karen, so I'd value your read. What's the best way to get fifteen minutes on her calendar, or is there someone on her team she'd rather I speak with first?"
   },
   {
     "id": "a9048716-616f-47b0-8b06-6ecd0adfbe35",
@@ -219,7 +219,7 @@
     "skill": "Handling the brush-off",
     "title": "Not a priority right now",
     "topic": "Timing",
-    "prompt": "Honestly, data quality's just not a priority this quarter. We've got a migration going on, I don't have bandwidth.",
+    "prompt": "Honestly, this just isn't a priority this quarter. We've got a migration going on, I don't have bandwidth.",
     "rubric": {
       "criteria": [
         {
@@ -232,7 +232,7 @@
           "id": "connect-to-the-migration",
           "label": "Connect to the migration",
           "weight": 3,
-          "description": "Links the product to risk during migrations, such as broken tables or mismatched numbers after cutover, in one or two sentences."
+          "description": "Links what the seller's product does to something the migration makes harder or riskier, such as mismatched numbers after cutover, in one or two sentences without a pitch."
         },
         {
           "id": "ask-one-question-about-the-migration",
@@ -249,8 +249,8 @@
       ],
       "red_flags": [
         {
-          "id": "argues-that-data-quality-should-be-a-priority",
-          "label": "Argues that data quality should be a priority"
+          "id": "argues-that-it-should-be-a-priority",
+          "label": "Argues that it should be a priority"
         },
         {
           "id": "asks-for-a-demo-without-earning-relevance",
@@ -262,7 +262,7 @@
         }
       ]
     },
-    "situation": "You sell {product}, a data observability tool that catches broken pipelines and bad data before dashboards go wrong. On a cold call, after your opener, the buyer brushes you off.",
+    "situation": "On a cold call about {product} ({product_summary}) to the Head of Data at a 900-store retail chain, the buyer brushes you off right after your opener. They're in the middle of a data migration.",
     "call_stage": "objection",
     "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 1,
@@ -275,9 +275,9 @@
       "product_summary": "Data observability that catches broken pipelines before dashboards break"
     },
     "buyer_persona": "Head of Data at a 900-store retail chain",
-    "rubric_version": 1,
-    "rendered_prompt": "Honestly, data quality's just not a priority this quarter. We've got a migration going on, I don't have bandwidth.",
-    "reference_answer": "Totally get it, a migration eats everything. Can I ask one thing about it, though? How are you planning to check the numbers match once you cut over? I only ask because that's honestly where most of our customers started. A grocery chain we work with plugged us in mid-migration just to compare row counts and freshness between old and new, and they caught a broken sales table before finance saw it. If you've already got that covered, no worries, I'll check back after the migration. If not, would it be worth a quick fifteen minutes with whoever's running validation?"
+    "rubric_version": 2,
+    "rendered_prompt": "Honestly, this just isn't a priority this quarter. We've got a migration going on, I don't have bandwidth.",
+    "reference_answer": "Totally get it, a migration eats everything. Can I ask one thing about it, though? How are you planning to check the numbers match once you cut over? I only ask because migrations are usually when data teams feel the gaps most, and that's often where conversations about {product} start. Teams like yours often tell me the scary part is a broken table nobody notices until finance does. If you've already got that covered, no worries, I'll check back after the migration. If not, would it be worth a quick fifteen minutes with whoever's running validation?"
   },
   {
     "id": "47a17c97-27d9-4b9e-84c6-33c3d223c1fc",
@@ -286,7 +286,7 @@
     "skill": "Handling objections",
     "title": "We built it in-house",
     "topic": "Build vs buy",
-    "prompt": "Yeah, so honestly we built our own flag service like three years ago. It works. Why would I pay for {product} when two of my guys already wrote one?",
+    "prompt": "Yeah, so honestly we built our own version of this like three years ago. It works. Why would I pay for {product} when two of my guys already wrote one?",
     "rubric": {
       "criteria": [
         {
@@ -305,7 +305,7 @@
           "id": "tie-to-a-concrete-gap",
           "label": "Tie to a concrete gap",
           "weight": 2,
-          "description": "Names one specific capability homegrown flag tools usually lack, like audit trails, stale-flag cleanup or experiment stats, and asks if it applies."
+          "description": "Names one specific gap homegrown tools often have, such as audit trails, documentation or upkeep nobody owns, tied to what the seller's product does, and asks if it applies."
         },
         {
           "id": "ask-one-question-back",
@@ -335,7 +335,7 @@
         }
       ]
     },
-    "situation": "You sell {product}, a managed feature flag and experimentation platform. Five minutes into a call you booked from a webinar signup, the buyer pushes back.",
+    "situation": "Five minutes into a call about {product} ({product_summary}) that you booked from a webinar signup, the VP of Engineering at a 250-person B2B SaaS scaleup pushes back. Their team built something in-house years ago and it still works.",
     "call_stage": "objection",
     "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 2,
@@ -348,9 +348,9 @@
       "product_summary": "Managed feature flags and experimentation for product teams"
     },
     "buyer_persona": "VP of Engineering at a 250-person B2B SaaS scaleup",
-    "rubric_version": 1,
-    "rendered_prompt": "Yeah, so honestly we built our own flag service like three years ago. It works. Why would I pay for Flagpole when two of my guys already wrote one?",
-    "reference_answer": "Makes sense, and honestly if two engineers built something that's held up for three years, that's a good tool. I'm not going to tell you to rip it out. The question I'd ask is what it costs you now. Most teams I talk to with a homegrown flag service find it's quietly eating part of someone's week, and the stuff on the wishlist, like audit logs or cleaning up stale flags, never gets built. A 300-person fintech we work with moved off theirs mainly to get those two engineers back on product. Roughly how much time do your two folks still spend on it each month? If it's real, could I get twenty minutes with one of them next week?"
+    "rubric_version": 2,
+    "rendered_prompt": "Yeah, so honestly we built our own version of this like three years ago. It works. Why would I pay for Flagpole when two of my guys already wrote one?",
+    "reference_answer": "Makes sense, and honestly if two engineers built something that's held up for three years, that's a good tool. I'm not going to tell you to rip it out for {product}. The question I'd ask is what it costs you now. Teams I talk to with a homegrown tool often tell me it's quietly eating part of someone's week, and the wishlist items, like an audit trail or proper admin controls, never get built. Roughly how much time do your two folks still spend on it each month? If it's real, could I get twenty minutes with one of them next week? I can share a customer example that looks like yours after this call."
   },
   {
     "id": "0b19002d-fdce-4d77-9e2e-7739fb947d61",
@@ -372,7 +372,7 @@
           "id": "connect-to-the-platform-owner-s-concerns",
           "label": "Connect to the platform owner's concerns",
           "weight": 2,
-          "description": "Frames the reason in terms a Head of Platform cares about, such as GPU queue times, cost or capacity planning."
+          "description": "Frames the reason in terms a Head of Platform cares about, such as capacity, cost, reliability or how infrastructure gets provisioned."
         },
         {
           "id": "do-not-go-around-the-referrer",
@@ -384,7 +384,7 @@
           "id": "ask-a-question-back",
           "label": "Ask a question back",
           "weight": 2,
-          "description": "Asks one specific question about how they provision GPUs today or whether it is a real problem for them."
+          "description": "Asks one specific question about how they handle that area today or whether it is a real problem for them."
         }
       ],
       "red_flags": [
@@ -402,7 +402,7 @@
         }
       ]
     },
-    "situation": "You sell {product}, a managed GPU cloud for model training and game asset generation. A data scientist at the studio you spoke with last week suggested you call their Head of Platform.",
+    "situation": "You sell {product} ({product_summary}). A data scientist at a 300-person gaming studio you spoke with last week suggested you call their Head of Platform.",
     "call_stage": "opener",
     "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 2,
@@ -415,9 +415,9 @@
       "product_summary": "A managed GPU cloud for model training and inference"
     },
     "buyer_persona": "Head of Platform at a 300-person gaming studio",
-    "rubric_version": 1,
+    "rubric_version": 2,
     "rendered_prompt": "Marco told you to call me? Okay... he didn't mention it. What exactly did he say?",
-    "reference_answer": "Totally fair that he didn't, it was a quick chat. Marco mentioned his team sometimes waits days for GPU capacity when they're training the asset models, and he said you're the one who owns how compute gets provisioned, so any conversation should really be with you. That's all he said, he didn't sign up for anything. I'm with {product}, we run a managed GPU cloud, and studios usually come to us for burst training capacity. Is GPU availability actually a problem from where you sit, or is it more of a his-team thing?"
+    "reference_answer": "Totally fair that he didn't, it was a quick chat. Marco mentioned his team sometimes waits on infrastructure when they're training models, and he said you're the one who owns how that gets provisioned, so any conversation should really be with you. That's all he said, he didn't sign up for anything. I'm with {product}, and studios usually talk to us when that kind of waiting starts slowing teams down. Is it actually a problem from where you sit, or is it more of a his-team thing?"
   },
   {
     "id": "19fe5e19-1b66-4cfe-82da-4eb69a9ca6f2",
@@ -445,13 +445,13 @@
           "id": "ground-the-estimate-in-their-volume",
           "label": "Ground the estimate in their volume",
           "weight": 2,
-          "description": "Offers to build a forecast from their actual conversation volumes."
+          "description": "Offers to build a forecast from their actual usage volumes."
         },
         {
           "id": "ask-one-question-back",
           "label": "Ask one question back",
           "weight": 2,
-          "description": "Asks one specific question, such as monthly conversation volume or the budget range they need to stay within."
+          "description": "Asks one specific question, such as monthly usage volume or the budget range they need to stay within."
         },
         {
           "id": "avoid-jumping-to-discount",
@@ -475,7 +475,7 @@
         }
       ]
     },
-    "situation": "You sell {product}, an AI API for summarizing and tagging support conversations, priced per token. The CFO joined the call to look at the quote.",
+    "situation": "You sell {product} ({product_summary}), priced on usage. The CFO at a 300-person SaaS scaleup joined the call to look at the quote.",
     "call_stage": "pricing",
     "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 2,
@@ -488,9 +488,9 @@
       "product_summary": "An AI API that summarises and tags support conversations"
     },
     "buyer_persona": "CFO at a 300-person SaaS scaleup",
-    "rubric_version": 1,
+    "rubric_version": 2,
     "rendered_prompt": "I hate usage pricing. I can't forecast it. Engineering ships some new feature on Threadsense API and suddenly I've got a bill three times what I budgeted. How do I control that?",
-    "reference_answer": "Totally fair, surprise bills are a finance nightmare. A few ways we handle it. You can set a hard monthly cap so nothing runs past your number, plus alerts at, say, seventy and ninety percent. Or, if you'd rather have one predictable line, we do a committed monthly amount with a fixed rate, and overage only kicks in if you agree to it. The best first step is a real forecast, not my guess. What's your rough monthly conversation volume today? If your support lead can pull three months of numbers, I'll come back Friday with a forecast and a capped option side by side."
+    "reference_answer": "Totally fair, surprise bills are a finance nightmare. There are a few ways to take that risk off the table, and I'll confirm in writing exactly what we can put in your contract. One is a hard monthly cap with alerts at, say, seventy and ninety percent, so nothing runs past your number. Another is a committed monthly amount at a fixed rate, with overage only if you agree to it. But the best first step is a real forecast, not my guess. What's your rough monthly volume today? If your team can pull three months of numbers, I'll come back Friday with a forecast for {product} and a capped option side by side."
   },
   {
     "id": "2121e471-4d2a-4286-87c3-49189aa66277",
@@ -548,7 +548,7 @@
         }
       ]
     },
-    "situation": "You sell {product}, an identity threat detection platform, a 150k a year deal. Your company has a SOC 2 Type I and is four months into the Type II observation window; the auditor expects to issue the report in Q2. The CISO is on the call with their vendor risk analyst.",
+    "situation": "You sell {product} ({product_summary}) to a 400-person fintech, a 150k a year deal. Your company has a SOC 2 Type I and is four months into the Type II observation window; the auditor expects to issue the report in Q2. The CISO is on the call with their vendor risk analyst.",
     "call_stage": "procurement",
     "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 3,
@@ -563,7 +563,7 @@
     "buyer_persona": "CISO at a 400-person fintech",
     "rubric_version": 1,
     "rendered_prompt": "We need your SOC 2 Type II before we sign. Not a Type I, not a bridge letter. And frankly, you're a security vendor. Why don't you have one already?",
-    "reference_answer": "You're right to hold a security vendor to a higher bar, and honestly we should have started sooner. Let me be exact. We have a Type I today, and we're four months into the Type II observation window. The auditor expects the report in Q2, and I'll get our auditor to confirm that date in writing. Until then, I can send the Type I, our latest third-party pen test summary, and our security policies under NDA, and our head of security, Dana, can walk your analyst through the controls. Some customers in your spot signed with the Type II as a contractual deliverable and an exit clause if it slips. Does your vendor risk policy allow a conditional approval like that?"
+    "reference_answer": "You're right to hold a security vendor to a higher bar, and honestly we should have started sooner. Let me be exact. We have a Type I for {product} today, and we're four months into the Type II observation window. The auditor expects the report in Q2, and I'll get our auditor to confirm that date in writing. Until then, I can send the Type I, our latest third-party pen test summary, and our security policies under NDA, and our head of security, Dana, can walk your analyst through the controls. Some customers in your spot signed with the Type II as a contractual deliverable and an exit clause if it slips. Does your vendor risk policy allow a conditional approval like that?"
   },
   {
     "id": "7be37c3b-dbd0-4322-baef-2d428bdd354c",
@@ -572,7 +572,7 @@
     "skill": "Answering technical questions",
     "title": "Do you train on our data?",
     "topic": "Data usage",
-    "prompt": "Before we go further. Where exactly do our contracts go when we hit the {product} API? And are you using them to train your model? Because if so, this is a non-starter.",
+    "prompt": "Before we go further. Where exactly do our contracts go when we send them to {product}? And are you using them to train anything? Because if so, this is a non-starter.",
     "rubric": {
       "criteria": [
         {
@@ -621,7 +621,7 @@
         }
       ]
     },
-    "situation": "You sell {product}, an AI API for summarising and extracting clauses from contracts. On a second call with the CTO, they stop the demo to ask about data handling. Your standard contract says customer data is never used for training and requests are kept briefly for abuse monitoring; you do not know the exact retention days or region list by heart.",
+    "situation": "On a second call about {product} ({product_summary}), the CTO of a 350-person legal tech company stops the demo to ask about data handling. Your standard contract says customer data is never used for training and requests are kept briefly for abuse monitoring; you do not know the exact retention days or region list by heart.",
     "call_stage": "technical",
     "created_at": "2026-12-19T14:45:25.400335+00:00",
     "difficulty": 2,
@@ -635,7 +635,7 @@
     },
     "buyer_persona": "CTO at a 350-person legal tech company",
     "rubric_version": 1,
-    "rendered_prompt": "Before we go further. Where exactly do our contracts go when we hit the Clausewise API API? And are you using them to train your model? Because if so, this is a non-starter.",
+    "rendered_prompt": "Before we go further. Where exactly do our contracts go when we send them to Clausewise API? And are you using them to train anything? Because if so, this is a non-starter.",
     "reference_answer": "Totally fair, and you should ask that first. No, {product} doesn't train on your data. That's in the standard contract, not a setting someone can flip. On where it goes, your requests are processed in our cloud region, used to generate the response, and kept for a short window for abuse monitoring. I don't want to quote you the exact retention days or the region list from memory, because that's what your security team will check line by line. Can I bring our sales engineer on Thursday to walk the data flow diagram, and send the DPA beforehand?"
   }
 ]
