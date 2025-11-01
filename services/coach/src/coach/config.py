@@ -60,6 +60,8 @@ class Settings(StoreSettings):
     # Voice answers are enabled only when this is set.
     stt_api_key: SecretStr | None = None
     stt_model: str = "whisper-large-v3-turbo"
+    # Transcriptions each user may request in any rolling 24 hours; each is paid for.
+    daily_transcription_limit: int = Field(default=60, ge=1)
 
     daily_attempt_limit: int = Field(default=30, ge=1)
     # Safety budget across all users, so a flood of new accounts cannot run up the model bill.

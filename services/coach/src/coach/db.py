@@ -56,6 +56,11 @@ _LOCK_USER = "select pg_advisory_xact_lock(hashtextextended(%s::text, 0))"
 _RECENT_ATTEMPTS = (
     "select count(*) from attempts where user_id = %s and created_at > now() - interval '24 hours'"
 )
+_RECENT_TRANSCRIPTIONS = """
+select count(*) from usage_events
+where user_id = %s and kind = 'transcription' and created_at > now() - interval '24 hours'
+"""
+_INSERT_TRANSCRIPTION = "insert into usage_events (user_id, kind) values (%s, 'transcription')"
 # Runs as the function's owner: the count covers every user, which RLS would hide from the coach.
 _ALL_RECENT_ATTEMPTS = "select public.count_attempts_last_24h()"
 _INSERT_ATTEMPT = """
@@ -108,6 +113,10 @@ class AttemptRepository(Protocol):
 
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
         """Insert a pending attempt, or return None when the user is at the daily limit."""
+        ...
+
+    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> bool:
+        """Record a transcription, or return False when the user is at the daily limit."""
         ...
 
     async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
@@ -187,6 +196,15 @@ class PostgresRepository:
         if inserted is None:
             raise RuntimeError("insert into attempts returned no id")
         return UUID(str(inserted[0]))
+
+    async def reserve_transcription(self, user_id: UUID, daily_limit: int) -> bool:
+        async with self._as_user(user_id) as conn:
+            await conn.execute(_LOCK_USER, (user_id,))
+            counted = await (await conn.execute(_RECENT_TRANSCRIPTIONS, (user_id,))).fetchone()
+            if counted is None or counted[0] >= daily_limit:
+                return False
+            await conn.execute(_INSERT_TRANSCRIPTION, (user_id,))
+        return True
 
     async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
         data = evaluation.model_dump(mode="json")

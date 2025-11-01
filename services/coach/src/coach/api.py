@@ -2,7 +2,7 @@
 
 import unicodedata
 from collections.abc import AsyncIterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -26,6 +26,9 @@ from coach.stt import Transcriber
 
 DB_MAX_ANSWER_CHARS = 6000
 MAX_PROMPT_CHARS = 2000
+# Each transcription holds its audio in memory while the provider works, so a process runs only
+# this many at once.
+MAX_CONCURRENT_TRANSCRIPTIONS = 4
 GLOBAL_LIMIT_MESSAGE = "the coach has reached today's attempt budget for everyone; try again later"
 
 _log = structlog.get_logger()
@@ -40,6 +43,9 @@ class Services:
     graph: EvaluationGraph
     graph_deps: GraphDeps
     transcriber: Transcriber | None = None
+    transcription_slots: anyio.Semaphore = field(
+        default_factory=lambda: anyio.Semaphore(MAX_CONCURRENT_TRANSCRIPTIONS)
+    )
 
 
 class AttemptRequest(BaseModel):

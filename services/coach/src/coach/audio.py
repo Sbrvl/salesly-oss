@@ -2,8 +2,11 @@
 
 from enum import StrEnum
 
-MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_AUDIO_SECONDS = 180
+# 180 s of browser MediaRecorder Opus at its highest common bitrate, 128 kbps, is
+# 180 * 128000 / 8 = 2.88 MB; 3 MiB adds about 9% for WebM or Ogg container overhead. Lower
+# bitrates fit far longer audio in the same bytes, which the per-user quota bounds.
+MAX_AUDIO_BYTES = 3 * 1024 * 1024
 
 
 class AudioFormat(StrEnum):

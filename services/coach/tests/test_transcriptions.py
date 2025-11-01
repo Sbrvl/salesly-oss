@@ -1,15 +1,21 @@
 import json
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
+import anyio
 import httpx
 import pytest
 import structlog
+from fastapi import HTTPException, Request
 from pydantic import SecretStr
+from starlette.types import Message
 
-from coach.audio import MAX_AUDIO_BYTES
+from coach.api import MAX_CONCURRENT_TRANSCRIPTIONS
+from coach.audio import MAX_AUDIO_BYTES, AudioFormat
+from coach.config import Settings
 from coach.domain import Scenario
-from coach.stt import OpenAICompatibleTranscriber, Transcriber, transcription_client
+from coach.stt import OpenAICompatibleTranscriber, Transcriber, Transcript, transcription_client
+from coach.transcriptions import MAX_BODY_BYTES, _limited_body
 from tests.conftest import ANSWER
 from tests.fakes import FakeRepository
 from tests.tokens import TokenFactory
@@ -109,7 +115,7 @@ async def test_requires_a_token(client: httpx.AsyncClient, stt: FakeStt) -> None
         (b"%PDF-1.7 not audio", 415),
         (OGG + b"\x00" * MAX_AUDIO_BYTES, 413),
     ],
-    ids=["not-audio", "over-10-mb"],
+    ids=["not-audio", "over-the-cap"],
 )
 async def test_rejects_bad_uploads_before_transcription(
     client: httpx.AsyncClient,
@@ -134,6 +140,90 @@ async def test_declared_oversize_body_is_refused_unread(
     response = await client.post("/v1/transcriptions", content=b"", headers=headers)
     assert response.status_code == 413
     assert stt.uploads == []
+
+
+async def test_body_is_counted_as_it_streams_whatever_content_length_says() -> None:
+    """A small Content-Length passes the header check; reading stops once the cap is passed."""
+    chunk = b"\x00" * 64 * 1024
+    received = 0
+
+    async def endless_body() -> Message:
+        nonlocal received
+        received += len(chunk)
+        return {"type": "http.request", "body": chunk, "more_body": True}
+
+    scope = {"type": "http", "method": "POST", "headers": [(b"content-length", b"1000")]}
+    with pytest.raises(HTTPException) as refused:
+        await _limited_body(Request(scope, endless_body))
+    assert refused.value.status_code == 413
+    assert received <= MAX_BODY_BYTES + len(chunk)
+
+
+async def test_over_the_daily_quota_is_429_without_calling_the_provider(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    stt: FakeStt,
+    settings: Settings,
+    repository: FakeRepository,
+) -> None:
+    repository.transcriptions.extend([user_id] * settings.daily_transcription_limit)
+    response = await transcribe(client, tokens, user_id)
+    assert response.status_code == 429
+    assert stt.uploads == []
+    assert (await transcribe(client, tokens, uuid4())).status_code == 200  # others unaffected
+
+
+async def test_each_transcription_is_reserved_before_the_provider_call(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    stt: FakeStt,
+    repository: FakeRepository,
+) -> None:
+    stt.response = httpx.Response(500)
+    assert (await transcribe(client, tokens, user_id)).status_code == 502
+    assert repository.transcriptions == [user_id]  # a failed call still counts
+
+
+class BlockingTranscriber:
+    def __init__(self) -> None:
+        self.started = 0
+        self.release: anyio.Event | None = None
+
+    async def transcribe(self, audio: bytes, audio_format: AudioFormat) -> Transcript:
+        self.started += 1
+        self.release = self.release or anyio.Event()
+        await self.release.wait()
+        return Transcript(text="", duration=1.0)
+
+
+@pytest.mark.parametrize("transcriber", [BlockingTranscriber()])
+async def test_a_busy_process_refuses_more_transcriptions(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    transcriber: BlockingTranscriber,
+) -> None:
+    async with anyio.create_task_group() as group:
+        for _ in range(MAX_CONCURRENT_TRANSCRIPTIONS):
+            group.start_soon(transcribe, client, tokens, user_id)
+        await anyio.wait_all_tasks_blocked()
+        assert transcriber.started == MAX_CONCURRENT_TRANSCRIPTIONS
+        assert (await transcribe(client, tokens, user_id)).status_code == 503
+        assert transcriber.release is not None
+        transcriber.release.set()
+    assert (await transcribe(client, tokens, user_id)).status_code == 200
+
+
+async def test_implausible_word_timings_are_502(
+    client: httpx.AsyncClient, tokens: TokenFactory, user_id: UUID, stt: FakeStt
+) -> None:
+    words = [{"word": "go", "start": float(i), "end": float(i) + 0.01} for i in range(3)]
+    words += [{"word": "go", "start": 3.0 + i / 1000, "end": 3.0 + i / 1000} for i in range(2000)]
+    stt.response = httpx.Response(200, json={"text": "go", "duration": 10.0, "words": words})
+    response = await transcribe(client, tokens, user_id)
+    assert response.status_code == 502
 
 
 async def test_missing_audio_field_is_422(
@@ -192,8 +282,28 @@ async def test_voice_attempt_stores_speech_metrics(
         {"speech": {**METRICS, "words_per_minute": -1}},
         {"speech": {**METRICS, "fillers": {"hmm": 1}}},
         {"speech": {**METRICS, "extra": "field"}},
+        {"speech": {**METRICS, "speaking_seconds": float("nan")}},
+        {"speech": {**METRICS, "words_per_minute": float("inf")}},
+        {"speech": {**METRICS, "word_count": 10**12}},
+        {"speech": {**METRICS, "fillers": {"um": 12}}},
+        {"speech": {**METRICS, "fillers": {"um": 0}, "filler_count": 0}},
+        {"speech": {**METRICS, "long_pauses": [{"start": 5.0, "end": 1.0, "seconds": 4.0}]}},
+        {"speech": {**METRICS, "long_pauses": [{"start": -1, "end": 1.0, "seconds": 2.0}]}},
     ],
-    ids=["voice-without-speech", "text-with-speech", "negative", "unknown-filler", "extra-field"],
+    ids=[
+        "voice-without-speech",
+        "text-with-speech",
+        "negative",
+        "unknown-filler",
+        "extra-field",
+        "nan",
+        "infinity",
+        "huge-word-count",
+        "fillers-disagree-with-total",
+        "zero-filler-entry",
+        "pause-ends-before-it-starts",
+        "negative-pause",
+    ],
 )
 async def test_invalid_speech_is_422(
     client: httpx.AsyncClient,
@@ -203,6 +313,8 @@ async def test_invalid_speech_is_422(
     overrides: dict[str, Any],
 ) -> None:
     headers = {"Authorization": f"Bearer {tokens.issue(user_id)}"}
-    body = voice_body(scenario, **overrides)
-    response = await client.post("/v1/attempts", json=body, headers=headers)
+    # json.dumps writes NaN and Infinity as bare tokens, which Python's JSON parser accepts.
+    content = json.dumps(voice_body(scenario, **overrides))
+    headers = {**headers, "Content-Type": "application/json"}
+    response = await client.post("/v1/attempts", content=content, headers=headers)
     assert response.status_code == 422

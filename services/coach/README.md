@@ -26,18 +26,25 @@ the `salesly_coach` role match only that user's rows.
 Voice is enabled when `STT_API_KEY` is set (`/v1/config` reports `voice_enabled`). The browser
 records the answer and posts it to `POST /v1/transcriptions` as the multipart field `audio`:
 
-- webm, ogg, mp4, wav or mpeg, detected from the file's magic bytes; at most 10 MB and 180 s.
+- webm, ogg, mp4, wav or mpeg, detected from the file's magic bytes; at most 3 MB and 180 s.
+  3 MiB holds 180 s of browser Opus at 128 kbps (2.88 MB) plus container overhead. The body is
+  counted as it streams, whatever `Content-Length` says.
+- Each user may transcribe `DAILY_TRANSCRIPTION_LIMIT` times (default 60) in any rolling 24
+  hours, reserved in Postgres before the paid call (429 when used up; a failed call still
+  counts). A process runs at most 4 transcriptions at once and answers 503 beyond that.
 - The audio goes to an OpenAI-compatible transcription endpoint (Groq `whisper-large-v3-turbo`
-  by default) with word timestamps. Audio and transcripts are never stored or logged; the
-  multipart temp file is deleted when the request ends.
+  by default) with word and segment timestamps, `language: en` and a disfluent prompt, without
+  which Whisper drops "um" and "uh". Transcripts and metrics are English-only. A transcript
+  without usable word timestamps is a 502. Audio and transcripts are never stored or logged.
 - The response is `{transcript, duration_seconds, words: [{word, start, end}], metrics}`, where
-  `metrics` has words per minute, speaking time, fillers per 100 words with a count per filler
-  (um, uh, erm, filler "like", you know, basically, actually, sort of, kind of, I mean,
-  literally, sentence-initial "so"), pauses over 1.5 s with timestamps, and the longest
-  stretch without one.
+  `metrics` has speaking time (excluding pauses over 1.5 s) and words per minute over it,
+  fillers per 100 words with a count per filler (um, uh, erm, hesitant "like", you know, basically,
+  actually, sort of, kind of, I mean, literally, "so" at the start of a sentence or segment),
+  pauses over 1.5 s with timestamps, and the longest stretch without one. Literal uses such as
+  "companies like yours", "do you know your churn rate" and "what I mean is" are not fillers.
 
 The user can edit the transcript, then submits it as an attempt with `mode: "voice"` and the
-`metrics` object as `speech`. It is validated and stored on the attempt for the UI; it never
+`metrics` object as `speech`. It is validated (finite, bounded, internally consistent) and stored on the attempt for the UI; it never
 changes the score. Errors: 413 (too large), 415 (not audio), 422 (missing field or too long),
 502 (transcription failed), 503 (voice disabled).
 
