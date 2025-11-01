@@ -8,6 +8,7 @@ Skipped unless both are set; CI runs it against the local Supabase database.
 import asyncio
 import os
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -270,6 +271,28 @@ async def test_evaluations_finishing_a_round_together_still_complete_it(
             assert not other.done(), "the second evaluation did not wait for the round lock"
             await conn.execute(_COMPLETE_ROUND, (racing[0],))
         await other
+
+    done = await repository.load_round(alice, round_id)
+    assert done is not None
+    assert done.completed_at is not None
+
+
+async def test_a_moment_archived_after_the_round_started_is_skipped(
+    repository: PostgresRepository,
+    admin: psycopg.AsyncConnection[Any],
+    users: tuple[UUID, UUID],
+    scenarios: list[UUID],
+) -> None:
+    alice, _ = users
+    first, second, retired = scenarios
+    round_id = await new_round(admin, alice, scenarios)
+    archive = "update public.scenarios set archived_at = %s where id = %s"
+    await admin.execute(archive, (datetime.now(UTC), retired))
+    try:
+        await evaluated(repository, alice, first, round_id)
+        await evaluated(repository, alice, second, round_id)
+    finally:
+        await admin.execute(archive, (None, retired))
 
     done = await repository.load_round(alice, round_id)
     assert done is not None
