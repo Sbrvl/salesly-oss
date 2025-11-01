@@ -118,3 +118,12 @@ def test_decomposed_quote_matches_a_composed_answer() -> None:
     found = locate(unicodedata.normalize("NFD", PHRASE), f"Our {PHRASE} process works.")
     assert found is not None
     assert found.quote == PHRASE
+
+
+def test_offsets_are_utf16_units_on_the_unstripped_answer() -> None:
+    answer = "  \N{WAVING HAND SIGN} I understand your concern"
+    [span] = verify_quotes(["I understand your concern"], answer)
+    # Two spaces, the emoji as a surrogate pair, one space: what JavaScript's slice counts.
+    assert (span.start, span.end) == (5, 30)
+    encoded = answer.encode("utf-16-le")
+    assert encoded[span.start * 2 : span.end * 2].decode("utf-16-le") == span.quote

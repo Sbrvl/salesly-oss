@@ -57,9 +57,8 @@ class AttemptRequest(BaseModel):
 
     scenario_id: UUID
     mode: Literal["text"]
-    answer: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=DB_MAX_ANSWER_CHARS)
-    ]
+    # Kept exactly as typed (only NFC-normalised): evidence offsets index this text.
+    answer: Annotated[str, StringConstraints(min_length=1, max_length=DB_MAX_ANSWER_CHARS)]
     prompt: (
         Annotated[
             str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_PROMPT_CHARS)
@@ -72,6 +71,8 @@ class AttemptRequest(BaseModel):
     @classmethod
     def _nfc(cls, text: str | None) -> str | None:
         """One canonical form, so quotes match and stored offsets mean the same everywhere."""
+        if text is not None and not text.strip():
+            raise ValueError("must not be blank")
         return None if text is None else unicodedata.normalize("NFC", text)
 
 

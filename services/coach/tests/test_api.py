@@ -226,6 +226,21 @@ async def test_answer_is_stored_nfc_normalised(
     assert [stored.attempt.answer for stored in repository.attempts.values()] == [answer]
 
 
+async def test_answer_is_stored_exactly_as_typed_so_offsets_index_it(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    repository: FakeRepository,
+) -> None:
+    answer = "  \N{WAVING HAND SIGN} I understand your concern about the price.\n"
+    response = await client.post(
+        "/v1/attempts", json=body(scenario, answer=answer), headers=auth(tokens, user_id)
+    )
+    assert response.status_code == 200
+    assert [stored.attempt.answer for stored in repository.attempts.values()] == [answer]
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
