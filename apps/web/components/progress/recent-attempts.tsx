@@ -10,7 +10,7 @@ export function RecentAttempts({ attempts }: { attempts: AttemptSummary[] }) {
         <h2 id="recent-heading" className="text-h3 text-fg">
           Recent attempts
         </h2>
-        <Link href="/history" className="text-small text-accent rounded-sm hover:underline">
+        <Link href="/history" className="text-small text-accent-text rounded-sm hover:underline">
           All history
         </Link>
       </div>

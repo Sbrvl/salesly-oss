@@ -1,4 +1,3 @@
-import { HistoryIcon } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { EmptyState } from '@/components/empty-state'
@@ -21,7 +20,6 @@ export default async function HistoryPage() {
         <HistoryView initial={attempts} next={next} />
       ) : (
         <EmptyState
-          icon={HistoryIcon}
           title="No attempts yet"
           description="Your first rep takes about five minutes. Scores and feedback will collect here."
           action={

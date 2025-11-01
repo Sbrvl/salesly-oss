@@ -5,7 +5,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { sidebarCookie } from '@/lib/navigation'
 import type { CommandScenario } from './command-menu'
 import { ShellProvider } from './shell-provider'
-import { Sidebar } from './sidebar'
+import { Sidebar, TabBar } from './sidebar'
 import { TopBar } from './top-bar'
 import type { ShellUser } from './user-menu'
 
@@ -38,19 +38,22 @@ export function AppShell({
         >
           Skip to content
         </a>
-        <div className="bg-sunken flex h-dvh">
+        <div className="bg-bg flex h-dvh">
           <Sidebar user={user} collapsed={collapsed} />
-          <div className="bg-bg md:border-border md:shadow-raised flex min-w-0 flex-1 flex-col overflow-hidden md:my-2 md:mr-2 md:rounded-lg md:border">
+          <div className="bg-surface md:border-border md:shadow-raised flex min-w-0 flex-1 flex-col overflow-hidden md:my-2 md:mr-2 md:rounded-lg md:border">
             <TopBar collapsed={collapsed} onToggleSidebar={toggleSidebar} />
             <main
               id="main"
               tabIndex={-1}
               className="flex-1 [scrollbar-gutter:stable] overflow-y-auto outline-none"
             >
-              <div className="mx-auto w-full max-w-6xl px-6 py-8">{children}</div>
+              <div className="mx-auto w-full max-w-6xl px-5 pt-6 pb-24 md:px-8 md:py-10">
+                {children}
+              </div>
             </main>
           </div>
         </div>
+        <TabBar />
       </ShellProvider>
     </TooltipProvider>
   )

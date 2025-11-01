@@ -1,4 +1,3 @@
-import { ChartNoAxesColumnIcon } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { EmptyState } from '@/components/empty-state'
@@ -34,7 +33,6 @@ export default async function ProgressPage() {
       />
       {skills.length === 0 ? (
         <EmptyState
-          icon={ChartNoAxesColumnIcon}
           title="No progress to show yet"
           description="Your first rep takes about three minutes. Finish one graded attempt and your skills appear here."
           action={

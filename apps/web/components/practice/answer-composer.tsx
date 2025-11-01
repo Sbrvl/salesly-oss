@@ -33,7 +33,7 @@ export function AnswerComposer({
         onSubmit()
       }}
     >
-      <label htmlFor="answer" className="text-micro text-muted uppercase">
+      <label htmlFor="answer" className="text-micro text-muted font-mono uppercase">
         {transcribed ? 'Your transcript, edit anything it misheard' : 'Your answer'}
       </label>
       <Textarea

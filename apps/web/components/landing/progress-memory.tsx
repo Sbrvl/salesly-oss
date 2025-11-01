@@ -11,8 +11,8 @@ const skills: { name: string; before: Level; after: Level }[] = [
 
 export function ProgressMemory() {
   return (
-    <section aria-labelledby="memory-title" className="bg-sunken border-border border-y">
-      <Reveal className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+    <section aria-labelledby="memory-title">
+      <Reveal className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-10 sm:px-8 lg:grid-cols-2 lg:py-14">
         <SectionHeading
           id="memory-title"
           eyebrow="Progress"
@@ -23,37 +23,39 @@ export function ProgressMemory() {
             on itself instead of starting over. Progress is tracked per skill, not per streak.
           </p>
         </SectionHeading>
-        <div className="border-border bg-surface shadow-raised grid gap-5 rounded-xl border p-5 sm:p-6">
-          <div className="grid gap-1">
-            <p className="text-micro text-muted uppercase">Coach summary</p>
-            <p className="text-body text-fg">
-              Last week you named the price before asking about their budget. This time you asked
-              first. Backing claims is still the gap: name one customer and a number.
-            </p>
-          </div>
-          <table className="text-small w-full">
-            <caption className="sr-only">Skill levels, last week and this week</caption>
-            <thead>
-              <tr className="text-micro text-muted text-left uppercase">
-                <th className="pb-2 font-medium">Skill</th>
-                <th className="pb-2 font-medium">Last week</th>
-                <th className="pb-2 font-medium">This week</th>
-              </tr>
-            </thead>
-            <tbody>
-              {skills.map((skill) => (
-                <tr key={skill.name} className="border-border border-t">
-                  <td className="text-fg py-2.5 pr-3">{skill.name}</td>
-                  <td className="py-2.5 pr-3">
-                    <LevelPill level={skill.before} />
-                  </td>
-                  <td className="py-2.5">
-                    <LevelPill level={skill.after} />
-                  </td>
+        <div className="bg-mint rounded-xl p-3 sm:p-8">
+          <div className="border-border bg-surface shadow-overlay grid gap-5 rounded-lg border p-5 sm:p-6">
+            <div className="grid gap-1">
+              <p className="text-micro text-muted font-mono uppercase">Coach summary</p>
+              <p className="text-body text-fg">
+                Last week you named the price before asking about their budget. This time you asked
+                first. Backing claims is still the gap: name one customer and a number.
+              </p>
+            </div>
+            <table className="text-small w-full">
+              <caption className="sr-only">Skill levels, last week and this week</caption>
+              <thead>
+                <tr className="text-micro text-muted text-left font-mono uppercase">
+                  <th className="pb-2 font-medium">Skill</th>
+                  <th className="pb-2 font-medium">Last week</th>
+                  <th className="pb-2 font-medium">This week</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {skills.map((skill) => (
+                  <tr key={skill.name} className="border-border border-t">
+                    <td className="text-fg py-2.5 pr-3">{skill.name}</td>
+                    <td className="py-2.5 pr-3">
+                      <LevelPill level={skill.before} />
+                    </td>
+                    <td className="py-2.5">
+                      <LevelPill level={skill.after} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Reveal>
     </section>

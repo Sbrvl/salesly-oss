@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import type { AttemptDetail } from '@/lib/data/attempts'
 import { feedbackFromEvaluation } from '@/lib/feedback/reducer'
 import { formatDate } from '@/lib/format'
-import { kindLabels } from '@/lib/scenarios'
+import { kindLabels, kindTones } from '@/lib/scenarios'
 import { cn } from '@/lib/utils'
 
 function parentSnapshot(parent: AttemptDetail['parent']): ParentSnapshot | null {
@@ -34,7 +34,9 @@ export function AttemptDetailView({
       <article className="grid grid-cols-1 gap-6">
         <header className="grid grid-cols-1 gap-2">
           <div className="text-small text-muted flex flex-wrap items-center gap-2">
-            <Badge>{kindLabels[detail.scenario.kind]}</Badge>
+            <Badge variant={kindTones[detail.scenario.kind]}>
+              {kindLabels[detail.scenario.kind]}
+            </Badge>
             <span>{detail.scenario.skill}</span>
             <span aria-hidden>·</span>
             <time dateTime={detail.createdAt}>{formatDate(detail.createdAt)}</time>

@@ -3,7 +3,7 @@ export function CoachSummary({ text, streaming }: { text: string; streaming: boo
   if (!text) return null
   return (
     <section aria-labelledby="summary-heading" className="grid grid-cols-1 gap-2 px-3">
-      <h3 id="summary-heading" className="text-micro text-muted uppercase">
+      <h3 id="summary-heading" className="text-micro text-muted font-mono uppercase">
         Coach
       </h3>
       <p className="text-body text-fg max-w-[68ch] whitespace-pre-wrap">

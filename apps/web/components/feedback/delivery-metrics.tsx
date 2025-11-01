@@ -3,7 +3,7 @@ import { paceNote, type SpeechMetrics } from '@/lib/speech'
 function Metric({ label, value, note }: { label: string; value: string; note: string }) {
   return (
     <div className="grid grid-cols-1 gap-0.5">
-      <dt className="text-micro text-muted uppercase">{label}</dt>
+      <dt className="text-micro text-muted font-mono uppercase">{label}</dt>
       <dd className="text-h3 text-fg font-mono tabular-nums">{value}</dd>
       <dd className="text-small text-muted">{note}</dd>
     </div>
@@ -19,7 +19,7 @@ export function DeliveryMetrics({ metrics }: { metrics: SpeechMetrics }) {
     .join(', ')
   return (
     <section aria-labelledby="delivery-heading" className="grid grid-cols-1 gap-3 px-3">
-      <h3 id="delivery-heading" className="text-micro text-muted uppercase">
+      <h3 id="delivery-heading" className="text-micro text-muted font-mono uppercase">
         Delivery <span className="tracking-normal normal-case">· not part of the score</span>
       </h3>
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">

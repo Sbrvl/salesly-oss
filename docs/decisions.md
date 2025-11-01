@@ -364,3 +364,24 @@ Each entry records the context, the options, the panel views that weighed in, th
 **Decision.** The reducer keeps the score aside and reveals it only on `done: evaluated`, after every criterion, the coach note and the follow-ups, with a count-up that is skipped under reduced motion; a failed save never shows a number. Evidence uses the coach's offsets converted from code points (Python) to UTF-16 (JavaScript), and falls back to the quote text when they disagree. History groups by scenario by default so the change column compares like with like, with a flat view one click away and a side peek instead of navigation. The stream stays on the PR 7 proxy; no browser client ships. Drafts live in sessionStorage per scenario and are cleared only once an evaluation is saved. The weekly goal counts graded attempts in UTC weeks.
 
 **Consequences.** All stream logic is pure and unit-tested (parser, reducer, offsets, deltas, drafts, progress). A UTC week can end a few hours early or late for the user; a profile timezone fixes it when needed. Voice is wired end to end in the web app but was verified only up to the coach's 503 when speech-to-text is off.
+
+## D20. Art direction: "The Highlighter"
+
+**Context.** The owner asked for a look closer to Lemlist: sales-native, energetic and friendly. The first direction (Instrument Serif, clay accent, Aesop restraint) read calm and premium but generic, and the independent design review found the hero hid the product, the accent was diluted and the mobile shell was unfinished. The research boards studied lemlist, lemwarm, Instantly, Attio, Clay and Duolingo.
+
+**Options considered.**
+
+- Keep the editorial direction and only apply the review's fixes
+- Copy Lemlist's language: blue or orange-on-white, 3D toy scenes, an astronaut mascot
+- Take the structure the boards share and build it from Salesly's own proof, the highlighted quote
+
+**Decision.** The third. Salesly's evidence is a quote from your answer, marked, with its level beside it, so the brand is a highlighter on paper:
+
+- Kept from the boards: one bold, warm colour block per section and never a whole page of them, the real product UI shown large on a coloured stage, chunky pill controls, mono uppercase labels, a hatched divider, Duolingo's pressable onboarding cards and mascot reactions. Not kept: any of their assets, mascots, 3D scenes or exact colours.
+- Palette (OKLCH, light and dark): paper neutrals; Grape violet as the one action colour; Marigold as the brand block colour; mint, sky and peach for landing blocks; an ink block; and four level colours (tint, text and underline each) that evidence marks and `LevelPill` share. The token `--accent` is the direction's "primary", so components keep their `accent` utilities. `lib/tokens.test.tsx` checks every documented pair: 4.5:1 for text, 3:1 for control borders, focus rings and mark underlines.
+- Type: Bricolage Grotesque 700/800 for hero to h2, through `next/font/google`; Geist and Geist Mono stay for UI, body and labels. Instrument Serif is removed. The hero size is capped at 4.5rem so the headline sets on one line and the product mock lands in the first viewport at 1440 by 900.
+- Pip, two quotation marks with a face, is the mascot: one SVG component whose states (idle, listening, thinking, cheering, hmm) are CSS only and still under reduced motion. It belongs in onboarding, empty states, error pages and waits such as grading, never on a report.
+- Motion stays in CSS: the highlighter sweep on evidence marks plays once; the hero mock then steps through its criteria once and stops within five seconds (WCAG 2.2.2), and a visitor's hover ends it at once.
+- The reading surfaces stay calm: the report, the app canvas and settings are paper and white, and evidence marks stay the loudest colour on screen.
+
+**Consequences.** Colour blocks live on the landing page, login and onboarding moments only; the app gets them only as kind chips and empty states. The practice workspace inherits evidence and level colours from `.evidence` in `globals.css` and from `LevelPill`/`ScoreBadge`, so a new report component should use those instead of new colours. Guests now sign in from the browser on the login page too (the same `ensureGuestSession` call as onboarding, with the optional Turnstile token), and the `continueAsGuest` server action is gone.

@@ -13,7 +13,7 @@ export function DataTable({
   return (
     <div className="overflow-x-auto">
       <table className="text-small w-full border-collapse" aria-label={label}>
-        <thead className="bg-bg sticky top-0">
+        <thead className="bg-surface sticky top-0">
           <tr className="border-border border-b">
             {columns.map((column) => (
               <th

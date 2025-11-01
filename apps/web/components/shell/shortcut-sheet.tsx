@@ -19,7 +19,14 @@ export function ShortcutSheet({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      {/* Focus the dialog itself rather than its close button, which would open with a ring. */}
+      <DialogContent
+        className="outline-none"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          ;(event.currentTarget as HTMLElement).focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <DialogDescription>Single keys work whenever you are not typing.</DialogDescription>

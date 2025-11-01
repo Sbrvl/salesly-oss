@@ -22,13 +22,11 @@ export function UserMenu({ user }: { user: ShellUser }) {
       <DropdownMenuTrigger className="text-small text-fg hover:bg-hover flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-left">
         <span
           aria-hidden
-          className="bg-accent-soft text-micro text-accent flex size-5 shrink-0 items-center justify-center rounded-full"
+          className="bg-accent-soft text-micro text-accent-text flex size-5 shrink-0 items-center justify-center rounded-full"
         >
           {label.charAt(0).toUpperCase()}
         </span>
-        <span className="truncate group-data-[collapsed=true]/sidebar:sr-only max-md:sr-only">
-          {label}
-        </span>
+        <span className="truncate group-data-[collapsed=true]/sidebar:sr-only">{label}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start">
         <DropdownMenuLabel>

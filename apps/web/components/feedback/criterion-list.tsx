@@ -18,7 +18,7 @@ function CriterionRow({ criterion }: { criterion: CriterionView }) {
       onMouseLeave={() => setActive(null)}
       className={cn(
         'animate-in fade-in-0 slide-in-from-bottom-1 grid scroll-mt-20 gap-1.5 rounded-md px-3 py-3 transition-colors duration-120 outline-none motion-reduce:animate-none',
-        lit && 'bg-accent-soft/60',
+        lit && 'bg-sunken',
       )}
     >
       <div className="flex items-start justify-between gap-3">
@@ -39,7 +39,7 @@ function CriterionRow({ criterion }: { criterion: CriterionView }) {
           onFocus={() => setActive(id)}
           onBlur={() => setActive(null)}
           onClick={() => reveal(document.querySelector(`[data-evidence~="${CSS.escape(id)}"]`))}
-          className="text-small text-accent inline-flex w-fit items-center gap-1.5 rounded-sm hover:underline"
+          className="text-small text-accent-text inline-flex w-fit items-center gap-1.5 rounded-sm hover:underline"
         >
           <TextQuoteIcon className="size-3.5" aria-hidden />
           {evidence.length === 1 ? 'Show the quote' : `Show ${evidence.length} quotes`}
@@ -68,7 +68,7 @@ export function CriterionList({ slots }: { slots: CriterionSlot[] }) {
   if (slots.length === 0) return null
   return (
     <section aria-labelledby="criteria-heading" className="grid grid-cols-1 gap-1">
-      <h3 id="criteria-heading" className="text-micro text-muted px-3 uppercase">
+      <h3 id="criteria-heading" className="text-micro text-muted px-3 font-mono uppercase">
         Criteria
       </h3>
       <ul className="divide-border -mx-0 grid divide-y">

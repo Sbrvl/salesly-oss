@@ -30,13 +30,13 @@ export function ScoreCard({
       ) : (
         <>
           <p className="flex items-baseline gap-1">
-            <span className="text-fg font-mono text-[56px] leading-none font-semibold tracking-tight tabular-nums">
+            <span className="text-fg font-display text-[3.5rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums">
               {shown ?? 0}
             </span>
             <span className="text-small text-muted font-mono">/100</span>
           </p>
           <div className="grid grid-cols-1 gap-1.5">
-            <LevelPill level={levelForScore(score)} />
+            <LevelPill level={levelForScore(score)} className="justify-self-start" />
             <span className="text-small text-muted">
               Weighted from {criteriaCount} {criteriaCount === 1 ? 'criterion' : 'criteria'}, minus
               any red flags

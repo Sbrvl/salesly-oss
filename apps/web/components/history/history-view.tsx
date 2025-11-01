@@ -7,7 +7,7 @@ import type { AttemptSummary } from '@/lib/data/attempts'
 import { Button } from '@/components/ui/button'
 import { loadOlderAttempts } from '@/lib/actions/attempts'
 import { appendPage, groupByScenario, type HistoryCursor } from '@/lib/history'
-import { kindLabels, type PracticeKind } from '@/lib/scenarios'
+import { kindLabels, kindTones, type PracticeKind } from '@/lib/scenarios'
 import { AttemptPeek } from './attempt-peek'
 import { AttemptRow } from './attempt-row'
 import { HistoryToolbar, type Grouping } from './history-toolbar'
@@ -80,7 +80,9 @@ export function HistoryView({
                   >
                     <span className="inline-flex items-center gap-2">
                       {group[0].scenario.title}
-                      <Badge>{kindLabels[group[0].scenario.kind]}</Badge>
+                      <Badge variant={kindTones[group[0].scenario.kind]}>
+                        {kindLabels[group[0].scenario.kind]}
+                      </Badge>
                       <span className="text-muted font-normal">
                         {group.length} {group.length === 1 ? 'attempt' : 'attempts'}
                       </span>

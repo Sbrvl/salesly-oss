@@ -1,8 +1,14 @@
 import { levelLabels, type Level } from '@/lib/levels'
 
-const fills = ['bg-border', 'bg-accent/35', 'bg-accent/65', 'bg-accent'] as const
+// Height carries the level; the colour repeats it with the evidence-mark underline colours.
+const fills = [
+  'bg-lvl-missing-fg',
+  'bg-lvl-developing-line',
+  'bg-lvl-solid-line',
+  'bg-lvl-strong-line',
+] as const
 
-/** One small bar per criterion, darker for higher levels, with the counts as its label. */
+/** One small bar per criterion, taller for higher levels, with the counts as its label. */
 export function LevelSummary({ levels }: { levels: Level[] }) {
   if (levels.length === 0) return <span className="text-muted">—</span>
   const counts = ([3, 2, 1, 0] as const)

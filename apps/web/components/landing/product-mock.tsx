@@ -1,9 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LevelPill } from '@/components/score-badge'
 import type { Level } from '@/lib/levels'
-import { cn } from '@/lib/utils'
 
 type Criterion = { id: string; name: string; level: Level; note: string }
 
@@ -24,7 +23,12 @@ const answer: (string | [string, string])[] = [
   ' with automatic reminders. Worth 15 minutes to see if that holds for you?',
 ]
 
-const numberOf = (id: string) => criteria.findIndex((criterion) => criterion.id === id) + 1
+const indexOf = (id: string) => criteria.findIndex((criterion) => criterion.id === id)
+
+// After the marks sweep in, the mock steps through each criterion once and stops, all within
+// five seconds, so it needs no pause control (WCAG 2.2.2).
+const cycleStartMs = 1300
+const cycleStepMs = 1100
 
 /**
  * A static feedback report. Hovering or tapping a quote or a criterion highlights its pair; the
@@ -33,16 +37,36 @@ const numberOf = (id: string) => criteria.findIndex((criterion) => criterion.id 
  */
 export function ProductMock() {
   const [active, setActive] = useState<string | null>(null)
+  const timers = useRef<number[]>([])
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const ids = [
+      ...criteria.map((criterion, index) =>
+        window.setTimeout(() => setActive(criterion.id), cycleStartMs + index * cycleStepMs),
+      ),
+      window.setTimeout(() => setActive(null), cycleStartMs + criteria.length * cycleStepMs),
+    ]
+    timers.current = ids
+    return () => ids.forEach(clearTimeout)
+  }, [])
+
   const bind = (id: string) => ({
-    onMouseEnter: () => setActive(id),
+    onMouseEnter: () => {
+      // The visitor takes over: the automatic pass stops for good.
+      timers.current.forEach(clearTimeout)
+      setActive(id)
+    },
     onMouseLeave: () => setActive(null),
     'data-active': active === id || undefined,
   })
 
   return (
-    <figure className="border-border bg-surface shadow-overlay overflow-hidden rounded-xl border text-left">
+    <figure className="border-border bg-surface shadow-overlay overflow-hidden rounded-lg border text-left">
       <div className="border-border bg-sunken flex items-center justify-between gap-3 border-b px-4 py-2.5 sm:px-5">
-        <span className="text-micro text-muted truncate uppercase">Sales · Objection · Easy</span>
+        <span className="text-micro text-muted truncate font-mono uppercase">
+          Sales · Objection · Easy
+        </span>
         <span className="text-small text-muted hidden sm:inline">Attempt 2</span>
       </div>
       <div className="grid md:grid-cols-[1.35fr_1fr]">
@@ -51,26 +75,28 @@ export function ProductMock() {
             They say:{' '}
             <span className="text-fg">“We already use another tool and it works fine.”</span>
           </p>
-          <p className="text-body text-fg leading-7">
-            {answer.map((part) =>
-              typeof part === 'string' ? (
-                part
-              ) : (
+          <p className="text-body-lg text-fg">
+            {answer.map((part) => {
+              if (typeof part === 'string') return part
+              const [quote, id] = part
+              const index = indexOf(id)
+              return (
                 <mark
-                  key={part[1]}
-                  {...bind(part[1])}
-                  className="bg-accent-soft text-fg decoration-accent/50 data-active:bg-accent data-active:text-accent-fg cursor-default rounded-[3px] px-0.5 underline decoration-1 underline-offset-4 transition-colors duration-180"
+                  key={id}
+                  {...bind(id)}
+                  data-level={criteria[index]!.level}
+                  data-dimmed={(active !== null && active !== id) || undefined}
+                  style={{ '--sweep-index': index } as React.CSSProperties}
+                  className="evidence evidence-sweep cursor-default"
                 >
-                  {part[0]}
-                  <sup className="text-muted ml-0.5 font-mono text-[0.6875rem]">
-                    {numberOf(part[1])}
-                  </sup>
+                  {quote}
+                  <sup className="text-muted ml-0.5 font-mono text-[0.6875rem]">{index + 1}</sup>
                 </mark>
-              ),
-            )}
+              )
+            })}
           </p>
-          <div className="border-border bg-bg rounded-lg border p-3">
-            <p className="text-micro text-muted uppercase">Try next</p>
+          <div className="bg-accent-soft rounded-md p-3">
+            <p className="text-micro text-accent-text font-mono uppercase">Try next</p>
             <p className="text-small text-fg mt-1">
               Which clinic saw that drop, and over what period?
             </p>
@@ -79,7 +105,7 @@ export function ProductMock() {
         <div className="grid content-start gap-1 p-3 sm:p-4">
           <div className="flex items-baseline justify-between px-2 pt-1 pb-3">
             <span className="text-small text-muted">Score</span>
-            <span className="text-fg font-mono text-[2rem] leading-none font-medium tabular-nums">
+            <span className="font-display text-fg text-[2.5rem] leading-none font-extrabold tabular-nums">
               78
             </span>
           </div>
@@ -88,9 +114,7 @@ export function ProductMock() {
               <li
                 key={criterion.id}
                 {...bind(criterion.id)}
-                className={cn(
-                  'data-active:bg-accent-soft grid gap-1 rounded-md px-2 py-2 transition-colors duration-180',
-                )}
+                className="data-active:bg-sunken grid gap-1 rounded-md px-2 py-2 transition-colors duration-180"
               >
                 <span className="flex items-center justify-between gap-3">
                   <span className="text-small text-fg flex items-baseline gap-2 font-medium">
@@ -103,7 +127,7 @@ export function ProductMock() {
               </li>
             ))}
           </ul>
-          <p className="text-micro text-muted px-2 pt-3 tracking-normal normal-case">
+          <p className="text-small text-muted px-2 pt-3">
             Score computed from the three levels, equal weights.
           </p>
         </div>

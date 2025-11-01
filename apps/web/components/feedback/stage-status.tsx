@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Pip } from '@/components/pip'
 import type { Stage } from '@/lib/feedback/events'
 import type { FeedbackPhase } from '@/lib/feedback/reducer'
 
@@ -54,16 +55,19 @@ export function StageStatus({
     <p
       role="status"
       aria-live="polite"
-      className={busy ? 'text-small text-muted flex h-5 items-center gap-2' : 'sr-only'}
+      className={
+        busy
+          ? 'text-small text-muted flex h-8 items-center gap-2'
+          : // The row keeps its height once the grade lands, so the score does not jump up.
+            phase === 'evaluated'
+            ? 'h-8'
+            : 'sr-only'
+      }
       data-busy={busy}
     >
-      {busy && (
-        <span
-          aria-hidden
-          className="bg-accent size-1.5 animate-pulse rounded-full motion-reduce:animate-none"
-        />
-      )}
-      <span>{text}</span>
+      {/* Pip's one place in the workspace: the wait for a grade. Never on the report itself. */}
+      {busy && <Pip state="thinking" className="size-8" />}
+      <span className={busy ? undefined : 'sr-only'}>{text}</span>
       {/* Hidden from the live region, or screen readers would hear every tick. */}
       {busy && seconds >= 5 && (
         <span aria-hidden className="font-mono tabular-nums">

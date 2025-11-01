@@ -1,12 +1,19 @@
-import type { CoachConfig } from '@/lib/schemas'
+'use client'
+
+import { useRouter } from 'next/navigation'
+import { ErrorState } from '@/components/error-state'
 import { formatUsd } from '@/lib/format'
+import type { CoachConfig } from '@/lib/schemas'
 
 export function CoachSection({ config }: { config: CoachConfig | null }) {
+  const router = useRouter()
   if (!config) {
     return (
-      <p className="text-small text-muted">
-        The coach service is not reachable right now, so its settings cannot be shown.
-      </p>
+      <ErrorState
+        title="Coach unreachable"
+        description="The coach service is not reachable right now, so its settings cannot be shown."
+        onRetry={() => router.refresh()}
+      />
     )
   }
   const rows = [

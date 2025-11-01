@@ -20,7 +20,11 @@ export function SubmittedAnswer({
 }) {
   return (
     <div className="grid grid-cols-1 gap-4">
-      <h2 ref={ref} tabIndex={-1} className="text-micro text-muted uppercase outline-none">
+      <h2
+        ref={ref}
+        tabIndex={-1}
+        className="text-micro text-muted font-mono uppercase outline-none"
+      >
         Your answer
       </h2>
       <div className="bg-surface border-border rounded-lg border p-5">

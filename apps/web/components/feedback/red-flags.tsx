@@ -10,7 +10,7 @@ export function RedFlags({ flags }: { flags: RedFlagHit[] }) {
   if (flags.length === 0) return null
   return (
     <section aria-labelledby="flags-heading" className="grid grid-cols-1 gap-2 px-3">
-      <h3 id="flags-heading" className="text-micro text-muted uppercase">
+      <h3 id="flags-heading" className="text-micro text-muted font-mono uppercase">
         Red flags
       </h3>
       <ul className="grid grid-cols-1 gap-2">
@@ -34,7 +34,7 @@ export function RedFlags({ flags }: { flags: RedFlagHit[] }) {
                       document.querySelector(`[data-evidence~="${CSS.escape(flagId(flag.id))}"]`),
                     )
                   }
-                  className="text-accent ml-2 rounded-sm hover:underline"
+                  className="text-accent-text ml-2 rounded-sm hover:underline"
                 >
                   Show
                 </button>

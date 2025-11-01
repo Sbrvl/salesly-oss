@@ -51,9 +51,9 @@ export function SaveProgressCard({
     return (
       <div
         role="status"
-        className={cn('border-border bg-surface rounded-lg border p-5', className)}
+        className={cn('border-border bg-surface rounded-lg border p-4', className)}
       >
-        <MailCheckIcon className="text-accent size-5" aria-hidden />
+        <MailCheckIcon className="text-accent-text size-5" aria-hidden />
         <p className="text-body text-fg mt-3 font-medium">
           {state.status === 'sent' ? 'Check your inbox' : 'Progress saved'}
         </p>
@@ -70,7 +70,7 @@ export function SaveProgressCard({
   return (
     <section
       aria-labelledby="save-progress-title"
-      className={cn('border-border bg-surface shadow-raised rounded-lg border p-5', className)}
+      className={cn('border-border bg-surface shadow-raised rounded-lg border p-4', className)}
     >
       <h2 id="save-progress-title" className="text-h3 text-fg">
         Save your progress

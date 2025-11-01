@@ -101,7 +101,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
             name="role_title"
             defaultValue={profile?.role_title ?? ''}
             maxLength={80}
-            placeholder="Account executive"
+            placeholder="e.g. Account executive"
             aria-describedby={describedBy}
             aria-invalid={errors.role_title ? true : undefined}
           />

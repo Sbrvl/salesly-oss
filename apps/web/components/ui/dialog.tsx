@@ -16,7 +16,7 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="animate-in fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 fixed inset-0 z-50 bg-black/40 duration-240 data-[state=closed]:duration-160" />
+      <DialogPrimitive.Overlay className="animate-in fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 bg-scrim fixed inset-0 z-50 duration-240 data-[state=closed]:duration-160" />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(

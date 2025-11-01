@@ -31,17 +31,19 @@ export function SkillCards({ skills }: { skills: SkillProgress[] }) {
         <li key={`${skill.kind}-${skill.skill}`} className="bg-sunken grid gap-3 rounded-lg p-5">
           <div className="flex items-start justify-between gap-2">
             <h3 className="text-body text-fg font-medium">{skill.skill}</h3>
-            <span className="text-micro text-muted uppercase">{kindLabels[skill.kind]}</span>
+            <span className="text-micro text-muted font-mono uppercase">
+              {kindLabels[skill.kind]}
+            </span>
           </div>
           <dl className="grid grid-cols-2 gap-2">
             <div className="grid grid-cols-1 gap-1">
-              <dt className="text-micro text-muted uppercase">Average</dt>
+              <dt className="text-micro text-muted font-mono uppercase">Average</dt>
               <dd>
                 {skill.average_score === null ? '—' : <ScoreBadge score={skill.average_score} />}
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-1">
-              <dt className="text-micro text-muted uppercase">Latest</dt>
+              <dt className="text-micro text-muted font-mono uppercase">Latest</dt>
               <dd>{skill.last_score === null ? '—' : <ScoreBadge score={skill.last_score} />}</dd>
             </div>
           </dl>

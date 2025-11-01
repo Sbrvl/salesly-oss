@@ -23,6 +23,9 @@ test('a text answer streams back levels with evidence, follow-ups, a summary and
   const marks = answer.locator('mark')
   await expect(marks.first()).toBeVisible()
   for (const quote of await marks.allInnerTexts()) expect(ANSWER).toContain(quote)
+  // The level is named on the mark, not shown by its tint alone.
+  await expect(marks.first()).toHaveAttribute('title', /(Developing|Solid|Strong) evidence for /)
+  await expect(answer.getByRole('list', { name: 'Evidence levels' })).toBeVisible()
 
   await criteria.first().getByRole('button', { name: 'Show the quote' }).click()
   await expect(answer.locator('[data-evidence]').first()).toBeVisible()

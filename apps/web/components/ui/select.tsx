@@ -16,7 +16,7 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        'border-input bg-surface text-body text-fg data-[placeholder]:text-muted [&_svg]:text-muted flex h-9 w-full items-center justify-between gap-2 rounded-sm border px-3 [&_svg]:size-4 [&_svg]:shrink-0',
+        'border-input bg-surface text-body text-fg data-[placeholder]:text-muted [&_svg]:text-muted flex h-9 w-full items-center justify-between gap-2 rounded-md border px-3 [&_svg]:size-4 [&_svg]:shrink-0',
         className,
       )}
       {...props}

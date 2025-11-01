@@ -27,11 +27,11 @@ export function GoalRing({ done, goal }: { done: number; goal: number }) {
         />
       </svg>
       <div className="grid grid-cols-1 gap-1">
-        <h2 id="goal-heading" className="text-micro text-muted uppercase">
+        <h2 id="goal-heading" className="text-micro text-muted font-mono uppercase">
           This week
         </h2>
         <p className="text-fg">
-          <span className="font-mono text-[28px] leading-none font-semibold tabular-nums">
+          <span className="font-display text-[1.75rem] leading-none font-extrabold tabular-nums">
             {done}
           </span>
           <span className="text-muted font-mono"> / {goal}</span>

@@ -11,10 +11,10 @@ const links = [
 
 export function SiteNav() {
   return (
-    <header className="border-border/70 bg-bg/85 sticky top-0 z-40 border-b backdrop-blur-md">
+    <header className="sticky top-0 z-40 px-3 pt-3">
       <nav
         aria-label="Main"
-        className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8"
+        className="border-border bg-surface/90 shadow-raised mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 rounded-lg border pr-2 pl-5 backdrop-blur-md"
       >
         <Link href="/" className="flex rounded-md" aria-label="Salesly home">
           <Wordmark />
@@ -24,7 +24,7 @@ export function SiteNav() {
             <li key={label}>
               <a
                 href={href}
-                className="text-small text-muted hover:text-fg rounded-md px-3 py-1.5 transition-colors duration-120"
+                className="text-small text-muted hover:text-fg hover:bg-hover rounded-full px-3 py-1.5 transition-colors duration-120"
               >
                 {label}
               </a>

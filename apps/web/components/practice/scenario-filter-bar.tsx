@@ -3,7 +3,6 @@
 import { SearchIcon, XIcon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useRef, useTransition } from 'react'
-import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -14,6 +13,10 @@ import {
 import type { ScenarioFilters } from '@/lib/schemas'
 import { difficultyLabels, kindLabels } from '@/lib/scenarios'
 import { cn } from '@/lib/utils'
+
+const divider = (
+  <span aria-hidden className="bg-border my-auto hidden h-8 w-px shrink-0 @4xl:block" />
+)
 
 const any = 'any'
 
@@ -30,10 +33,12 @@ function Segment({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="hover:bg-hover h-auto flex-col items-start justify-start gap-0 rounded-md border-0 bg-transparent px-4 py-2 text-left sm:w-52 sm:flex-none [&>svg]:hidden">
-        <span className="text-micro text-muted uppercase">{label}</span>
-        <span className="text-small text-fg">
-          <SelectValue />
+      <SelectTrigger className="hover:bg-hover h-auto w-full shrink-0 gap-3 rounded-full border-0 bg-transparent px-4 py-1.5 text-left transition-colors duration-120 @4xl:w-44 @5xl:w-48">
+        <span className="grid min-w-0">
+          <span className="text-micro text-muted font-mono uppercase">{label}</span>
+          <span className="text-small text-fg truncate">
+            <SelectValue />
+          </span>
         </span>
       </SelectTrigger>
       <SelectContent>
@@ -47,7 +52,10 @@ function Segment({
   )
 }
 
-/** Airbnb-style segmented bar: each segment shows its current value; state lives in the URL. */
+/**
+ * Airbnb-style segmented bar: each segment shows its current value, and Reset is always the last
+ * segment so nothing shifts when a filter is set. State lives in the URL; narrow screens scroll it.
+ */
 export function ScenarioFilterBar({
   filters,
   topics,
@@ -83,12 +91,14 @@ export function ScenarioFilterBar({
   }
 
   const active = Object.values(filters).some((value) => value !== undefined)
+  // A wrapped grid until the bar has room for one row; the container query sees the sidebar.
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-2">
+    <div className="@container mb-8">
       <div
         aria-busy={pending}
         className={cn(
-          'border-border bg-surface shadow-raised sm:divide-border grid flex-1 grid-cols-2 items-stretch rounded-lg border p-1 sm:flex sm:divide-x',
+          // relative: contains Radix's hidden native selects, which are absolutely placed.
+          'border-border bg-sunken relative grid grid-cols-2 gap-1 rounded-xl border p-1 @4xl:flex @4xl:items-stretch @4xl:rounded-full',
           pending && 'opacity-70',
         )}
       >
@@ -101,6 +111,7 @@ export function ScenarioFilterBar({
             ...Object.entries(kindLabels).map(([value, label]) => ({ value, label })),
           ]}
         />
+        {divider}
         <Segment
           label="Topic"
           value={filters.topic ?? any}
@@ -110,6 +121,7 @@ export function ScenarioFilterBar({
             ...topics.map((topic) => ({ value: topic, label: topic })),
           ]}
         />
+        {divider}
         <Segment
           label="Level"
           value={filters.difficulty ? String(filters.difficulty) : any}
@@ -119,7 +131,8 @@ export function ScenarioFilterBar({
             ...Object.entries(difficultyLabels).map(([value, label]) => ({ value, label })),
           ]}
         />
-        <label className="focus-within:outline-accent col-span-2 flex flex-1 items-center gap-2 rounded-md px-4 py-2 focus-within:outline-2 sm:col-span-1">
+        {divider}
+        <label className="focus-within:outline-accent order-last col-span-2 flex min-w-48 flex-1 items-center gap-2 rounded-full px-4 py-2 focus-within:outline-2 @4xl:order-none @4xl:col-span-1">
           <SearchIcon className="text-muted size-4 shrink-0" aria-hidden />
           <span className="sr-only">Search scenarios</span>
           <input
@@ -131,13 +144,16 @@ export function ScenarioFilterBar({
             className="text-small text-fg placeholder:text-muted w-full bg-transparent outline-none"
           />
         </label>
-      </div>
-      {active && (
-        <Button variant="ghost" onClick={reset}>
-          <XIcon aria-hidden />
+        <button
+          type="button"
+          onClick={reset}
+          disabled={!active}
+          className="text-small text-fg hover:bg-hover flex shrink-0 items-center justify-center gap-1.5 rounded-full px-4 font-medium transition-colors duration-120 disabled:pointer-events-none disabled:opacity-40"
+        >
+          <XIcon className="size-4" aria-hidden />
           Reset
-        </Button>
-      )}
+        </button>
+      </div>
     </div>
   )
 }

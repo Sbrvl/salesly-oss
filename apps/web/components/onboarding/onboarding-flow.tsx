@@ -5,7 +5,10 @@ import Link from 'next/link'
 import { useEffect, useEffectEvent, useReducer, useRef, useState, useTransition } from 'react'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { Pip } from '@/components/pip'
+import { Turnstile, turnstileUnavailable } from '@/components/turnstile'
 import { completeOnboarding } from '@/lib/actions/onboarding'
+import { ensureGuestSession } from '@/lib/auth-flows'
 import { publicEnv } from '@/lib/env'
 import {
   advancesOnEnter,
@@ -22,7 +25,6 @@ import {
 import { createClient } from '@/lib/supabase/client'
 import { ContextStep, FocusStep, GoalStep, RoleStep, stepCopy } from './onboarding-steps'
 import { ProgressBar } from './progress-bar'
-import { Turnstile } from './turnstile'
 
 const bodies = { focus: FocusStep, role: RoleStep, context: ContextStep, goal: GoalStep }
 
@@ -95,10 +97,7 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
     form.set('weekly_goal', String(answers.goal))
     startTransition(async () => {
       if (!hasSession) {
-        // From the browser, so Supabase's per-IP limit counts this visitor, not the app server.
-        const { error: signInError } = await createClient().auth.signInAnonymously({
-          options: { captchaToken: captchaToken ?? undefined },
-        })
+        const { error: signInError } = await ensureGuestSession(createClient().auth, captchaToken)
         if (signInError) {
           setCaptchaToken(null)
           setCaptchaKey((key) => key + 1)
@@ -159,8 +158,7 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
 
   return (
     <div className="bg-bg flex min-h-dvh flex-col">
-      <ProgressBar value={progressPercent(state.index)} />
-      <header className="mx-auto flex h-14 w-full max-w-xl items-center justify-between px-6">
+      <header className="mx-auto flex h-16 w-full max-w-xl items-center gap-4 px-6">
         {state.index === 0 ? (
           <Button asChild variant="ghost" size="sm">
             <Link href="/">
@@ -172,11 +170,12 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
             <ArrowLeftIcon aria-hidden /> Back
           </Button>
         )}
-        <p className="text-small text-muted">
+        <ProgressBar value={progressPercent(state.index)} />
+        <p className="text-small text-muted shrink-0 tabular-nums">
           Step {state.index + 1} of {onboardingSteps.length}
         </p>
       </header>
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-6 pt-10 pb-12 sm:pt-16">
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-6 pt-8 pb-12 sm:justify-center sm:pb-24">
         <div
           key={step}
           ref={body}
@@ -195,29 +194,52 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
           </div>
           <Body answers={answers} onAnswer={(patch) => dispatch({ type: 'answer', patch })} />
         </div>
-        <p aria-live="polite" className="text-small text-fg mt-6 min-h-5">
-          {reply && (
-            <span key={reply} className="animate-in fade-in duration-200">
-              {reply}
-            </span>
+        <div className="mt-6 flex min-h-12 items-center gap-3">
+          {/* Pip speaks only when it has something to say; it thinks while the account is set up. */}
+          {(reply || pending) && (
+            <Pip
+              key={reply ?? 'waiting'}
+              state={pending ? 'thinking' : 'cheering'}
+              className="size-11"
+            />
           )}
-        </p>
+          <p aria-live="polite" className="text-body text-fg">
+            {reply && (
+              <span
+                key={reply}
+                className="animate-in fade-in slide-in-from-bottom-1 block duration-200 ease-out"
+              >
+                {reply}
+              </span>
+            )}
+          </p>
+        </div>
         {needsCaptcha && state.index === lastStepIndex && captchaSiteKey && (
           <div className="mt-6">
-            <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
+            <Turnstile
+              key={captchaKey}
+              siteKey={captchaSiteKey}
+              onToken={setCaptchaToken}
+              onError={() => setError(turnstileUnavailable)}
+            />
           </div>
         )}
         <div className="mt-auto flex flex-col-reverse items-stretch gap-4 pt-10 sm:mt-0 sm:flex-row sm:items-center sm:justify-between">
           <p role="alert" className="text-small text-danger">
             {error}
           </p>
-          <Button size="lg" onClick={advance} disabled={!ready || pending} className="gap-3">
+          <Button
+            size="lg"
+            onClick={advance}
+            disabled={!ready || pending}
+            className="gap-3 shadow-[0_3px_0_var(--accent-edge)] hover:translate-y-0 active:translate-y-[3px] active:shadow-none disabled:shadow-none"
+          >
             {pending
               ? 'Setting up…'
               : state.index === lastStepIndex
                 ? 'Start my first rep'
                 : 'Continue'}
-            <Kbd className="border-accent-fg/30 bg-accent-fg/10 text-accent-fg hidden sm:inline-flex">
+            <Kbd className="border-accent-fg/30 bg-accent-fg/10 text-accent-fg hidden sm:inline-flex pointer-coarse:hidden">
               Enter
             </Kbd>
           </Button>

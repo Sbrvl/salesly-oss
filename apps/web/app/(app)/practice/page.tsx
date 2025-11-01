@@ -1,4 +1,3 @@
-import { SearchXIcon } from 'lucide-react'
 import type { Metadata } from 'next'
 import { EmptyState } from '@/components/empty-state'
 import { PageHeader } from '@/components/page-header'
@@ -28,7 +27,7 @@ export default async function PracticePage({
         <ScenarioGrid scenarios={scenarios} />
       ) : (
         <EmptyState
-          icon={SearchXIcon}
+          mood="hmm"
           title="No scenarios match"
           description="Try another topic or level, or reset the filters."
         />

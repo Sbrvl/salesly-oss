@@ -76,7 +76,7 @@ export function RoleStep({ answers, onAnswer }: StepProps) {
                 }}
                 className="border-border bg-surface text-small text-fg hover:border-input inline-flex h-8 items-center gap-2 rounded-full border pr-3 pl-1.5 transition-colors duration-120"
               >
-                <Kbd className="rounded-full">{index + 1}</Kbd>
+                <Kbd className="rounded-full pointer-coarse:hidden">{index + 1}</Kbd>
                 {chip}
               </button>
             </li>

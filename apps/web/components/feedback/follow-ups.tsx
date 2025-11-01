@@ -12,7 +12,7 @@ export function FollowUps({
   if (questions.length === 0) return null
   return (
     <section aria-labelledby="follow-ups-heading" className="grid grid-cols-1 gap-2 px-3">
-      <h3 id="follow-ups-heading" className="text-micro text-muted uppercase">
+      <h3 id="follow-ups-heading" className="text-micro text-muted font-mono uppercase">
         Follow-up questions
       </h3>
       <ul className="grid grid-cols-1 gap-2">

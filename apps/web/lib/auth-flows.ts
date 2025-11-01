@@ -16,7 +16,9 @@ export type EmailAuth = SessionAuth & {
   refreshSession(): AuthResult
 }
 
-export type GuestAuth = SessionAuth & { signInAnonymously(): AuthResult }
+export type GuestAuth = SessionAuth & {
+  signInAnonymously(credentials: { options: { captchaToken?: string } }): AuthResult
+}
 
 export type SignOutAuth = { signOut(options: { scope: 'global' | 'local' }): AuthResult }
 
@@ -42,11 +44,17 @@ export async function requestEmailLink(
   return { error, linkedGuest: false, saved: false }
 }
 
-/** Reuses any current session, so a returning guest keeps their history. */
-export async function ensureGuestSession(auth: GuestAuth): Promise<{ error: AuthError | null }> {
+/**
+ * Reuses any current session, so a returning guest keeps their history. Runs in the browser, so
+ * Supabase's per-IP limit and CAPTCHA (an optional Turnstile token) see the visitor.
+ */
+export async function ensureGuestSession(
+  auth: GuestAuth,
+  captchaToken?: string | null,
+): Promise<{ error: AuthError | null }> {
   const { data } = await auth.getClaims()
   if (data) return { error: null }
-  return auth.signInAnonymously()
+  return auth.signInAnonymously({ options: { captchaToken: captchaToken ?? undefined } })
 }
 
 /** Revokes every session when the auth server answers, and at least this one when it does not. */

@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
-import { authCookieNames, endSession, ensureGuestSession, requestEmailLink } from '@/lib/auth-flows'
+import { authCookieNames, endSession, requestEmailLink } from '@/lib/auth-flows'
 import { safeNextPath } from '@/lib/navigation'
 import { emailSavedNow } from '@/lib/save-progress'
 import { createClient } from '@/lib/supabase/server'
@@ -79,13 +79,6 @@ export async function saveGuestEmail(
   if (saved) await supabase.auth.refreshSession()
   revalidatePath('/', 'layout')
   return { status: saved ? 'saved' : 'sent', message: email.data }
-}
-
-export async function continueAsGuest(formData: FormData): Promise<void> {
-  const supabase = await createClient()
-  const { error } = await ensureGuestSession(supabase.auth)
-  if (error) redirect('/login?error=guest')
-  redirect(safeNextPath(formData.get('next')))
 }
 
 export async function signOut(): Promise<void> {

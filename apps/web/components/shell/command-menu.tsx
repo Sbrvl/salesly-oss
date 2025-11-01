@@ -4,6 +4,7 @@ import { KeyboardIcon, LogOutIcon, MonitorIcon, MoonIcon, PlayIcon, SunIcon } fr
 import { useTheme } from 'next-themes'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { Kbd } from '@/components/ui/kbd'
 import {
   CommandDialog,
   CommandEmpty,
@@ -122,6 +123,21 @@ export function CommandMenu({
           </CommandItem>
         </CommandGroup>
       </CommandList>
+      <div
+        aria-hidden
+        className="border-border text-small text-muted flex h-10 items-center gap-4 border-t px-4 pointer-coarse:hidden"
+      >
+        <span className="flex items-center gap-1.5">
+          <Kbd>↵</Kbd> open
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd> move
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Kbd>esc</Kbd> close
+        </span>
+      </div>
     </CommandDialog>
   )
 }

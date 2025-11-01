@@ -1,12 +1,21 @@
 import { levelForScore, levelLabels, type Level } from '@/lib/levels'
 import { cn } from '@/lib/utils'
 
+/** Level colours, shared with evidence marks (.evidence in globals.css). */
+const levelTones = [
+  'bg-lvl-missing text-lvl-missing-fg',
+  'bg-lvl-developing text-lvl-developing-fg',
+  'bg-lvl-solid text-lvl-solid-fg',
+  'bg-lvl-strong text-lvl-strong-fg',
+] as const
+
 /** Rubric level as text plus a three-step meter; the word carries the meaning, not the colour. */
 export function LevelPill({ level, className }: { level: Level; className?: string }) {
   return (
     <span
       className={cn(
-        'bg-sunken text-micro text-fg inline-flex h-5 items-center gap-1.5 rounded-sm px-1.5',
+        'text-micro inline-flex h-5 items-center gap-1.5 rounded-full px-2 tracking-normal whitespace-nowrap',
+        levelTones[level],
         className,
       )}
     >
@@ -14,7 +23,7 @@ export function LevelPill({ level, className }: { level: Level; className?: stri
         {[1, 2, 3].map((step) => (
           <span
             key={step}
-            className={cn('w-0.75 rounded-full', step <= level ? 'bg-accent' : 'bg-border')}
+            className={cn('w-0.75 rounded-full bg-current', step > level && 'opacity-25')}
             style={{ height: 4 + step * 2 }}
           />
         ))}

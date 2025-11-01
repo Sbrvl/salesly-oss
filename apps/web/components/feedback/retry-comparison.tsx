@@ -19,7 +19,7 @@ export function RetryComparison({ parent, current }: { parent: Side; current: Si
   const deltas = criterionDeltas(current.criteria, parent.criteria)
   return (
     <section aria-labelledby="compare-heading" className="grid grid-cols-1 gap-3 px-3">
-      <h3 id="compare-heading" className="text-micro text-muted uppercase">
+      <h3 id="compare-heading" className="text-micro text-muted font-mono uppercase">
         Since your last attempt
       </h3>
       <ul className="grid grid-cols-1 gap-1.5">
@@ -34,7 +34,7 @@ export function RetryComparison({ parent, current }: { parent: Side; current: Si
         ))}
       </ul>
       <details className="group">
-        <summary className="text-small text-accent w-fit cursor-pointer rounded-sm hover:underline">
+        <summary className="text-small text-accent-text w-fit cursor-pointer rounded-sm hover:underline">
           Compare both answers
         </summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -43,7 +43,7 @@ export function RetryComparison({ parent, current }: { parent: Side; current: Si
             ['After', current.answer],
           ].map(([label, text]) => (
             <figure key={label} className="bg-sunken grid content-start gap-1 rounded-md p-3">
-              <figcaption className="text-micro text-muted uppercase">{label}</figcaption>
+              <figcaption className="text-micro text-muted font-mono uppercase">{label}</figcaption>
               <p className="text-small text-fg whitespace-pre-wrap">{text}</p>
             </figure>
           ))}

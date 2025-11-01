@@ -39,8 +39,8 @@ const faqs = [
 
 export function LimitsAndFaq() {
   return (
-    <section aria-labelledby="limits-title" className="bg-sunken border-border border-y">
-      <Reveal className="mx-auto grid max-w-6xl gap-16 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
+    <section aria-labelledby="limits-title" className="bg-sunken">
+      <Reveal className="mx-auto grid max-w-6xl gap-16 px-5 py-10 sm:px-8 lg:grid-cols-2 lg:py-14">
         <div className="grid content-start gap-8">
           <SectionHeading id="limits-title" eyebrow="Honest limits" title="What it does not do." />
           <ul className="grid gap-5">

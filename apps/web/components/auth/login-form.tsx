@@ -1,20 +1,82 @@
 'use client'
 
 import { MailCheckIcon } from 'lucide-react'
-import { useActionState } from 'react'
+import Link from 'next/link'
+import { useActionState, useState, useTransition } from 'react'
 import { useFormStatus } from 'react-dom'
 import { ErrorState } from '@/components/error-state'
+import { Turnstile, turnstileUnavailable } from '@/components/turnstile'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { continueAsGuest, sendMagicLink, type MagicLinkState } from '@/lib/actions/auth'
+import { sendMagicLink, type MagicLinkState } from '@/lib/actions/auth'
+import { ensureGuestSession } from '@/lib/auth-flows'
+import { publicEnv } from '@/lib/env'
+import { createClient } from '@/lib/supabase/client'
 
-function SubmitButton({ children, variant }: { children: string; variant?: 'secondary' }) {
+const captchaSiteKey = publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+
+function SubmitButton({ children }: { children: string }) {
   const { pending } = useFormStatus()
   return (
-    <Button type="submit" size="lg" variant={variant} disabled={pending} className="w-full">
+    <Button type="submit" size="lg" disabled={pending} className="w-full">
       {pending ? 'One moment…' : children}
     </Button>
+  )
+}
+
+/**
+ * Signs a visitor in as a guest from the browser, like onboarding does, so Supabase's per-IP
+ * limit and the optional Turnstile check see the visitor rather than the app server.
+ */
+function GuestSignIn({ next }: { next: string }) {
+  const [pending, startTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaKey, setCaptchaKey] = useState(0)
+
+  function signIn() {
+    setError(null)
+    startTransition(async () => {
+      const { error: signInError } = await ensureGuestSession(createClient().auth, captchaToken)
+      if (signInError) {
+        setCaptchaToken(null)
+        setCaptchaKey((key) => key + 1)
+        setError('Guest sessions are unavailable right now. Sign in with your email instead.')
+        return
+      }
+      // A full load, so the server renders the next page with the new session cookies.
+      window.location.assign(next)
+    })
+  }
+
+  return (
+    <div className="grid gap-3">
+      {captchaSiteKey && (
+        <Turnstile
+          key={captchaKey}
+          siteKey={captchaSiteKey}
+          onToken={setCaptchaToken}
+          onError={() => setError(turnstileUnavailable)}
+        />
+      )}
+      <Button
+        type="button"
+        size="lg"
+        variant="secondary"
+        disabled={pending || (Boolean(captchaSiteKey) && !captchaToken)}
+        onClick={signIn}
+        className="w-full"
+      >
+        {pending ? 'One moment…' : 'Continue as guest'}
+      </Button>
+      <p className="text-small text-muted">
+        Practise right away. Add your email later to keep your history.
+      </p>
+      <p role="alert" className="text-small text-danger empty:hidden">
+        {error}
+      </p>
+    </div>
   )
 }
 
@@ -34,7 +96,7 @@ export function LoginForm({
   if (state.status === 'sent') {
     return (
       <div role="status" className="border-border bg-surface rounded-lg border p-5">
-        <MailCheckIcon className="text-accent size-5" aria-hidden />
+        <MailCheckIcon className="text-accent-text size-5" aria-hidden />
         <p className="text-body text-fg mt-3 font-medium">Check your inbox</p>
         <p className="text-small text-muted mt-1">
           {state.linkedGuest
@@ -69,22 +131,21 @@ export function LoginForm({
         )}
         <SubmitButton>{isGuest ? 'Save my progress' : 'Email me a sign-in link'}</SubmitButton>
       </form>
-      <div className="text-micro text-muted flex items-center gap-3 uppercase" aria-hidden>
+      <div
+        className="text-micro text-muted flex items-center gap-3 font-mono uppercase"
+        aria-hidden
+      >
         <span className="bg-border h-px flex-1" />
         or
         <span className="bg-border h-px flex-1" />
       </div>
-      <form action={continueAsGuest} className="grid gap-2">
-        <input type="hidden" name="next" value={next} />
-        <SubmitButton variant="secondary">
-          {isGuest ? 'Keep practising as a guest' : 'Continue as guest'}
-        </SubmitButton>
-        {!isGuest && (
-          <p className="text-small text-muted text-center">
-            Practise right away. Add your email later to keep your history.
-          </p>
-        )}
-      </form>
+      {isGuest ? (
+        <Button asChild size="lg" variant="secondary" className="w-full">
+          <Link href={next}>Keep practising as a guest</Link>
+        </Button>
+      ) : (
+        <GuestSignIn next={next} />
+      )}
     </div>
   )
 }

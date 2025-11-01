@@ -60,10 +60,18 @@ describe('ensureGuestSession', () => {
     expect(auth.signInAnonymously).not.toHaveBeenCalled()
   })
 
-  it('creates a guest only when signed out', async () => {
+  it('creates a guest only when signed out, passing the CAPTCHA token', async () => {
     const auth = { getClaims: claims(null), signInAnonymously: vi.fn(async () => ok) }
-    await ensureGuestSession(auth)
-    expect(auth.signInAnonymously).toHaveBeenCalledOnce()
+    await ensureGuestSession(auth, 'turnstile-token')
+    expect(auth.signInAnonymously).toHaveBeenCalledExactlyOnceWith({
+      options: { captchaToken: 'turnstile-token' },
+    })
+  })
+
+  it('sends no token when the CAPTCHA is off', async () => {
+    const auth = { getClaims: claims(null), signInAnonymously: vi.fn(async () => ok) }
+    await ensureGuestSession(auth, null)
+    expect(auth.signInAnonymously).toHaveBeenCalledWith({ options: { captchaToken: undefined } })
   })
 })
 
