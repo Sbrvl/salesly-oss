@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from coach.config import MODEL_CALL_TRIES, ConfigurationError, Settings, load_settings
+from coach.db import DEFAULT_PENDING_TIMEOUT_SECONDS
 from coach.llm import MAX_RETRIES, estimated_attempt_cost
 
 REQUIRED = {
@@ -90,11 +91,18 @@ def test_allowed_origins_is_a_comma_separated_list(env: pytest.MonkeyPatch) -> N
 def test_pending_timeout_must_exceed_an_evaluations_worst_case(env: pytest.MonkeyPatch) -> None:
     assert MODEL_CALL_TRIES == MAX_RETRIES + 1
     env.setenv("LLM_TIMEOUT_SECONDS", "60")
-    env.setenv("PENDING_TIMEOUT_SECONDS", "600")
-    with pytest.raises(ConfigurationError, match="PENDING_TIMEOUT_SECONDS"):
+    env.setenv("PENDING_TIMEOUT_SECONDS", "720")
+    with pytest.raises(ConfigurationError, match=r"set it above 720 s.*unset to use 780 s"):
         load_settings()
-    env.setenv("PENDING_TIMEOUT_SECONDS", "900")
-    assert load_settings().pending_timeout_seconds == 900
+    env.setenv("PENDING_TIMEOUT_SECONDS", "721")
+    assert load_settings().pending_timeout_seconds == 721
+
+
+def test_pending_timeout_unset_follows_the_llm_timeout(env: pytest.MonkeyPatch) -> None:
+    env.delenv("PENDING_TIMEOUT_SECONDS", raising=False)
+    assert load_settings().pending_timeout_seconds == DEFAULT_PENDING_TIMEOUT_SECONDS == 780
+    env.setenv("LLM_TIMEOUT_SECONDS", "300")  # a slow local model, with nothing else to change
+    assert load_settings().pending_timeout_seconds == 4 * 3 * 300 + 60
 
 
 def test_answer_limit_cannot_exceed_the_database_limit(env: pytest.MonkeyPatch) -> None:
