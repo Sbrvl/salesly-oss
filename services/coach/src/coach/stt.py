@@ -1,22 +1,38 @@
 """Speech-to-text through any OpenAI-compatible transcription endpoint (Groq by default)."""
 
-from typing import Protocol
+from itertools import pairwise
+from typing import Protocol, Self
 
 import httpx
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from coach.audio import AudioFormat
-from coach.speech import Word
+from coach.speech import Segment, Word
 
 REQUEST_TIMEOUT_SECONDS = 60
+# Whisper drops disfluencies unless the prompt shows them, which would hide the fillers the
+# delivery metrics count. Metrics and the filler list are English-only, so English is requested.
+DISFLUENCY_PROMPT = "Um, uh, so, like, you know, I mean... Hmm, okay, so, um, here's what I think."
+LANGUAGE = "en"
 
 
 class Transcript(BaseModel):
-    """The subset of a verbose_json transcription the coach uses."""
+    """The subset of a verbose_json transcription the coach uses, checked before any use."""
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     text: str
     duration: float = Field(ge=0)
     words: list[Word] = Field(default_factory=list)
+    segments: list[Segment] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _usable(self) -> Self:
+        if self.text.strip() and not self.words:
+            raise ValueError("a transcript without word timestamps cannot be measured")
+        if any(after.start < before.start for before, after in pairwise(self.words)):
+            raise ValueError("word timestamps are out of order")
+        return self
 
 
 class TranscriptionError(Exception):
@@ -37,6 +53,8 @@ class OpenAICompatibleTranscriber:
             "model": self._model,
             "response_format": "verbose_json",
             "timestamp_granularities[]": ["word", "segment"],
+            "prompt": DISFLUENCY_PROMPT,
+            "language": LANGUAGE,
         }
         files = {"file": (audio_format.filename, audio, f"audio/{audio_format.value}")}
         try:

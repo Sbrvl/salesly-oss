@@ -3,8 +3,11 @@
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from langfuse import Langfuse
 
 from coach.api import Services, router
@@ -61,6 +64,19 @@ async def production_services(settings: Settings) -> AsyncIterator[Services]:
             langfuse.shutdown()
 
 
+async def _invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
+    """Errors without the offending input: it can be NaN or Infinity, which JSON cannot carry
+    back (the default handler then fails with a 500), and it can hold the user's answer."""
+    errors = [
+        {key: value for key, value in issue.items() if key not in {"input", "ctx"}}
+        for issue in error.errors()
+    ]
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": jsonable_encoder(errors)},
+    )
+
+
 def create_app(settings: Settings, services: Services | None = None) -> FastAPI:
     """Pass services to run against fakes; otherwise production services are built at startup."""
 
@@ -72,6 +88,7 @@ def create_app(settings: Settings, services: Services | None = None) -> FastAPI:
 
     app = FastAPI(title="Salesly coach", version="0.1.0", lifespan=None if services else lifespan)
     app.state.services = services
+    app.exception_handler(RequestValidationError)(_invalid_request)
     app.include_router(router)
     app.include_router(transcriptions_router)
     if settings.allowed_origins:
