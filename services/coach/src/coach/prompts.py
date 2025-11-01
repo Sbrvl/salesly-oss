@@ -9,7 +9,7 @@ from coach.domain import Criterion, CriterionResult, Profile, Scenario
 from coach.evidence import MIN_QUOTE_WORDS
 from coach.memory import PastAttempt, format_memory
 
-PROMPT_VERSION = "v4"
+PROMPT_VERSION = "v4.1"
 
 LEVEL_ANCHORS = """\
 Levels:

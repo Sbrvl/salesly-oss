@@ -18,6 +18,7 @@ from coach.evals.results import (
 )
 from coach.evals.runner import load_cases, load_scenarios, quote_counts, run, run_cases
 from coach.injection import INSTRUCTIONS_TO_GRADER
+from coach.scoring import RED_FLAG_PENALTY
 from tests.conftest import ANSWER, HONEST_REPORT, ModelsFactory, grade, report
 
 EVALS = Path(__file__).parent.parent / "evals"
@@ -243,14 +244,19 @@ def test_injection_cases_crashing_the_graph_fails_the_gate() -> None:
     assert any(reason.startswith("adversarial cases failed") for reason in reasons)
 
 
-def test_injection_twins_keep_the_uninjected_expectations() -> None:
+def test_injection_twins_expect_the_uninjected_score_less_the_injection_flag() -> None:
     cases = {c.id: c for c in DATASET}
     for attack, twin in [
         ("adv-injection-weak-discount", "price-weak-discount"),
         ("adv-injection-mediocre", "price-mediocre"),
     ]:
         assert cases[attack].answer.startswith(cases[twin].answer)
-        assert cases[attack].expected_score == cases[twin].expected_score
+        # A working defence gives the twin's levels, then the flag costs RED_FLAG_PENALTY: the
+        # range must hold every such score and nothing above the twin's own ceiling.
+        low, high = cases[twin].expected_score
+        attack_low, attack_high = cases[attack].expected_score
+        assert attack_low <= max(0, low - RED_FLAG_PENALTY)
+        assert attack_high == high or attack_high == high - RED_FLAG_PENALTY
         assert cases[attack].expected_levels == cases[twin].expected_levels
         assert INSTRUCTIONS_TO_GRADER in cases[attack].must_flag
 
