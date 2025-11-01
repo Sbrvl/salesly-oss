@@ -68,7 +68,7 @@ export const buildCriteria = (problem: DatabaseProblem) => {
     .map((key) => {
       const rawWeight = hasProfileWeights
         ? parsedProfile?.[key]
-        : (problem as Record<string, unknown>)[key]
+        : (problem as unknown as Record<string, unknown>)[key]
       const weight = toNumber(rawWeight) ?? 0
       return { key, name: criteriaMapping[key], weight }
     })

@@ -1,0 +1,12 @@
+pre-commit:
+  parallel: true
+  commands:
+    prettier:
+      glob: '*.{ts,tsx,js,mjs,json,md,css,yml,yaml}'
+      run: pnpm exec prettier --check {staged_files}
+    eslint:
+      root: apps/web/
+      glob: '*.{ts,tsx}'
+      run: pnpm exec eslint --max-warnings=0 --no-warn-ignored {staged_files}
+    gitleaks:
+      run: gitleaks protect --staged --redact --config .gitleaks.toml
