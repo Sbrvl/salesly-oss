@@ -4,6 +4,7 @@ Practise the moments of a tech sales phone call, from the cold open to the close
 
 [![CI](https://github.com/Sbrvl/salesly-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/Sbrvl/salesly-oss/actions/workflows/ci.yml)
 [![Evals](https://github.com/Sbrvl/salesly-oss/actions/workflows/evals.yml/badge.svg)](docs/evals.md)
+[![Secret scan](https://github.com/Sbrvl/salesly-oss/actions/workflows/secret-scan.yml/badge.svg)](https://github.com/Sbrvl/salesly-oss/actions/workflows/secret-scan.yml)
 [![Coverage web](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Sbrvl/salesly-oss/badges/coverage-web.json)](.github/workflows/ci.yml)
 [![Coverage coach](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Sbrvl/salesly-oss/badges/coverage-coach.json)](.github/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
