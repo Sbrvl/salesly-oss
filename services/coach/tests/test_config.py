@@ -95,14 +95,20 @@ def test_pending_timeout_must_exceed_an_evaluations_worst_case(env: pytest.Monke
     with pytest.raises(ConfigurationError, match=r"set it above 720 s.*unset to use 780 s"):
         load_settings()
     env.setenv("PENDING_TIMEOUT_SECONDS", "721")
-    assert load_settings().pending_timeout_seconds == 721
+    assert load_settings().effective_pending_timeout_seconds == 721
+    for not_finite in ("inf", "nan"):
+        env.setenv("PENDING_TIMEOUT_SECONDS", not_finite)
+        with pytest.raises(ConfigurationError, match="PENDING_TIMEOUT_SECONDS"):
+            load_settings()
 
 
 def test_pending_timeout_unset_follows_the_llm_timeout(env: pytest.MonkeyPatch) -> None:
     env.delenv("PENDING_TIMEOUT_SECONDS", raising=False)
-    assert load_settings().pending_timeout_seconds == DEFAULT_PENDING_TIMEOUT_SECONDS == 780
+    settings = load_settings()
+    assert settings.pending_timeout_seconds is None
+    assert settings.effective_pending_timeout_seconds == DEFAULT_PENDING_TIMEOUT_SECONDS == 780
     env.setenv("LLM_TIMEOUT_SECONDS", "300")  # a slow local model, with nothing else to change
-    assert load_settings().pending_timeout_seconds == 4 * 3 * 300 + 60
+    assert load_settings().effective_pending_timeout_seconds == 4 * 3 * 300 + 60
 
 
 def test_answer_limit_cannot_exceed_the_database_limit(env: pytest.MonkeyPatch) -> None:
