@@ -1,0 +1,13 @@
+title = "salesly gitleaks config"
+
+[extend]
+useDefault = true
+
+# The default ruleset has no OpenRouter rule; a real key once slipped through because of it.
+[[rules]]
+id = "openrouter-api-key"
+description = "OpenRouter API key"
+regex = '''sk-or-v1-[a-f0-9]{64}'''
+keywords = ["sk-or-v1-"]
+
+# Supabase service-role and anon keys are JWTs; the default jwt rule covers them.
