@@ -3,6 +3,7 @@ import { ScoreBadge } from '@/components/score-badge'
 import type { SkillProgress } from '@/lib/data/progress'
 import { formatDate } from '@/lib/format'
 import { trend, type Trend } from '@/lib/progress'
+import { callStageLabels, callStages, groupByCallStage } from '@/lib/scenarios'
 
 const trendCopy: Record<Trend, { label: string; icon: typeof ArrowRightIcon; className: string }> =
   {
@@ -22,13 +23,41 @@ function TrendLabel({ value }: { value: Trend | null }) {
   )
 }
 
-/** One card per skill: average, latest, and whether the latest beats the average. */
+/** Skills grouped by call stage in call order; retired scenarios' skills come last. */
 export function SkillCards({ skills }: { skills: SkillProgress[] }) {
+  const groups = [
+    ...groupByCallStage(skills).map(({ stage, items }) => ({
+      key: stage,
+      label: callStageLabels[stage],
+      items,
+    })),
+    {
+      key: 'retired',
+      label: 'Retired scenarios',
+      items: skills.filter(({ call_stage }) => !callStages.some((s) => s === call_stage)),
+    },
+  ].filter(({ items }) => items.length > 0)
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      {groups.map(({ key, label, items }) => (
+        <section key={key} aria-labelledby={`skills-${key}`} className="grid gap-3">
+          <h3 id={`skills-${key}`} className="text-micro text-muted font-mono uppercase">
+            {label}
+          </h3>
+          <SkillList skills={items} />
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/** One card per skill: average, latest, and whether the latest beats the average. */
+function SkillList({ skills }: { skills: SkillProgress[] }) {
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {skills.map((skill) => (
         <li key={skill.skill} className="bg-sunken grid gap-3 rounded-lg p-5">
-          <h3 className="text-body text-fg font-medium">{skill.skill}</h3>
+          <h4 className="text-body text-fg font-medium">{skill.skill}</h4>
           <dl className="grid grid-cols-2 gap-2">
             <div className="grid grid-cols-1 gap-1">
               <dt className="text-micro text-muted font-mono uppercase">Average</dt>

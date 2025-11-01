@@ -48,8 +48,12 @@ export default async function ProgressPage() {
           </div>
           <section aria-labelledby="skills-heading" className="grid grid-cols-1 gap-3">
             <h2 id="skills-heading" className="text-h3 text-fg">
-              Skills
+              Skills by call stage
             </h2>
+            <p className="text-small text-muted">
+              Each average is the mean of your stored scores for that skill. Open an attempt in
+              History to see the criteria and the quotes behind its score.
+            </p>
             <SkillCards skills={skills} />
           </section>
           {recent.length > 0 && <RecentAttempts attempts={recent} />}

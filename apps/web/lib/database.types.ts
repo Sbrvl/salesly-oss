@@ -407,7 +407,7 @@ export type Database = {
         Row: {
           attempts: number
           average_score: number | null
-          kind: Database['public']['Enums']['scenario_kind']
+          call_stage: string | null
           last_attempted_at: string | null
           last_score: number | null
           skill: string
