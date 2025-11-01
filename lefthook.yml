@@ -1,0 +1,18 @@
+pre-commit:
+  parallel: true
+  commands:
+    prettier:
+      glob: '*.{ts,tsx,js,mjs,json,md,css,yml,yaml}'
+      run: pnpm exec prettier --check {staged_files}
+    eslint:
+      root: apps/web/
+      glob: '*.{ts,tsx}'
+      run: pnpm exec eslint --max-warnings=0 --no-warn-ignored {staged_files}
+    gitleaks:
+      # CI scans every push; locally the scan is skipped if gitleaks is not installed.
+      run: |
+        if ! command -v gitleaks >/dev/null 2>&1; then
+          echo "gitleaks not found, skipping the local secret scan (install: https://github.com/gitleaks/gitleaks#installing)"
+          exit 0
+        fi
+        gitleaks git --pre-commit --staged --redact --config .gitleaks.toml
