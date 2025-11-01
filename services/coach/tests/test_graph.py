@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
+import anyio
 import pytest
 from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
@@ -198,10 +199,18 @@ async def test_criterion_the_grader_skipped_counts_as_missing(
 
 
 class HangingModels(ScriptedModels):
+    """A grader call that never returns, recording whether it was cancelled and unwound."""
+
+    cancelled = False
+
     async def structured[S: BaseModel](
         self, role: ModelRole, messages: list[BaseMessage], schema: type[S]
     ) -> Completion[S]:
-        await asyncio.Event().wait()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            self.cancelled = True
+            raise
         raise AssertionError("unreachable")
 
 
@@ -225,6 +234,7 @@ async def test_client_disconnect_cancels_the_graph_and_fails_the_attempt(
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+    assert models.cancelled
     assert repository.attempts[attempt.attempt_id].status == "failed"
     assert repository.evaluations == {}
 
@@ -287,5 +297,55 @@ async def test_closing_the_stream_mid_flight_fails_the_attempt(
     assert (await anext(stream)).event == "stage"
     await stream.aclose()
 
+    assert models.cancelled  # the model call was stopped before aclose() returned
     assert repository.attempts[attempt.attempt_id].status == "failed"
     assert repository.evaluations == {}
+
+
+async def test_anyio_cancellation_stops_the_model_call_before_returning(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    """Starlette stops a response on disconnect by cancelling an AnyIO scope, which re-raises
+    cancellation at every await until the scope exits."""
+    scripted = make_models()
+    models = HangingModels(scripted.grade_reports, scripted.follow_ups, scripted.summary)
+    repository = FakeRepository(scenarios={scenario.id: scenario})
+    attempt = await admitted(repository, scenario, ANSWER)
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
+
+    with anyio.CancelScope() as scope:
+        async for event in stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False):
+            if event.event == "stage":
+                scope.cancel()
+
+    assert models.cancelled
+    assert repository.attempts[attempt.attempt_id].status == "failed"
+
+
+async def test_closing_right_after_the_attempt_event_fails_the_attempt(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    models = make_models()
+    repository = FakeRepository(scenarios={scenario.id: scenario})
+    attempt = await admitted(repository, scenario, ANSWER)
+    deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
+    stream = stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False)
+
+    assert (await anext(stream)).event == "attempt"
+    await stream.aclose()
+
+    assert repository.attempts[attempt.attempt_id].status == "failed"
+    assert models.calls == []
+
+
+async def test_a_tracing_failure_is_reported_and_fails_the_attempt(
+    scenario: Scenario, make_models: ModelsFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken_tracing(*_: object) -> None:
+        raise RuntimeError("tracing unavailable")
+
+    monkeypatch.setattr("coach.runner._tracing", broken_tracing)
+    events, repository, attempt_id = await run(scenario, make_models())
+
+    assert names(events) == ["attempt", "error", "done"]
+    assert repository.attempts[attempt_id].status == "failed"

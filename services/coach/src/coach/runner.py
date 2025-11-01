@@ -1,15 +1,16 @@
 """Runs the evaluation graph for one admitted attempt and turns its stream into SSE events."""
 
+import asyncio
 import secrets
 import time
 from collections.abc import AsyncGenerator
-from contextlib import aclosing
 from dataclasses import dataclass
 from typing import cast
 from uuid import UUID
 
 import anyio
 import structlog
+from anyio.streams.memory import MemoryObjectSendStream
 from fastapi.sse import ServerSentEvent
 from langchain_core.callbacks import BaseCallbackHandler
 from langfuse import Langfuse
@@ -60,47 +61,75 @@ async def _mark_failed(repository: AttemptRepository, user_id: UUID, attempt_id:
             _log.error("mark_failed_failed", attempt_id=str(attempt_id), error=type(error).__name__)
 
 
+async def _run_graph(
+    graph: EvaluationGraph,
+    deps: GraphDeps,
+    state: EvaluationState,
+    callbacks: list[BaseCallbackHandler],
+    events: MemoryObjectSendStream[ServerSentEvent],
+) -> None:
+    async with events:
+        stream = cast(
+            "AsyncGenerator[StreamPart[EvaluationState, EvaluationState]]",
+            graph.astream(
+                state,
+                config={"callbacks": callbacks},
+                context=deps,
+                stream_mode=["custom", "messages"],
+                version="v2",
+            ),
+        )
+        async for part in stream:
+            if (event := to_sse(part)) is not None:
+                await events.send(event)
+
+
+async def _stop(task: asyncio.Task[None]) -> None:
+    """Cancel the graph once and wait, shielded, until its model calls have unwound."""
+    task.cancel()
+    with anyio.CancelScope(shield=True):
+        await asyncio.gather(task, return_exceptions=True)
+
+
 async def stream_evaluation(
     graph: EvaluationGraph, deps: GraphDeps, attempt: AdmittedAttempt, tracing_enabled: bool
 ) -> AsyncGenerator[ServerSentEvent]:
     attempt_id = attempt.attempt_id
-    yield ServerSentEvent(
-        event="attempt",
-        data={"attempt_id": str(attempt_id), "scenario_id": str(attempt.scenario.id)},
-    )
-    callbacks, trace_id = _tracing(attempt_id, tracing_enabled)
-    state: EvaluationState = {
-        "user_id": attempt.user_id,
-        "attempt_id": attempt_id,
-        "scenario": attempt.scenario,
-        "user_text": attempt.user_text,
-        "nonce": secrets.token_hex(8),
-        "started_at": time.monotonic(),
-        "trace_id": trace_id,
-    }
-    stream = cast(
-        "AsyncGenerator[StreamPart[EvaluationState, EvaluationState]]",
-        graph.astream(
-            state,
-            config={"callbacks": callbacks},
-            context=deps,
-            stream_mode=["custom", "messages"],
-            version="v2",
-        ),
-    )
+    task: asyncio.Task[None] | None = None
     completed = failed = False
-    # However the stream ends early (an error, cancellation, or aclose() raising GeneratorExit at
-    # a yield after a disconnect), the finally block fails the attempt.
+    # The guard covers every step, the first yield included: however the stream ends early (an
+    # error, a cancellation, or aclose() raising GeneratorExit at a yield after a disconnect),
+    # the graph is stopped and the attempt failed.
     try:
-        async with aclosing(stream):
-            async for part in stream:
-                if (event := to_sse(part)) is not None:
-                    yield event
+        yield ServerSentEvent(
+            event="attempt",
+            data={"attempt_id": str(attempt_id), "scenario_id": str(attempt.scenario.id)},
+        )
+        callbacks, trace_id = _tracing(attempt_id, tracing_enabled)
+        state: EvaluationState = {
+            "user_id": attempt.user_id,
+            "attempt_id": attempt_id,
+            "scenario": attempt.scenario,
+            "user_text": attempt.user_text,
+            "nonce": secrets.token_hex(8),
+            "started_at": time.monotonic(),
+            "trace_id": trace_id,
+        }
+        # The graph runs in a task this generator owns, so a disconnect cannot interrupt the
+        # graph's own teardown: the task is cancelled once and awaited to the end below.
+        send, receive = anyio.create_memory_object_stream[ServerSentEvent]()
+        task = asyncio.create_task(_run_graph(graph, deps, state, callbacks, send))
+        async with receive:
+            async for event in receive:
+                yield event
+        await task
         completed = True
     except Exception as error:  # noqa: BLE001  # any failure must end as an error event, never a score
         _log.error("evaluation_failed", attempt_id=str(attempt_id), error=type(error).__name__)
         failed = True
     finally:
+        if task is not None:
+            await _stop(task)
         if not completed:
             if not failed:
                 _log.info("evaluation_interrupted", attempt_id=str(attempt_id))
