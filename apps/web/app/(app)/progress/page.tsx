@@ -33,7 +33,7 @@ export default async function ProgressPage() {
       {skills.length === 0 ? (
         <EmptyState
           title="No progress to show yet"
-          description="Your first rep takes about three minutes. Finish one graded attempt and your skills appear here."
+          description="Your first rep takes about five minutes. Finish one graded attempt and your skills appear here."
           action={
             <Button asChild>
               <Link href="/practice">Start your first rep</Link>
