@@ -10,6 +10,9 @@ import {
   progressPercent,
   replyFor,
   restoreOnboarding,
+  stepOfField,
+  onboardingSteps,
+  type OnboardingState,
   type ScenarioCandidate,
 } from './onboarding'
 
@@ -247,5 +250,42 @@ describe('advancesOnEnter', () => {
     expect(advancesOnEnter({ ...enter, repeat: true })).toBe(false)
     expect(advancesOnEnter({ ...enter, shiftKey: true })).toBe(false)
     expect(advancesOnEnter({ ...enter, key: 'a' })).toBe(false)
+  })
+})
+
+describe('validation shared with the server', () => {
+  const at = (
+    step: (typeof onboardingSteps)[number],
+    patch: Partial<OnboardingState['answers']>,
+  ) => ({
+    index: onboardingSteps.indexOf(step),
+    answers: { ...initialOnboarding.answers, area: 'ai' as const, ...patch },
+  })
+
+  it('counts a product name after braces and control characters are removed, like the server', () => {
+    expect(
+      canContinue(at('product', { productName: '{}X', productSummary: 'A vector database.' })),
+    ).toBe(false)
+    expect(
+      canContinue(at('product', { productName: 'A  {B}', productSummary: 'A vector database.' })),
+    ).toBe(true)
+    expect(
+      canContinue(at('product', { productName: 'Vector', productSummary: '{{{{{{{{{{short' })),
+    ).toBe(false)
+  })
+
+  it('keeps braces in a role, which never fills a placeholder', () => {
+    expect(canContinue(at('role', { role: '{}' }))).toBe(true)
+    expect(canContinue(at('role', { role: ' \n ' }))).toBe(false)
+  })
+
+  it('maps every profile field to the step that asks for it', () => {
+    expect(stepOfField).toEqual({
+      product_area: 0,
+      role_title: 1,
+      product_name: 2,
+      product_summary: 2,
+      weekly_goal: 3,
+    })
   })
 })

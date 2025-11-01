@@ -1,37 +1,80 @@
 import { z } from 'zod'
 import { Constants } from './database.types'
-import { profileLimits } from './onboarding'
 import { callStages, productAreas } from './scenarios'
 import { speechMetricsSchema } from './speech'
 
-const optionalText = (max: number) =>
+const optionalText = (max: number, message: string) =>
   z
-    .string()
+    .string({ error: message })
     .trim()
-    .max(max)
+    .max(max, message)
     .transform((value) => value || null)
 
+/** Length limits of the profile answers, the same as the database CHECKs on the stored value. */
+export const profileLimits = {
+  role: { min: 2, max: 60 },
+  productName: { min: 2, max: 60 },
+  productSummary: { min: 10, max: 200 },
+} as const
+export type ProfileTextField = keyof typeof profileLimits
+
+const CONTROL = /[\x00-\x1f\x7f-\x9f]/g
+const CONTROL_OR_BRACE = /[\x00-\x1f\x7f-\x9f{}]/g
+
 /**
- * Profile text that reaches the coach's prompts: control characters and braces are removed (no
- * placeholder or fence can be smuggled in) and whitespace runs collapse, then the length is checked.
+ * A profile answer as it is stored: the characters the database refuses become spaces (control
+ * characters everywhere, braces in the product fields, which fill scenario placeholders), runs of
+ * whitespace collapse and the ends are trimmed. Lengths are checked on this value, as the CHECKs do.
  */
-const promptSafeText = (min: number, max: number) =>
-  z
-    .string()
-    .transform((value) => value.replace(/[\x00-\x1f\x7f-\x9f{}]/g, ' '))
-    .transform((value) => value.replace(/\s+/g, ' ').trim())
-    .pipe(z.string().min(min).max(max))
+export const normaliseProfileText = (value: string, field: ProfileTextField) =>
+  value
+    .replace(field === 'role' ? CONTROL : CONTROL_OR_BRACE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const profileTextMessages: Record<ProfileTextField, { short: string; long: string }> = {
+  role: {
+    short: 'Write your role in at least 2 characters.',
+    long: 'Keep your role to 60 characters or fewer.',
+  },
+  productName: {
+    short: 'Give the product a name of at least 2 characters. Braces do not count.',
+    long: 'Keep the name to 60 characters or fewer.',
+  },
+  productSummary: {
+    short: 'Describe it in at least 10 characters. Braces and line breaks do not count.',
+    long: 'Keep it to one line of 200 characters or fewer.',
+  },
+}
+
+const profileText = (field: ProfileTextField) => {
+  const { min, max } = profileLimits[field]
+  const { short, long } = profileTextMessages[field]
+  return z
+    .string({ error: short })
+    .transform((value) => normaliseProfileText(value, field))
+    .pipe(z.string().min(min, short).max(max, long))
+}
 
 /** The four answers every user gives before any practice; settings edits them with the same rules. */
 export const personalisationSchema = z.object({
-  product_area: z.enum(productAreas),
-  role_title: promptSafeText(profileLimits.role.min, profileLimits.role.max),
-  product_name: promptSafeText(profileLimits.productName.min, profileLimits.productName.max),
-  product_summary: promptSafeText(
-    profileLimits.productSummary.min,
-    profileLimits.productSummary.max,
-  ),
+  product_area: z.enum(productAreas, { error: 'Pick what you sell.' }),
+  role_title: profileText('role'),
+  product_name: profileText('productName'),
+  product_summary: profileText('productSummary'),
 })
+
+const textFieldKeys = {
+  role: 'role_title',
+  productName: 'product_name',
+  productSummary: 'product_summary',
+} as const satisfies Record<ProfileTextField, keyof typeof personalisationSchema.shape>
+
+/** The message for one profile answer, or null when it is fine: what onboarding shows as you type. */
+export function profileTextError(field: ProfileTextField, value: string): string | null {
+  const result = personalisationSchema.shape[textFieldKeys[field]].safeParse(value)
+  return result.success ? null : (result.error.issues[0]?.message ?? null)
+}
 
 type PersonalisedFields = { onboarded_at: string | null } & {
   [K in keyof z.input<typeof personalisationSchema>]: string | null
@@ -42,9 +85,13 @@ export const isPersonalised = (profile: PersonalisedFields | null): boolean =>
   Boolean(profile?.onboarded_at) && personalisationSchema.safeParse(profile).success
 
 export const profileSchema = personalisationSchema.extend({
-  display_name: optionalText(80),
-  context: optionalText(1000),
-  weekly_goal: z.coerce.number().int().min(1).max(14),
+  display_name: optionalText(80, 'Keep the display name to 80 characters or fewer.'),
+  context: optionalText(1000, 'Keep this to 1,000 characters or fewer.'),
+  weekly_goal: z.coerce
+    .number({ error: 'Pick a weekly goal.' })
+    .int('Pick a whole number of sessions.')
+    .min(1, 'Pick a weekly goal from 1 to 14 sessions.')
+    .max(14, 'Pick a weekly goal from 1 to 14 sessions.'),
 })
 export type ProfileInput = z.input<typeof profileSchema>
 

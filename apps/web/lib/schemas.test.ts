@@ -5,6 +5,8 @@ import {
   deleteAccountSchema,
   escapeLike,
   isPersonalised,
+  normaliseProfileText,
+  profileTextError,
   onboardingSchema,
   profileSchema,
   scenarioFiltersSchema,
@@ -289,5 +291,27 @@ describe('wordsNeeded', () => {
   it('is zero at or past the minimum', () => {
     expect(wordsNeeded(Array(12).fill('word').join(' '))).toBe(0)
     expect(wordsNeeded(Array(40).fill('word').join(' '))).toBe(0)
+  })
+})
+
+describe('profile text', () => {
+  it('normalises exactly as stored: braces only leave product fields', () => {
+    expect(normaliseProfileText(' A {b}\n\x07c ', 'productName')).toBe('A b c')
+    expect(normaliseProfileText(' A {b}\n\x07c ', 'role')).toBe('A {b} c')
+  })
+
+  it('gives human messages, never zod defaults', () => {
+    expect(profileTextError('productSummary', '{too short}')).toBe(
+      'Describe it in at least 10 characters. Braces and line breaks do not count.',
+    )
+    expect(profileTextError('productName', 'x'.repeat(61))).toBe(
+      'Keep the name to 60 characters or fewer.',
+    )
+    expect(profileTextError('role', 'Founder')).toBeNull()
+    const messages = profileSchema
+      .safeParse({})
+      .error!.issues.map((issue) => issue.message)
+      .join(' ')
+    expect(messages).not.toMatch(/expected|Invalid input|Too small/)
   })
 })

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { productAreas, type CallStage, type ProductArea } from './scenarios'
+import { normaliseProfileText, profileTextError } from './schemas'
 
 export const onboardingSteps = ['area', 'role', 'product', 'goal'] as const
 export type OnboardingStep = (typeof onboardingSteps)[number]
@@ -30,25 +31,18 @@ export const initialOnboarding: OnboardingState = {
 
 export const lastStepIndex = onboardingSteps.length - 1
 
-/** Length limits shared with the database CHECKs and the settings form. */
-export const profileLimits = {
-  role: { min: 2, max: 60 },
-  productName: { min: 2, max: 60 },
-  productSummary: { min: 10, max: 200 },
-} as const
-
-const fits = (value: string, { min, max }: { min: number; max: number }) =>
-  value.trim().length >= min && value.trim().length <= max
+/** Whether an answer passes the same schema the server and settings use. */
+const fits = (field: Parameters<typeof profileTextError>[0], value: string) =>
+  profileTextError(field, value) === null
 
 /** Whether the current step has what it needs; every step is required. */
 export function canContinue({ index, answers }: OnboardingState): boolean {
   const step = onboardingSteps[index]
   if (step === 'area') return answers.area !== null
-  if (step === 'role') return fits(answers.role, profileLimits.role)
+  if (step === 'role') return fits('role', answers.role)
   if (step === 'product') {
     return (
-      fits(answers.productName, profileLimits.productName) &&
-      fits(answers.productSummary, profileLimits.productSummary)
+      fits('productName', answers.productName) && fits('productSummary', answers.productSummary)
     )
   }
   return true
@@ -131,6 +125,15 @@ export function filterChips(query: string, limit = 4): string[] {
     .slice(0, limit)
 }
 
+/** The step that asks for a profile field, so a server-side error can send the user back to it. */
+export const stepOfField: Record<string, number> = {
+  product_area: onboardingSteps.indexOf('area'),
+  role_title: onboardingSteps.indexOf('role'),
+  product_name: onboardingSteps.indexOf('product'),
+  product_summary: onboardingSteps.indexOf('product'),
+  weekly_goal: onboardingSteps.indexOf('goal'),
+}
+
 /** The answer a number key picks on the current step: an option, a goal or a role chip. */
 export function answerForKey(
   step: OnboardingStep,
@@ -151,12 +154,12 @@ export function replyFor(step: OnboardingStep, answers: OnboardingAnswers): stri
     case 'area':
       return answers.area ? areaReplies[answers.area] : null
     case 'role':
-      return fits(answers.role, profileLimits.role)
+      return fits('role', answers.role)
         ? 'Thanks. You will get the moments that role meets most.'
         : null
     case 'product':
       return canContinue({ index: onboardingSteps.indexOf('product'), answers })
-        ? `Good. Buyers will ask about ${answers.productName.trim()} by name.`
+        ? `Good. Buyers will ask about ${normaliseProfileText(answers.productName, 'productName')} by name.`
         : null
     case 'goal':
       return `${answers.goal} sessions is about ${answers.goal * 5} minutes a week. Enough to see a trend.`

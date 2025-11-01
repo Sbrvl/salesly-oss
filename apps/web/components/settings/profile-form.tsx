@@ -16,7 +16,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { updateProfile, type ProfileFormState } from '@/lib/actions/profile'
 import type { Profile } from '@/lib/data/profile'
-import { profileLimits } from '@/lib/onboarding'
+import { profileLimits } from '@/lib/schemas'
 import { productAreas } from '@/lib/scenarios'
 import { ProductAreaField } from './product-area-field'
 
@@ -69,6 +69,11 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
     status: 'idle',
   })
   const errors = state.fieldErrors ?? {}
+  // After a failed save the form shows what was submitted, not the stored profile.
+  const value = (
+    key: keyof NonNullable<ProfileFormState['values']>,
+    stored: string | null | undefined,
+  ) => state.values?.[key] ?? stored ?? ''
 
   useEffect(() => {
     if (state.status === 'saved') toast.success('Profile saved')
@@ -76,13 +81,17 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
   }, [state])
 
   return (
-    <form action={action} className="grid gap-5">
+    <form
+      key={state.values ? JSON.stringify(state.values) : 'stored'}
+      action={action}
+      className="grid gap-5"
+    >
       <Field name="display_name" label="Display name" errors={errors.display_name}>
         {(describedBy) => (
           <Input
             id="display_name"
             name="display_name"
-            defaultValue={profile?.display_name ?? ''}
+            defaultValue={value('display_name', profile?.display_name)}
             maxLength={60}
             autoComplete="nickname"
             aria-describedby={describedBy}
@@ -91,7 +100,9 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
         )}
       </Field>
       <ProductAreaField
-        defaultValue={productAreas.find((area) => area === profile?.product_area) ?? null}
+        defaultValue={
+          productAreas.find((area) => area === value('product_area', profile?.product_area)) ?? null
+        }
         errors={errors.product_area}
       />
       <Field
@@ -105,7 +116,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
             id="role_title"
             name="role_title"
             required
-            defaultValue={profile?.role_title ?? ''}
+            defaultValue={value('role_title', profile?.role_title)}
             minLength={profileLimits.role.min}
             maxLength={profileLimits.role.max}
             placeholder="e.g. Account executive"
@@ -125,7 +136,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
             id="product_name"
             name="product_name"
             required
-            defaultValue={profile?.product_name ?? ''}
+            defaultValue={value('product_name', profile?.product_name)}
             minLength={profileLimits.productName.min}
             maxLength={profileLimits.productName.max}
             aria-describedby={describedBy}
@@ -144,7 +155,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
             id="product_summary"
             name="product_summary"
             required
-            defaultValue={profile?.product_summary ?? ''}
+            defaultValue={value('product_summary', profile?.product_summary)}
             minLength={profileLimits.productSummary.min}
             maxLength={profileLimits.productSummary.max}
             aria-describedby={describedBy}
@@ -162,7 +173,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
           <Textarea
             id="context"
             name="context"
-            defaultValue={profile?.context ?? ''}
+            defaultValue={value('context', profile?.context)}
             maxLength={500}
             aria-describedby={describedBy}
             aria-invalid={errors.context ? true : undefined}
@@ -176,7 +187,10 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
         errors={errors.weekly_goal}
       >
         {(describedBy) => (
-          <Select name="weekly_goal" defaultValue={String(profile?.weekly_goal ?? 3)}>
+          <Select
+            name="weekly_goal"
+            defaultValue={value('weekly_goal', String(profile?.weekly_goal ?? 3))}
+          >
             <SelectTrigger id="weekly_goal" className="w-56" aria-describedby={describedBy}>
               <SelectValue />
             </SelectTrigger>

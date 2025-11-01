@@ -9,6 +9,8 @@ export type ProfileFormState = {
   status: 'idle' | 'saved' | 'error'
   message?: string
   fieldErrors?: Partial<Record<keyof ProfileInput, string[]>>
+  /** What was submitted, so a rejected edit stays on screen next to its message. */
+  values?: Partial<Record<keyof ProfileInput, string>>
 }
 
 export async function updateProfile(
@@ -16,9 +18,13 @@ export async function updateProfile(
   formData: FormData,
 ): Promise<ProfileFormState> {
   const { supabase, userId } = await requireUser()
-  const parsed = profileSchema.safeParse(Object.fromEntries(formData))
+  const submitted = Object.fromEntries(formData)
+  const parsed = profileSchema.safeParse(submitted)
+  const values = Object.fromEntries(
+    Object.entries(submitted).filter(([, value]) => typeof value === 'string'),
+  ) as ProfileFormState['values']
   if (!parsed.success) {
-    return { status: 'error', fieldErrors: z.flattenError(parsed.error).fieldErrors }
+    return { status: 'error', fieldErrors: z.flattenError(parsed.error).fieldErrors, values }
   }
   const { data, error } = await supabase
     .from('profiles')
@@ -26,7 +32,7 @@ export async function updateProfile(
     .eq('id', userId)
     .select('id')
   if (error || data.length === 0) {
-    return { status: 'error', message: 'Your profile could not be saved. Try again.' }
+    return { status: 'error', message: 'Your profile could not be saved. Try again.', values }
   }
   revalidatePath('/', 'layout')
   return { status: 'saved' }

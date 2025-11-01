@@ -4,10 +4,11 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { getAuth } from '@/lib/auth'
 import { getProfile } from '@/lib/data/profile'
-import { pickFirstScenario } from '@/lib/onboarding'
+import { pickFirstScenario, stepOfField } from '@/lib/onboarding'
 import { isPersonalised, onboardingSchema } from '@/lib/schemas'
 
-export type OnboardingResult = { error: string }
+/** step: the onboarding step to send the user back to, when one answer is wrong. */
+export type OnboardingResult = { error: string; step?: number }
 
 /**
  * Saves the onboarding answers and opens the first scenario. The browser signs a new visitor in
@@ -16,7 +17,10 @@ export type OnboardingResult = { error: string }
  */
 export async function completeOnboarding(formData: FormData): Promise<OnboardingResult> {
   const parsed = onboardingSchema.safeParse(Object.fromEntries(formData))
-  if (!parsed.success) return { error: 'Some answers look wrong. Go back and check them.' }
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]!
+    return { error: issue.message, step: stepOfField[String(issue.path[0])] }
+  }
 
   const auth = await getAuth()
   if (!auth) return { error: 'Your session expired. Reload the page and try again.' }

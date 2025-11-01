@@ -4,7 +4,13 @@ import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { filterChips, profileLimits, weeklyGoals, type OnboardingAnswers } from '@/lib/onboarding'
+import { filterChips, weeklyGoals, type OnboardingAnswers } from '@/lib/onboarding'
+import {
+  normaliseProfileText,
+  profileLimits,
+  profileTextError,
+  type ProfileTextField,
+} from '@/lib/schemas'
 import {
   productAreaDetails,
   productAreaLabels,
@@ -104,11 +110,14 @@ export function RoleStep({ answers, onAnswer }: StepProps) {
   )
 }
 
-function Counter({ id, value, min, max }: { id: string; value: string; min: number; max: number }) {
-  const length = value.trim().length
+/** Characters counted as the server counts them, or the server's own message once something is typed. */
+function Counter({ id, field, value }: { id: string; field: ProfileTextField; value: string }) {
+  const length = normaliseProfileText(value, field).length
+  const { min, max } = profileLimits[field]
+  const problem = value.trim() ? profileTextError(field, value) : null
   return (
-    <p id={id} className="text-small text-muted tabular-nums">
-      {length < min ? `At least ${min} characters` : `${length} of ${max}`}
+    <p id={id} aria-live="polite" className="text-small text-muted tabular-nums">
+      {problem ?? (length < min ? `At least ${min} characters` : `${length} of ${max}`)}
     </p>
   )
 }
@@ -132,7 +141,7 @@ export function ProductStep({ answers, onAnswer }: StepProps) {
           className="h-11"
           aria-describedby="product-name-count"
         />
-        <Counter id="product-name-count" value={answers.productName} {...name} />
+        <Counter id="product-name-count" field="productName" value={answers.productName} />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="product-summary">What it does, and for whom</Label>
@@ -145,7 +154,7 @@ export function ProductStep({ answers, onAnswer }: StepProps) {
           placeholder={example.summary}
           aria-describedby="product-summary-count"
         />
-        <Counter id="product-summary-count" value={answers.productSummary} {...summary} />
+        <Counter id="product-summary-count" field="productSummary" value={answers.productSummary} />
       </div>
     </div>
   )

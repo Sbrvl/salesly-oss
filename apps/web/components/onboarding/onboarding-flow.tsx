@@ -112,6 +112,10 @@ export function OnboardingFlow({ signedIn }: { signedIn: boolean }) {
       if (result?.error) {
         sessionStorage.setItem(draftKey, JSON.stringify(state))
         setError(result.error)
+        if (result.step !== undefined) {
+          dispatch({ type: 'goto', index: result.step })
+          window.history.replaceState(null, '', stepUrl(result.step))
+        }
       }
     })
   }

@@ -27,5 +27,11 @@ test('settings validate the product like onboarding does', async ({ page }) => {
   await summary.evaluate((field) => field.removeAttribute('minlength'))
   await summary.fill('{Too short}')
   await profile.getByRole('button', { name: 'Save changes' }).click()
-  await expect(profile.getByText(/at least 10|Too small/i)).toBeVisible()
+  await expect(
+    profile.getByText(
+      'Describe it in at least 10 characters. Braces and line breaks do not count.',
+    ),
+  ).toBeVisible()
+  // The rejected edit stays on screen next to its message.
+  await expect(summary).toHaveValue('{Too short}')
 })
