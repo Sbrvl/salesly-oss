@@ -1,6 +1,10 @@
 """In-memory stand-ins for the database and the models, implementing the production protocols."""
 
+import hashlib
+import math
+import re
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from uuid import UUID, uuid4
@@ -10,8 +14,10 @@ from langchain_core.messages import AIMessage, BaseMessage
 from pydantic import BaseModel
 
 from coach.domain import Evaluation, NewAttempt, Profile, Scenario, Usage
+from coach.embeddings import EMBEDDING_DIMENSIONS, Vector
 from coach.grading import FollowUpSet, GradeReport
 from coach.llm import Completion, ModelRole
+from coach.memory import PastAttempt, ReferenceAnswer
 
 
 def text_attempt(user_id: UUID, scenario_id: UUID, answer: str = "An answer.") -> NewAttempt:
@@ -37,6 +43,10 @@ class FakeRepository:
     profiles: dict[UUID, Profile] = field(default_factory=dict)
     attempts: dict[UUID, StoredAttempt] = field(default_factory=dict)
     evaluations: dict[UUID, Evaluation] = field(default_factory=dict)
+    attempt_embeddings: dict[UUID, Vector] = field(default_factory=dict)
+    reference: ReferenceAnswer | None = None
+    past_attempts: list[PastAttempt] = field(default_factory=list)
+    retrieval_failure: Exception | None = None
 
     async def load_scenario(self, scenario_id: UUID) -> Scenario | None:
         return self.scenarios.get(scenario_id)
@@ -44,9 +54,13 @@ class FakeRepository:
     async def load_profile(self, user_id: UUID) -> Profile | None:
         return self.profiles.get(user_id)
 
-    async def owns_attempt(self, user_id: UUID, attempt_id: UUID) -> bool:
+    async def is_valid_parent(self, user_id: UUID, attempt_id: UUID, scenario_id: UUID) -> bool:
         stored = self.attempts.get(attempt_id)
-        return stored is not None and stored.attempt.user_id == user_id
+        return (
+            stored is not None
+            and stored.attempt.user_id == user_id
+            and stored.attempt.scenario_id == scenario_id
+        )
 
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
         used = sum(1 for s in self.attempts.values() if s.attempt.user_id == attempt.user_id)
@@ -56,13 +70,52 @@ class FakeRepository:
         self.attempts[attempt_id] = StoredAttempt(attempt)
         return attempt_id
 
-    async def save_evaluation(self, evaluation: Evaluation) -> None:
+    async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
+        assert self.attempts[evaluation.attempt_id].attempt.user_id == user_id
         self.evaluations[evaluation.attempt_id] = evaluation
         self.attempts[evaluation.attempt_id].status = "evaluated"
 
-    async def mark_failed(self, attempt_id: UUID) -> None:
+    async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None:
+        assert self.attempts[attempt_id].attempt.user_id == user_id
         if self.attempts[attempt_id].status == "pending":
             self.attempts[attempt_id].status = "failed"
+
+    async def store_attempt_embedding(
+        self, user_id: UUID, attempt_id: UUID, vector: Vector
+    ) -> None:
+        assert self.attempts[attempt_id].attempt.user_id == user_id
+        self.attempt_embeddings[attempt_id] = vector
+
+    async def closest_reference(
+        self, vector: Vector, kind: str, exclude_scenario_id: UUID
+    ) -> ReferenceAnswer | None:
+        if self.retrieval_failure is not None:
+            raise self.retrieval_failure
+        return self.reference
+
+    async def recent_evaluated_attempts(
+        self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
+    ) -> list[PastAttempt]:
+        return self.past_attempts[:limit]
+
+
+@dataclass
+class HashingEmbedder:
+    """Deterministic bag-of-words vectors: texts sharing words are similar, as with a real model."""
+
+    calls: list[list[str]] = field(default_factory=list)
+
+    async def embed(self, texts: Sequence[str]) -> list[Vector]:
+        self.calls.append(list(texts))
+        return [self._vector(text) for text in texts]
+
+    @staticmethod
+    def _vector(text: str) -> Vector:
+        vector = [0.0] * EMBEDDING_DIMENSIONS
+        for word in re.findall(r"\w+", text.lower()):
+            vector[int(hashlib.sha256(word.encode()).hexdigest(), 16) % EMBEDDING_DIMENSIONS] += 1
+        norm = math.sqrt(sum(x * x for x in vector)) or 1.0
+        return [x / norm for x in vector]
 
 
 @dataclass
