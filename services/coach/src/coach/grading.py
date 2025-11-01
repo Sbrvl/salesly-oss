@@ -14,6 +14,7 @@ MAX_FOLLOW_UPS = 3
 MAX_QUOTES = 3
 # One sentence quoted for every criterion is how an answer games the grader, honest or not.
 MAX_CRITERIA_PER_SPAN = 2
+_MARKDOWN_MARKERS = str.maketrans({"*": None, "`": None})
 
 
 class CriterionGrade(BaseModel):
@@ -37,10 +38,19 @@ class FollowUpSet(BaseModel):
     questions: list[str] = Field(description="Two or three questions, in the asker's voice")
 
 
+def plain_text(text: str) -> str:
+    """Drop markdown emphasis and code markers: feedback is shown as plain text."""
+    return text.translate(_MARKDOWN_MARKERS)
+
+
 def grades_by_criterion(report: GradeReport, rubric: Rubric) -> dict[str, CriterionGrade]:
     """Index grades by criterion, ignoring ids the rubric does not define."""
     known = {criterion.id for criterion in rubric.criteria}
-    return {grade.criterion_id: grade for grade in report.criteria if grade.criterion_id in known}
+    return {
+        grade.criterion_id: grade.model_copy(update={"rationale": plain_text(grade.rationale)})
+        for grade in report.criteria
+        if grade.criterion_id in known
+    }
 
 
 def _usable(span: Evidence, blocked: list[Evidence], used: list[list[Evidence]]) -> bool:
@@ -62,7 +72,8 @@ def verify_criteria(
         found = verify_quotes(grade.quotes[:MAX_QUOTES], answer) if grade else []
         evidence = [span for span in found if _usable(span, blocked, used)]
         used.append(evidence)
-        supported = is_supported(claimed, len(evidence))
+        # A criterion the grader skipped is unsupported, so the single regrade pass covers it.
+        supported = grade is not None and is_supported(claimed, len(evidence))
         results.append(
             CriterionResult(
                 id=criterion.id,
@@ -106,4 +117,5 @@ def weakest(criteria: Sequence[CriterionResult], count: int = 2) -> list[Criteri
 
 
 def clean_follow_ups(follow_ups: FollowUpSet) -> list[str]:
-    return [q.strip() for q in follow_ups.questions if q.strip()][:MAX_FOLLOW_UPS]
+    questions = (plain_text(q).strip() for q in follow_ups.questions)
+    return [q for q in questions if q][:MAX_FOLLOW_UPS]

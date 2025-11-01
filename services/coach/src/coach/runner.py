@@ -19,6 +19,7 @@ from langgraph.types import StreamPart
 
 from coach.db import AttemptRepository
 from coach.domain import Scenario
+from coach.grading import plain_text
 from coach.graph import EvaluationGraph, EvaluationState, GraphDeps
 from coach.prompts import UserText
 
@@ -49,7 +50,7 @@ def to_sse(part: StreamPart[EvaluationState, EvaluationState]) -> ServerSentEven
     if part["type"] == "messages":
         chunk, metadata = part["data"]
         if metadata.get("langgraph_node") == "coach" and chunk.text:
-            return ServerSentEvent(event="summary_delta", data={"text": chunk.text})
+            return ServerSentEvent(event="summary_delta", data={"text": plain_text(chunk.text)})
     return None
 
 

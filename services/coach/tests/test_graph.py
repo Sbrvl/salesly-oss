@@ -188,11 +188,24 @@ async def test_model_failure_is_an_error_never_a_score(
     assert models.calls[0][0] is ModelRole.GRADER
 
 
-async def test_criterion_the_grader_skipped_counts_as_missing(
+async def test_a_criterion_the_grader_skipped_gets_the_regrade_pass(
     scenario: Scenario, make_models: ModelsFactory
 ) -> None:
     partial = report(*[g for g in HONEST_REPORT.criteria if g.criterion_id != "discover"])
-    _, repository, attempt_id = await run(scenario, make_models(partial))
+    regraded = report(grade("discover", Level.SOLID, "what you are comparing us against"))
+    models = make_models(partial, regraded)
+    _, repository, attempt_id = await run(scenario, models)
+
+    assert "- discover" in models.calls[1][2][0].text
+    discover = next(c for c in repository.evaluations[attempt_id].criteria if c.id == "discover")
+    assert (discover.level, discover.supported) == (Level.SOLID, True)
+
+
+async def test_criterion_the_grader_skipped_twice_counts_as_missing(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    partial = report(*[g for g in HONEST_REPORT.criteria if g.criterion_id != "discover"])
+    _, repository, attempt_id = await run(scenario, make_models(partial, report()))
     skipped = next(c for c in repository.evaluations[attempt_id].criteria if c.id == "discover")
     assert skipped.level == Level.MISSING
     assert repository.evaluations[attempt_id].score == 40  # (2 + 0 + 4) / 15
@@ -349,3 +362,72 @@ async def test_a_tracing_failure_is_reported_and_fails_the_attempt(
 
     assert names(events) == ["attempt", "error", "done"]
     assert repository.attempts[attempt_id].status == "failed"
+
+
+class MarkdownModels(ScriptedModels):
+    async def text(self, role: ModelRole, messages: list[BaseMessage]) -> Completion[str]:
+        self.summary = "Lead with **their** numbers, not `yours`."
+        return await super().text(role, messages)
+
+
+async def test_markdown_never_reaches_the_user(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    scripted = make_models(
+        report(
+            grade("acknowledge", Level.SOLID, "I understand your concern about the price"),
+            grade("discover", Level.STRONG, "Can I ask what you are comparing us against?"),
+            grade("value", Level.SOLID, "usually save about ten hours a week"),
+        )
+    )
+    scripted.grade_reports[0].criteria[0].rationale = "Names the *how* and **why**."
+    scripted.follow_ups.questions = ["What does `price` mean *to you*?"]
+    models = MarkdownModels(scripted.grade_reports, scripted.follow_ups, scripted.summary)
+    events, repository, attempt_id = await run(scenario, models)
+
+    saved = repository.evaluations[attempt_id]
+    assert saved.criteria[0].rationale == "Names the how and why."
+    assert saved.follow_ups == ["What does price mean to you?"]
+    assert saved.summary == "Lead with their numbers, not yours."
+    assert "".join(d["text"] for d in of(events, "summary_delta")) == saved.summary
+
+
+async def test_the_evaluation_event_carries_no_internal_telemetry(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    events, repository, attempt_id = await run(scenario, make_models())
+    [streamed] = of(events, "evaluation")
+    for internal in ("input_tokens", "output_tokens", "cost_usd", "latency_ms", "trace_id"):
+        assert internal not in streamed
+    assert repository.evaluations[attempt_id].input_tokens == 300  # still stored
+
+
+class GatedSaveRepository(FakeRepository):
+    def __init__(self, scenario: Scenario) -> None:
+        super().__init__(scenarios={scenario.id: scenario})
+        self.gate = asyncio.Event()
+
+    async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
+        await self.gate.wait()
+        await super().save_evaluation(user_id, evaluation)
+
+
+async def test_the_score_is_sent_only_after_the_evaluation_is_stored(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    repository = GatedSaveRepository(scenario)
+    attempt = await admitted(repository, scenario, ANSWER)
+    deps = GraphDeps(models=make_models(), repository=repository, grader_model="grader/model")
+    stream = stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False)
+
+    seen = []
+    async for event in stream:
+        seen.append(event.event)
+        if event.data == {"stage": "saving"}:
+            break
+    assert "score" not in seen
+    assert repository.evaluations == {}
+    repository.gate.set()
+    rest = [event.event async for event in stream]
+    assert attempt.attempt_id in repository.evaluations
+    assert rest.index("score") < rest.index("done")
