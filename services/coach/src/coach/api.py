@@ -1,5 +1,6 @@
 """HTTP surface: health, public configuration, and the streamed attempt evaluation."""
 
+import unicodedata
 from collections.abc import AsyncIterable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -10,7 +11,7 @@ import anyio
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
 from coach.auth import AuthenticatedUser, InvalidTokenError, KeySetUnavailableError, TokenVerifier
 from coach.config import Settings
@@ -52,6 +53,12 @@ class AttemptRequest(BaseModel):
         | None
     ) = None
     parent_attempt_id: UUID | None = None
+
+    @field_validator("answer", "prompt")
+    @classmethod
+    def _nfc(cls, text: str | None) -> str | None:
+        """One canonical form, so quotes match and stored offsets mean the same everywhere."""
+        return None if text is None else unicodedata.normalize("NFC", text)
 
 
 class CoachConfig(BaseModel):
@@ -96,6 +103,38 @@ async def current_user(
 CurrentUser = Annotated[AuthenticatedUser, Depends(current_user)]
 
 
+async def _question(
+    body: AttemptRequest,
+    user: AuthenticatedUser,
+    scenario_id: UUID,
+    scenario_prompt: str,
+    repository: AttemptRepository,
+) -> str:
+    """The scenario's question, or one of the parent evaluation's follow-up questions."""
+    parent = body.parent_attempt_id
+    if parent is None:
+        if body.prompt is not None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="prompt is only accepted with parent_attempt_id",
+            )
+        return scenario_prompt
+    follow_ups = await repository.parent_follow_ups(user.id, scenario_id, parent)
+    if follow_ups is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="parent attempt is not yours or belongs to another scenario",
+        )
+    if body.prompt is None:
+        return scenario_prompt
+    if body.prompt not in [unicodedata.normalize("NFC", q.strip()) for q in follow_ups]:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="prompt must be one of the parent attempt's follow-up questions",
+        )
+    return body.prompt
+
+
 async def admit_attempt(
     body: AttemptRequest, user: CurrentUser, services: ServicesDep
 ) -> AdmittedAttempt:
@@ -109,10 +148,8 @@ async def admit_attempt(
     scenario = await repository.load_scenario(body.scenario_id)
     if scenario is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="unknown scenario")
+    question = await _question(body, user, scenario.id, scenario.prompt, repository)
     parent = body.parent_attempt_id
-    if parent is not None and not await repository.owns_attempt(user.id, parent):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="parent attempt is not yours")
-    question = body.prompt or scenario.prompt
     new_attempt = NewAttempt(
         user_id=user.id,
         scenario_id=scenario.id,
@@ -127,7 +164,9 @@ async def admit_attempt(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail="daily attempt limit reached")
     _log.info("attempt_admitted", attempt_id=str(attempt_id), scenario_id=str(scenario.id))
     user_text = UserText(question=question, answer=body.answer, profile=profile)
-    return AdmittedAttempt(attempt_id=attempt_id, scenario=scenario, user_text=user_text)
+    return AdmittedAttempt(
+        user_id=user.id, attempt_id=attempt_id, scenario=scenario, user_text=user_text
+    )
 
 
 @router.get("/healthz")

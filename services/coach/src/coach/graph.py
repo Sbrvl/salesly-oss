@@ -66,6 +66,7 @@ class GraphDeps:
 
 
 class EvaluationState(TypedDict, total=False):
+    user_id: UUID
     attempt_id: UUID
     scenario: Scenario
     user_text: UserText
@@ -208,7 +209,7 @@ def _evaluation(state: EvaluationState, grader_model: str) -> Evaluation:
 async def persist(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
     _emit("stage", {"stage": Stage.SAVING})
     evaluation = _evaluation(state, runtime.context.grader_model)
-    await runtime.context.repository.save_evaluation(evaluation)
+    await runtime.context.repository.save_evaluation(state["user_id"], evaluation)
     _log.info(
         "evaluation_saved",
         attempt_id=str(evaluation.attempt_id),

@@ -20,11 +20,12 @@ type Events = list[tuple[str, Any]]
 
 
 async def admitted(repository: FakeRepository, scenario: Scenario, answer: str) -> AdmittedAttempt:
+    user_id = uuid4()
     attempt_id = await repository.create_attempt(
-        text_attempt(uuid4(), scenario.id, answer), daily_limit=1
+        text_attempt(user_id, scenario.id, answer), daily_limit=1
     )
     assert attempt_id is not None
-    return AdmittedAttempt(attempt_id, scenario, UserText(scenario.prompt, answer))
+    return AdmittedAttempt(user_id, attempt_id, scenario, UserText(scenario.prompt, answer))
 
 
 async def run(

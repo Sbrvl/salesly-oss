@@ -44,9 +44,17 @@ class FakeRepository:
     async def load_profile(self, user_id: UUID) -> Profile | None:
         return self.profiles.get(user_id)
 
-    async def owns_attempt(self, user_id: UUID, attempt_id: UUID) -> bool:
+    async def parent_follow_ups(
+        self, user_id: UUID, scenario_id: UUID, attempt_id: UUID
+    ) -> list[str] | None:
         stored = self.attempts.get(attempt_id)
-        return stored is not None and stored.attempt.user_id == user_id
+        if stored is None or (stored.attempt.user_id, stored.attempt.scenario_id) != (
+            user_id,
+            scenario_id,
+        ):
+            return None
+        evaluation = self.evaluations.get(attempt_id)
+        return [] if evaluation is None else evaluation.follow_ups
 
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
         used = sum(1 for s in self.attempts.values() if s.attempt.user_id == attempt.user_id)
@@ -56,11 +64,13 @@ class FakeRepository:
         self.attempts[attempt_id] = StoredAttempt(attempt)
         return attempt_id
 
-    async def save_evaluation(self, evaluation: Evaluation) -> None:
+    async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
+        assert self.attempts[evaluation.attempt_id].attempt.user_id == user_id
         self.evaluations[evaluation.attempt_id] = evaluation
         self.attempts[evaluation.attempt_id].status = "evaluated"
 
-    async def mark_failed(self, attempt_id: UUID) -> None:
+    async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None:
+        assert self.attempts[attempt_id].attempt.user_id == user_id
         if self.attempts[attempt_id].status == "pending":
             self.attempts[attempt_id].status = "failed"
 
