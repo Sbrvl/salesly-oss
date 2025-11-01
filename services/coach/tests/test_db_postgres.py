@@ -297,3 +297,44 @@ async def test_a_moment_archived_after_the_round_started_is_skipped(
     done = await repository.load_round(alice, round_id)
     assert done is not None
     assert done.completed_at is not None
+
+
+async def test_a_stale_pending_attempt_frees_its_round_moment(
+    repository: PostgresRepository,
+    admin: psycopg.AsyncConnection[Any],
+    users: tuple[UUID, UUID],
+    scenarios: list[UUID],
+) -> None:
+    alice, _ = users
+    round_id = await new_round(admin, alice, scenarios)
+    attempt = text_attempt(alice, scenarios[0]).model_copy(update={"round_id": round_id})
+    stale = await repository.create_attempt(attempt, daily_limit=100)
+    assert stale is not None
+    # As if the evaluation died without marking it: older than the pending timeout.
+    await admin.execute(
+        "update public.attempts set created_at = now() - interval '16 minutes' where id = %s",
+        (stale,),
+    )
+
+    open_round = await repository.load_round(alice, round_id)
+    assert open_round is not None
+    assert open_round.answered_scenario_ids == []
+    assert await repository.create_attempt(attempt, daily_limit=100) is not None
+    cursor = await admin.execute("select status::text from public.attempts where id = %s", (stale,))
+    assert await cursor.fetchone() == ("failed",)
+
+
+async def test_starting_a_round_abandons_the_open_one(
+    repository: PostgresRepository,
+    admin: psycopg.AsyncConnection[Any],
+    users: tuple[UUID, UUID],
+    scenarios: list[UUID],
+) -> None:
+    alice, _ = users
+    first = await new_round(admin, alice, scenarios)
+    await new_round(admin, alice, scenarios)
+
+    abandoned = await repository.load_round(alice, first)
+    assert abandoned is not None
+    assert abandoned.abandoned_at is not None
+    assert abandoned.completed_at is None

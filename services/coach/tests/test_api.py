@@ -1,6 +1,6 @@
 import json
 import unicodedata
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -435,6 +435,7 @@ async def test_a_round_attempt_is_stored_and_the_last_one_completes_the_round(
         ("without this scenario", 422, "scenario is not in this round"),
         ("already answered", 409, "scenario already answered in this round"),
         ("being answered", 409, "scenario already answered in this round"),
+        ("abandoned", 409, "round is abandoned"),
         ("complete", 409, "round is complete"),
     ],
 )
@@ -464,6 +465,8 @@ async def test_round_attempts_are_validated_before_any_model_call(
     if setup == "being answered":
         attempt = text_attempt(user_id, scenario.id).model_copy(update={"round_id": round_id})
         assert await repository.create_attempt(attempt, daily_limit=9) is not None
+    if setup == "abandoned":
+        repository.abandoned_rounds.add(round_id)
     if setup == "complete":
         owner, ids, _ = repository.rounds[round_id]
         repository.rounds[round_id] = (owner, ids, datetime.now(UTC))
@@ -543,3 +546,23 @@ async def test_a_retired_moment_does_not_hold_the_round_open(
     )
     assert response.status_code == 200
     assert repository.rounds[round_id][2] is not None
+
+
+async def test_a_stale_pending_attempt_no_longer_holds_its_round_moment(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    repository: FakeRepository,
+) -> None:
+    round_id = in_round(repository, user_id, scenario)
+    attempt = text_attempt(user_id, scenario.id).model_copy(update={"round_id": round_id})
+    stale = await repository.create_attempt(attempt, daily_limit=9)
+    assert stale is not None
+    repository.attempts[stale].created_at -= repository.pending_timeout + timedelta(seconds=1)
+
+    response = await client.post(
+        "/v1/attempts", json=body(scenario, round_id=str(round_id)), headers=auth(tokens, user_id)
+    )
+    assert response.status_code == 200
+    assert repository.attempts[stale].status == "failed"

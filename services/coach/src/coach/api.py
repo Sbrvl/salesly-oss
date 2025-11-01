@@ -161,6 +161,8 @@ async def _check_round(
         raise _refuse(status.HTTP_403_FORBIDDEN, "round is not yours")
     if practice_round.completed_at is not None:
         raise _refuse(status.HTTP_409_CONFLICT, "round is complete")
+    if practice_round.abandoned_at is not None:
+        raise _refuse(status.HTTP_409_CONFLICT, "round is abandoned")
     if scenario_id not in practice_round.scenario_ids:
         raise _refuse(status.HTTP_422_UNPROCESSABLE_CONTENT, "scenario is not in this round")
     if scenario_id in practice_round.answered_scenario_ids:

@@ -27,6 +27,8 @@ from coach.embeddings import Vector, vector_literal
 from coach.memory import MIN_SCENARIO_SIMILARITY, PastAttempt, criterion_levels
 
 POOL_OPEN_TIMEOUT_SECONDS = 10
+# Settings.pending_timeout_seconds; also the default for tools that never create attempts.
+DEFAULT_PENDING_TIMEOUT_SECONDS = 900.0
 
 _SET_USER = "select set_config('app.user_id', %s, true)"
 _SCENARIO_COLUMNS = """
@@ -57,22 +59,32 @@ select product_area, role_title, product_name, product_summary, context from pro
 """
 # The one implementation of {product} and {product_summary}, shared with the web app.
 _RENDER = "select public.render_scenario_text(%s, %s, %s)"
+# A pending attempt older than the pending timeout is treated as failed: its evaluation died
+# without marking it (a crash, a redeploy, a client gone before the stream started).
 _ROUND = """
-select r.id, r.scenario_ids, r.completed_at,
+select r.id, r.scenario_ids, r.completed_at, r.abandoned_at,
        coalesce(array_agg(a.scenario_id) filter (where a.id is not null), '{}')
          as answered_scenario_ids
 from practice_rounds r
-left join attempts a on a.round_id = r.id and a.status <> 'failed'
+left join attempts a on a.round_id = r.id
+  and (a.status = 'evaluated'
+       or (a.status = 'pending' and a.created_at > now() - make_interval(secs => %s)))
 where r.id = %s and r.user_id = %s
 group by r.id
 """
+_EXPIRE_STALE_PENDING = """
+update attempts set status = 'failed'
+where round_id = %s and scenario_id = %s and status = 'pending'
+  and created_at <= now() - make_interval(secs => %s)
+"""
 # Taken first in the evaluation's transaction, so two evaluations finishing the same round run one
 # after the other and the second one's _COMPLETE_ROUND sees the first one's committed attempt.
-# The coach's UPDATE (completed_at) grant is what FOR UPDATE needs.
+# The coach's UPDATE (completed_at) grant is what the lock needs; NO KEY keeps it from blocking the
+# FOR KEY SHARE lock that inserting an attempt into the round takes for its foreign key.
 _LOCK_ROUND = """
 select 1 from practice_rounds
 where id = (select round_id from attempts where id = %s)
-for update
+for no key update
 """
 # Runs in the evaluation's transaction; public.settle_round holds the rule (retired moments,
 # archived after the round started, are skipped).
@@ -193,8 +205,13 @@ def _past_attempt(row: dict[str, Any]) -> PastAttempt:
 
 
 class PostgresRepository:
-    def __init__(self, pool: AsyncConnectionPool[AsyncConnection[Any]]) -> None:
+    def __init__(
+        self,
+        pool: AsyncConnectionPool[AsyncConnection[Any]],
+        pending_timeout_seconds: float = DEFAULT_PENDING_TIMEOUT_SECONDS,
+    ) -> None:
         self._pool = pool
+        self._pending_timeout_seconds = pending_timeout_seconds
 
     @asynccontextmanager
     async def _as_user(self, user_id: UUID) -> AsyncIterator[AsyncConnection[Any]]:
@@ -228,7 +245,7 @@ class PostgresRepository:
 
     async def load_round(self, user_id: UUID, round_id: UUID) -> PracticeRound | None:
         async with self._as_user(user_id) as conn, conn.cursor(row_factory=dict_row) as cur:
-            await cur.execute(_ROUND, (round_id, user_id))
+            await cur.execute(_ROUND, (self._pending_timeout_seconds, round_id, user_id))
             row = await cur.fetchone()
         return None if row is None else PracticeRound.model_validate(row)
 
@@ -261,6 +278,11 @@ class PostgresRepository:
             counted = await (await conn.execute(_RECENT_ATTEMPTS, (attempt.user_id,))).fetchone()
             if counted is None or counted[0] >= daily_limit:
                 return None
+            if attempt.round_id is not None:
+                await conn.execute(
+                    _EXPIRE_STALE_PENDING,
+                    (attempt.round_id, attempt.scenario_id, self._pending_timeout_seconds),
+                )
             cursor = await conn.execute(
                 _INSERT_ATTEMPT,
                 (

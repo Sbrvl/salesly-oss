@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from coach.config import ConfigurationError, Settings, load_settings
-from coach.llm import estimated_attempt_cost
+from coach.config import MODEL_CALL_TRIES, ConfigurationError, Settings, load_settings
+from coach.llm import MAX_RETRIES, estimated_attempt_cost
 
 REQUIRED = {
     "DATABASE_URL": "postgresql://salesly_coach:not-a-real-password@db/postgres",
@@ -85,6 +85,16 @@ def test_langfuse_keys_come_in_pairs(env: pytest.MonkeyPatch) -> None:
 def test_allowed_origins_is_a_comma_separated_list(env: pytest.MonkeyPatch) -> None:
     env.setenv("ALLOWED_ORIGINS", "http://localhost:3000, https://salesly.example")
     assert load_settings().allowed_origins == ["http://localhost:3000", "https://salesly.example"]
+
+
+def test_pending_timeout_must_exceed_an_evaluations_worst_case(env: pytest.MonkeyPatch) -> None:
+    assert MODEL_CALL_TRIES == MAX_RETRIES + 1
+    env.setenv("LLM_TIMEOUT_SECONDS", "60")
+    env.setenv("PENDING_TIMEOUT_SECONDS", "600")
+    with pytest.raises(ConfigurationError, match="PENDING_TIMEOUT_SECONDS"):
+        load_settings()
+    env.setenv("PENDING_TIMEOUT_SECONDS", "900")
+    assert load_settings().pending_timeout_seconds == 900
 
 
 def test_answer_limit_cannot_exceed_the_database_limit(env: pytest.MonkeyPatch) -> None:

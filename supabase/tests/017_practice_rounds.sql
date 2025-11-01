@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(38);
 
 select tests.create_user('alice');
 select tests.create_user('bob');
@@ -290,6 +290,46 @@ select tests.authenticate_as('alice');
 select throws_ok(
   $$ select public.settle_round(gen_random_uuid()) $$,
   '42501', null, 'users cannot settle rounds'
+);
+
+-- One open round, a daily cap, and closing retired rounds when the next one starts
+
+reset role;
+select isnt(
+  (select abandoned_at from public.practice_rounds where id = current_setting('tests.round')::uuid),
+  null,
+  'starting a round abandons the previous open one'
+);
+select throws_ok(
+  $$ update public.practice_rounds set abandoned_at = null, completed_at = null where user_id = tests.uid('alice') $$,
+  '23505', null, 'a user has at most one open round'
+);
+
+reset role;
+select tests.create_user('erin');
+select tests.complete_profile('erin', 'cloud', 'Founder');
+select tests.authenticate_as('erin');
+select set_config('tests.erin_first', (public.start_round(3)).id::text, true);
+reset role;
+update public.scenarios set archived_at = now()
+where id in (select unnest(scenario_ids) from public.practice_rounds where id = current_setting('tests.erin_first')::uuid);
+select tests.authenticate_as('erin');
+select public.start_round(3);
+
+select results_eq(
+  $$ select completed_at is not null, abandoned_at is null from public.practice_rounds
+     where id = current_setting('tests.erin_first')::uuid $$,
+  $$ values (true, true) $$,
+  'an open round left with only archived moments is completed, not abandoned, when the next starts'
+);
+
+select lives_ok(
+  $$ select public.start_round(3) from generate_series(1, 18) $$,
+  'a user may start 20 rounds in a day'
+);
+select throws_ok(
+  $$ select public.start_round(3) $$,
+  '53400', 'daily round limit reached', 'the 21st round in a day is refused'
 );
 
 select * from finish();
