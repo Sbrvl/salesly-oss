@@ -85,8 +85,8 @@ Tests drive the same graph with scripted models.
   verified token; a query that forgets the user filter sees nothing. So a score in the database is
   always one the pipeline computed ([D17](decisions.md#d17-database-the-coach-is-the-only-writer-of-scores)).
 - **Hidden data.** Reference answers and grading telemetry are not readable by users;
-  `get_reference_answer()` reveals a reference answer only after the user has an evaluated attempt
-  on that scenario.
+  `get_reference_answer()` reveals a reference answer, rendered with the caller's own product,
+  only after the user has an evaluated attempt on that scenario.
 - **Prompt injection.** Answers, questions and profile text (role, product name and summary) go into
   prompts inside delimiters with a random nonce and an instruction to treat them as data. System
   prompts hold the scenario template with its placeholders, never the user's values, and a profile
@@ -122,13 +122,33 @@ run as the user so row level security limits it to their own history. The web ap
    discovery, objection; any other role, founders included: none) and 1 otherwise, doubled when
    the scenario trains the weakest skill. Integer division keeps SQL and JavaScript identical.
 5. **Round.** The first `size` by rank, then ordered by call stage (opener to closing) so the
-   round plays like one call. Seeds are below 2^53 so JavaScript reads them exactly, and the same
-   seed with the same history always gives the same round.
+   round plays like one call. Seeds are below 2^53 so JavaScript reads them exactly. The same
+   seed, history and day give the same round: the 7-day window in step 4 depends on `now()`, so
+   the same seed can draw a different round later. The insert recomputes the pick at insert
+   time.
 
-`start_round(size)` draws a random seed and inserts the round; the insert policy recomputes the
-pick, so a client cannot store scenarios of its own choosing. The coach marks a round complete
-when its last scenario has an evaluated attempt, and a partial unique index allows one evaluated
-attempt per scenario per round.
+Users may insert only a round's `size` (`start_round(size)` does exactly that). A BEFORE
+INSERT trigger draws the seed with `random()` and fills `scenario_ids` from the pick, so a
+client can neither choose its scenarios nor grind seeds for an easy round. Calling
+`pick_round_scenarios` with any seed stays possible and is harmless: no user can insert a seed.
+
+Answering a round:
+
+- A round moment answers the scenario's own buyer line: `round_id` with `parent_attempt_id` is
+  refused (422).
+- One live attempt per moment: a partial unique index on `(round_id, scenario_id)` where status
+  is not `failed` holds the moment while an answer is pending or evaluated. The coach checks
+  first (409) and maps a unique violation from a concurrent request to the same 409, before any
+  model call. A failed attempt frees the moment.
+- The coach locks the round row (`FOR UPDATE`) at the start of the evaluation's transaction, then
+  marks the attempt evaluated and completes the round when every moment has an evaluated
+  attempt. Two evaluations finishing a round together run one after the other, so the second
+  sees the first and the round cannot stay open for good.
+- **Retired moments.** A moment whose scenario is archived after the round started is skipped:
+  the coach still refuses new attempts on it (422 "scenario is archived"), but completion only
+  counts moments whose scenario is active. Completion is re-checked on every evaluation, and the
+  scenario migration that archives completes rounds left with only archived moments, so a round
+  never gets stuck.
 
 ## Streaming
 
