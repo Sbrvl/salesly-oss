@@ -175,7 +175,7 @@ describe('weakestSkill', () => {
         attempt({ skill: 'Pricing pushback', score: 80 }),
         attempt({ skill: 'Discovery', score: 50 }),
         attempt({ skill: 'Next steps', score: null }),
-        attempt({ skill: 'Old interview skill', score: 5, retired: true }),
+        attempt({ skill: 'Retired library skill', score: 5, retired: true }),
       ]),
     ).toBe('Discovery')
     expect(

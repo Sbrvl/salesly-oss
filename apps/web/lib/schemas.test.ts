@@ -42,7 +42,7 @@ describe('profileSchema', () => {
   it('requires the four personalisation answers, as onboarding does', () => {
     const result = profileSchema.safeParse({
       ...form,
-      product_area: 'interview',
+      product_area: 'crypto',
       role_title: 'A',
       product_name: '',
       product_summary: 'Too short',
@@ -206,7 +206,7 @@ describe('scenarioFiltersSchema', () => {
   })
 
   it('ignores the filters of the old library', () => {
-    expect(scenarioFiltersSchema.parse({ kind: 'interview', topic: 'Pricing' })).toEqual({
+    expect(scenarioFiltersSchema.parse({ kind: 'sales', topic: 'Pricing' })).toEqual({
       stage: undefined,
       area: undefined,
       difficulty: undefined,
