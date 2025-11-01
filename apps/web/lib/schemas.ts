@@ -47,13 +47,25 @@ const profileTextMessages: Record<ProfileTextField, { short: string; long: strin
   },
 }
 
+/** Length as the database's char_length counts it: code points, after the same normalisation. */
+export const profileTextLength = (value: string, field: ProfileTextField) =>
+  [...normaliseProfileText(value, field)].length
+
 const profileText = (field: ProfileTextField) => {
   const { min, max } = profileLimits[field]
   const { short, long } = profileTextMessages[field]
-  return z
-    .string({ error: short })
-    .transform((value) => normaliseProfileText(value, field))
-    .pipe(z.string().min(min, short).max(max, long))
+  return (
+    z
+      .string({ error: short })
+      .transform((value) => normaliseProfileText(value, field))
+      // Code points, not UTF-16 units: one emoji is one character for the CHECK, so here too.
+      .pipe(
+        z
+          .string()
+          .refine((value) => [...value].length >= min, short)
+          .refine((value) => [...value].length <= max, long),
+      )
+  )
 }
 
 /** The four answers every user gives before any practice; settings edits them with the same rules. */

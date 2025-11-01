@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  profileTextLength,
   attemptRequestSchema,
   coachConfigSchema,
   deleteAccountSchema,
@@ -313,5 +314,17 @@ describe('profile text', () => {
       .error!.issues.map((issue) => issue.message)
       .join(' ')
     expect(messages).not.toMatch(/expected|Invalid input|Too small/)
+  })
+})
+
+describe('profile text length', () => {
+  it('counts code points like char_length, after the same normalisation', () => {
+    expect(profileTextLength('🚀', 'productName')).toBe(1)
+    expect(profileTextLength(' 👩‍💻 ', 'role')).toBe(3)
+    expect(profileTextError('productName', '🚀')).toMatch(/at least 2 characters/)
+    expect(profileTextError('productName', '🚀🚀')).toBeNull()
+    // 60 emoji are 120 UTF-16 units but 60 characters to the database.
+    expect(profileTextError('productName', '🚀'.repeat(60))).toBeNull()
+    expect(profileTextError('productName', '🚀'.repeat(61))).toMatch(/60 characters or fewer/)
   })
 })
