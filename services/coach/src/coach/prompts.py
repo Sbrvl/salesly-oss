@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from coach.domain import Criterion, CriterionResult, Profile, Scenario
+from coach.evidence import MIN_QUOTE_WORDS
 from coach.memory import PastAttempt, format_memory
 
 PROMPT_VERSION = "v2"
@@ -88,8 +89,9 @@ def grading_messages(
         LEVEL_ANCHORS,
         "Rules:\n"
         "- Grade every listed criterion exactly once, by id.\n"
-        "- Quotes must be copied word for word from the answer: at least three consecutive "
-        "words, no paraphrase, no ellipsis.\n"
+        "- Quotes must be copied word for word from the answer: at least "
+        f"{MIN_QUOTE_WORDS} consecutive words, no paraphrase, no ellipsis.\n"
+        "- Write rationales as plain text: no markdown, asterisks or backticks.\n"
         "- Any level above 0 needs at least one quote. If you cannot quote it, the level is 0.\n"
         "- Report a red flag only if a quote shows it.\n"
         f"- {_data_rule(nonce)}",
@@ -144,7 +146,7 @@ def coach_messages(
     memory: Sequence[PastAttempt] = (),
 ) -> list[BaseMessage]:
     sections = [
-        "You are a candid practice coach. Write at most 90 words of plain prose.",
+        "You are a candid practice coach. Write at most 90 words of plain prose, no markdown.",
         _scenario_brief(scenario),
         f"Verified grading:\n{_graded_lines(criteria)}",
         "Say the single biggest strength, quoting the user's own words. Then the single most "

@@ -32,6 +32,7 @@ from coach.grading import (
     RedFlagFinding,
     clean_follow_ups,
     grades_by_criterion,
+    plain_text,
     unsupported_ids,
     verify_criteria,
     verify_red_flags,
@@ -49,6 +50,7 @@ from coach.prompts import (
 from coach.scoring import compute_score
 
 RETRIEVAL_TIMEOUT_SECONDS = 2.0
+INTERNAL_FIELDS = {"input_tokens", "output_tokens", "cost_usd", "latency_ms", "trace_id"}
 
 _log = structlog.get_logger()
 
@@ -207,7 +209,7 @@ async def coach(state: EvaluationState, runtime: Runtime[GraphDeps]) -> Evaluati
         memory=state["memory"],
     )
     completion = await runtime.context.models.text(ModelRole.COACH, messages)
-    return {"summary": completion.value, "usage": [completion.usage]}
+    return {"summary": plain_text(completion.value), "usage": [completion.usage]}
 
 
 def _evaluation(state: EvaluationState, grader_model: str) -> Evaluation:
@@ -247,7 +249,8 @@ async def persist(state: EvaluationState, runtime: Runtime[GraphDeps]) -> Evalua
     for hit in evaluation.red_flags:
         _emit("red_flag", hit.model_dump(mode="json"))
     _emit("score", {"score": evaluation.score})
-    _emit("evaluation", evaluation.model_dump(mode="json"))
+    # Cost, tokens, latency and the trace id stay internal, as the database grants keep them.
+    _emit("evaluation", evaluation.model_dump(mode="json", exclude=INTERNAL_FIELDS))
     return {}
 
 

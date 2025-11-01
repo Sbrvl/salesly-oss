@@ -3,6 +3,7 @@
 import unicodedata
 from collections.abc import AsyncIterable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -24,6 +25,9 @@ from coach.runner import AdmittedAttempt, stream_evaluation
 
 DB_MAX_ANSWER_CHARS = 6000
 MAX_PROMPT_CHARS = 2000
+# shortcut: the global window frees capacity gradually; an hour is advice, not a computed
+# reset time. Compute it from the oldest counted attempt if clients need it exact.
+GLOBAL_RETRY_AFTER = timedelta(hours=1)
 GLOBAL_LIMIT_MESSAGE = "the coach has reached today's attempt budget for everyone; try again later"
 
 _log = structlog.get_logger()
@@ -39,14 +43,22 @@ class Services:
     graph_deps: GraphDeps
 
 
+class LimitReachedError(Exception):
+    """A quota refused the request: answered 429 with Retry-After and resets_at."""
+
+    def __init__(self, detail: str, resets_at: datetime) -> None:
+        super().__init__(detail)
+        self.detail = detail
+        self.resets_at = resets_at
+
+
 class AttemptRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     scenario_id: UUID
     mode: Literal["text"]
-    answer: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=DB_MAX_ANSWER_CHARS)
-    ]
+    # Kept exactly as typed (only NFC-normalised): evidence offsets index this text.
+    answer: Annotated[str, StringConstraints(min_length=1, max_length=DB_MAX_ANSWER_CHARS)]
     prompt: (
         Annotated[
             str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_PROMPT_CHARS)
@@ -59,6 +71,8 @@ class AttemptRequest(BaseModel):
     @classmethod
     def _nfc(cls, text: str | None) -> str | None:
         """One canonical form, so quotes match and stored offsets mean the same everywhere."""
+        if text is not None and not text.strip():
+            raise ValueError("must not be blank")
         return None if text is None else unicodedata.normalize("NFC", text)
 
 
@@ -164,10 +178,11 @@ async def admit_attempt(
     # attempts; a budget, not a quota, so that is acceptable until it needs to be exact.
     if await repository.count_recent_attempts() >= settings.global_daily_attempt_limit:
         _log.warning("global_attempt_limit_reached", limit=settings.global_daily_attempt_limit)
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail=GLOBAL_LIMIT_MESSAGE)
+        raise LimitReachedError(GLOBAL_LIMIT_MESSAGE, datetime.now(UTC) + GLOBAL_RETRY_AFTER)
     attempt_id = await repository.create_attempt(new_attempt, settings.daily_attempt_limit)
     if attempt_id is None:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, detail="daily attempt limit reached")
+        resets_at = await repository.attempt_limit_resets_at(user.id)
+        raise LimitReachedError("daily attempt limit reached", resets_at)
     _log.info("attempt_admitted", attempt_id=str(attempt_id), scenario_id=str(scenario.id))
     user_text = UserText(question=question, answer=body.answer, profile=profile)
     return AdmittedAttempt(

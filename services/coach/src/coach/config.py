@@ -45,6 +45,9 @@ class StoreSettings(BaseSettings):
 
 class Settings(StoreSettings):
     supabase_url: AnyHttpUrl
+    # The `iss` claim, when tokens are issued under another URL than the one the coach reaches,
+    # as in Docker Compose (host.docker.internal) against a local stack. Empty: derived.
+    supabase_jwt_issuer: str | None = None
     supabase_jwt_audience: str = "authenticated"
     # Local development only: the local Supabase stack may sign tokens with HS256.
     supabase_jwt_secret: SecretStr | None = None
@@ -55,6 +58,8 @@ class Settings(StoreSettings):
     coach_model: str = "anthropic/claude-haiku-5.5"
     model_prices: dict[str, ModelPrice] = Field(default_factory=dict)
     app_url: str = "https://github.com/Sbrvl/salesly-oss"
+    # Model calls in flight at once per process; 1 suits a single-request local server (Ollama).
+    llm_max_concurrency: int = Field(default=4, ge=1)
 
     daily_attempt_limit: int = Field(default=30, ge=1)
     # Safety budget across all users, so a flood of new accounts cannot run up the model bill.
@@ -90,6 +95,10 @@ class Settings(StoreSettings):
 
     @property
     def supabase_issuer(self) -> str:
+        return self.supabase_jwt_issuer or self.supabase_auth_url
+
+    @property
+    def supabase_auth_url(self) -> str:
         return f"{str(self.supabase_url).rstrip('/')}/auth/v1"
 
     @property

@@ -226,6 +226,21 @@ async def test_answer_is_stored_nfc_normalised(
     assert [stored.attempt.answer for stored in repository.attempts.values()] == [answer]
 
 
+async def test_answer_is_stored_exactly_as_typed_so_offsets_index_it(
+    client: httpx.AsyncClient,
+    tokens: TokenFactory,
+    user_id: UUID,
+    scenario: Scenario,
+    repository: FakeRepository,
+) -> None:
+    answer = "  \N{WAVING HAND SIGN} I understand your concern about the price.\n"
+    response = await client.post(
+        "/v1/attempts", json=body(scenario, answer=answer), headers=auth(tokens, user_id)
+    )
+    assert response.status_code == 200
+    assert [stored.attempt.answer for stored in repository.attempts.values()] == [answer]
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
@@ -261,6 +276,8 @@ async def test_daily_limit_is_429_before_any_model_call(
         await repository.create_attempt(text_attempt(user_id, scenario.id), daily_limit=2)
     response = await client.post("/v1/attempts", json=body(scenario), headers=auth(tokens, user_id))
     assert response.status_code == 429
+    assert response.json()["resets_at"] == repository.limit_resets_at.isoformat()
+    assert int(response.headers["Retry-After"]) > 0
     assert models.calls == []
 
 
@@ -277,5 +294,6 @@ async def test_global_budget_is_a_distinct_429_before_any_model_call(
     response = await client.post("/v1/attempts", json=body(scenario), headers=auth(tokens, user_id))
     assert response.status_code == 429
     assert response.json()["detail"] == GLOBAL_LIMIT_MESSAGE
+    assert int(response.headers["Retry-After"]) == 3600
     assert models.calls == []
     assert len(repository.attempts) == 3
