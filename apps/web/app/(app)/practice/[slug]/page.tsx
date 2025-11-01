@@ -4,9 +4,10 @@ import { notFound } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state'
 import { PracticeWorkspace } from '@/components/practice/practice-workspace'
 import { Button } from '@/components/ui/button'
-import { getAccessToken, requireUser } from '@/lib/auth'
+import { getAccessToken } from '@/lib/auth'
 import { fetchCoachConfig } from '@/lib/coach'
 import { getAttempt } from '@/lib/data/attempts'
+import { requirePersonalised } from '@/lib/data/profile'
 import { getScenario, toWorkspaceScenario } from '@/lib/data/scenarios'
 import { MAX_ANSWER_CHARS, rubricCriteriaSchema } from '@/lib/schemas'
 
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function ScenarioPage({ params, searchParams }: Props) {
-  const auth = await requireUser()
+  const { auth } = await requirePersonalised()
   const { retry } = await searchParams
   const [scenario, config, retried] = await Promise.all([
     getScenario((await params).slug),
@@ -48,8 +49,8 @@ export default async function ScenarioPage({ params, searchParams }: Props) {
     retried && retried.scenario.id === scenario.id && retried.status === 'failed'
       ? {
           answer: retried.answer,
-          ...(retried.prompt !== scenario.prompt ? { prompt: retried.prompt } : {}),
-          ...(retried.parent ? { parentAttemptId: retried.parent.id } : {}),
+          // A follow-up keeps the buyer's line it answered; a first answer re-reads the scenario's.
+          ...(retried.parent ? { prompt: retried.prompt, parentAttemptId: retried.parent.id } : {}),
         }
       : undefined
 
