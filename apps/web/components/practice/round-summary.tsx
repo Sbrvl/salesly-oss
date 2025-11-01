@@ -79,7 +79,8 @@ export function RoundSummary({
         </ol>
         <p className="text-small text-muted">
           Average of the {summary.graded} stored scores. Each score is the weighted mean of its
-          criteria levels, minus 10 for each red flag, computed by code from verified quotes.
+          criteria levels, minus 10 per red flag (30 at most), computed by code from verified
+          quotes.
         </p>
       </section>
       {next && <UpNext pick={next} heading="Practise next" />}

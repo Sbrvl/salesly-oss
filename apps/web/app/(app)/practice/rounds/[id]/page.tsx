@@ -7,6 +7,7 @@ import { RoundSummary } from '@/components/practice/round-summary'
 import { getAccessToken, requireUser } from '@/lib/auth'
 import { fetchCoachConfig } from '@/lib/coach'
 import { recommendNext } from '@/lib/data/recommend'
+import { getProfile } from '@/lib/data/profile'
 import { getRound } from '@/lib/data/rounds'
 import { renderScenario, toWorkspaceScenario } from '@/lib/data/scenarios'
 import { currentMoment } from '@/lib/rounds'
@@ -22,13 +23,24 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
   const index = currentMoment(moments)
   if (index === null) return <RoundSummary moments={moments} next={await recommendNext()} />
 
-  const [scenario, config] = await Promise.all([
+  const [scenario, config, profile] = await Promise.all([
     renderScenario(moments[index]!.scenario),
     getAccessToken(auth).then(fetchCoachConfig),
+    getProfile(),
   ])
+  // The database fills a round from other areas when the user's has too few active scenarios.
+  const borrowed = moments.filter((m) => m.scenario.product_area !== profile?.product_area).length
   return (
     <>
-      <RoundProgress index={index} stages={moments.map(({ scenario: s }) => s.call_stage)} />
+      <RoundProgress
+        index={index}
+        stages={moments.map(({ scenario: s }) => s.call_stage)}
+        note={
+          borrowed > 0
+            ? `${borrowed} of these moments come from other product areas: yours has too few scenarios so far.`
+            : null
+        }
+      />
       <PracticeWorkspace
         key={scenario.id}
         scenario={toWorkspaceScenario(scenario)}

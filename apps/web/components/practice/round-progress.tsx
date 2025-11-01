@@ -2,7 +2,15 @@ import { callStageLabels, type CallStage } from '@/lib/scenarios'
 import { cn } from '@/lib/utils'
 
 /** Where the user is in a round: "Moment 2 of 5", with one segment per moment. */
-export function RoundProgress({ index, stages }: { index: number; stages: (string | null)[] }) {
+export function RoundProgress({
+  index,
+  stages,
+  note,
+}: {
+  index: number
+  stages: (string | null)[]
+  note: string | null
+}) {
   return (
     <div className="mb-6 grid gap-2">
       <p className="text-micro text-muted font-mono uppercase">
@@ -20,6 +28,7 @@ export function RoundProgress({ index, stages }: { index: number; stages: (strin
           />
         ))}
       </ol>
+      {note && <p className="text-small text-muted">{note}</p>}
     </div>
   )
 }
