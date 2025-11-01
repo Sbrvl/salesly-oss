@@ -31,3 +31,21 @@ jobs:
           # Placeholders: the build must not need real credentials.
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           SUPABASE_SERVICE_ROLE_KEY: build-placeholder
+
+  coach:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/coach
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/coach/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy --strict
+      - run: uv run pytest
+      - run: docker build -t salesly-coach .
