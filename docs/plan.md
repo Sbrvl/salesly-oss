@@ -59,13 +59,12 @@ transcription endpoint), and delivery metrics (pace, filler words, long pauses) 
 
 ### Database (supabase/migrations)
 
-| Table                 | Purpose                                                                                                                  | Who writes                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-| `profiles`            | display name, focus (sales or interview), role, context, weekly goal                                                     | user (own row, whitelisted columns) |
-| `scenarios`           | kind, title, topic, skill, difficulty, situation, prompt, rubric (jsonb), reference answer, embedding                    | migrations and seed only            |
-| `attempts`            | user, scenario, parent attempt (retry chain), mode, prompt answered, answer text, speech metrics, status, embedding      | coach only                          |
-| `evaluation_feedback` | user's "I disagree with this score" with an optional note, used as calibration data                                      | user (own evaluations)              |
-| `evaluations`         | attempt, score, criteria (jsonb), red flags, follow-ups, summary, model, prompt version, tokens, cost, latency, trace id | coach only                          |
+| Table         | Purpose                                                                                                                  | Who writes                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| `profiles`    | display name, focus (sales or interview), role, context, weekly goal                                                     | user (own row, whitelisted columns) |
+| `scenarios`   | kind, title, topic, skill, difficulty, situation, prompt, rubric (jsonb), reference answer, embedding                    | migrations and seed only            |
+| `attempts`    | user, scenario, parent attempt (retry chain), mode, prompt answered, answer text, speech metrics, status, embedding      | coach only                          |
+| `evaluations` | attempt, score, criteria (jsonb), red flags, follow-ups, summary, model, prompt version, tokens, cost, latency, trace id | coach only                          |
 
 Rubric shape: `{"criteria": [{"id", "label", "description", "weight"}], "red_flags": [{"id", "label"}]}`.
 

@@ -1,0 +1,850 @@
+[
+  {
+    "slug": "interview-tell-me-about-yourself",
+    "title": "Tell me about yourself",
+    "topic": "General",
+    "skill": "Communication",
+    "difficulty": 1,
+    "situation": "The first question in a first-round interview. The interviewer has your CV but has not read it closely.",
+    "prompt": "Tell me about yourself.",
+    "criteria": [
+      {
+        "label": "Leads with a clear present role",
+        "description": "Opens with who they are professionally today, not their childhood or full chronology.",
+        "weight": 2
+      },
+      {
+        "label": "Picks two or three relevant highlights",
+        "description": "Selects achievements that match the role instead of listing every job.",
+        "weight": 3
+      },
+      {
+        "label": "Connects to this role",
+        "description": "Ends by explaining why this role is the logical next step.",
+        "weight": 2
+      },
+      {
+        "label": "Keeps it to about two minutes",
+        "description": "Stays concise and leaves room for questions.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Recites the CV line by line",
+      "Shares personal details unrelated to the job",
+      "Rambles past three minutes"
+    ],
+    "reference_answer": "I'm a customer success manager at a B2B analytics company, where I look after forty mid-market accounts worth about 3 million a year. Two things I'm proud of: I rebuilt our onboarding so new customers reach their first dashboard in five days instead of three weeks, and that cut first-year churn from 18 to 11 percent. I also started a quarterly business review format that turned into our main expansion channel. Before that I spent three years in support, which is where I learned to find the real problem behind a ticket. What I want next is to own revenue directly, which is why this account executive role appeals to me: it builds on the relationships and product depth I already have, and your focus on mid-market analytics buyers is exactly the customer I know best."
+  },
+  {
+    "slug": "interview-why-this-company",
+    "title": "Why do you want to work here?",
+    "topic": "Career motivation",
+    "skill": "Motivation",
+    "difficulty": 1,
+    "situation": "A hiring manager wants to know whether you chose this company deliberately or are applying everywhere.",
+    "prompt": "Why do you want to work here?",
+    "criteria": [
+      {
+        "label": "Shows specific research",
+        "description": "Mentions something specific about the company: product, customers, strategy or a recent decision.",
+        "weight": 3
+      },
+      {
+        "label": "Links it to their own goals",
+        "description": "Explains how the company fits where they want to grow.",
+        "weight": 2
+      },
+      {
+        "label": "Offers value, not only wants",
+        "description": "Says what they would bring, not only what they would gain.",
+        "weight": 2
+      }
+    ],
+    "red_flags": [
+      "Generic praise that fits any company",
+      "Focuses only on salary or perks",
+      "Gets basic facts about the company wrong"
+    ],
+    "reference_answer": "Three reasons. First, your move from selling to IT to selling to finance teams last year is the kind of shift I've lived through: I helped my current company reposition its pitch for CFOs, and I enjoy that translation work. Second, I've used your product as a customer, and the thing that stood out was how fast support fixed a reconciliation issue, which tells me the company takes the customer experience seriously. Third, I want to work somewhere still small enough that a good idea from the sales floor reaches the product team. In return, I can bring a finance-buyer playbook that took us from a 15 to a 24 percent win rate, and I'd expect to be useful on that within my first quarter."
+  },
+  {
+    "slug": "interview-why-leaving",
+    "title": "Why are you leaving your current role?",
+    "topic": "Career motivation",
+    "skill": "Motivation",
+    "difficulty": 2,
+    "situation": "The interviewer is checking for red flags: conflict, poor performance, or a pattern of short stints.",
+    "prompt": "Why are you looking to leave your current job?",
+    "criteria": [
+      {
+        "label": "Frames the move positively",
+        "description": "Talks about what they are moving towards rather than what they are escaping.",
+        "weight": 3
+      },
+      {
+        "label": "Stays honest and specific",
+        "description": "Gives a real, believable reason without oversharing.",
+        "weight": 2
+      },
+      {
+        "label": "Stays professional about the employer",
+        "description": "Speaks about the current employer and manager with respect.",
+        "weight": 2
+      }
+    ],
+    "red_flags": [
+      "Criticises the current manager or company",
+      "Gives an evasive non-answer",
+      "Implies they would leave this role quickly too"
+    ],
+    "reference_answer": "I've had a good three years and I'm leaving on good terms. The honest reason is scope: our team now focuses entirely on renewals of existing accounts, and the part of the job I'm best at and enjoy most is opening new relationships. I asked to move into new business internally, but the company has decided to grow that team in another region, which makes sense for them. So rather than wait, I'm looking for a role where new business is the core of the job, and where I can stay for several years and grow into leading a small team."
+  },
+  {
+    "slug": "interview-greatest-strength",
+    "title": "What is your greatest strength?",
+    "topic": "General",
+    "skill": "Self-awareness",
+    "difficulty": 1,
+    "situation": "A common screening question. The interviewer wants evidence, not adjectives.",
+    "prompt": "What would you say is your greatest strength?",
+    "criteria": [
+      {
+        "label": "Names one specific strength",
+        "description": "Chooses a single, concrete strength relevant to the role.",
+        "weight": 2
+      },
+      {
+        "label": "Backs it with an example",
+        "description": "Supports the claim with a short, specific story.",
+        "weight": 3
+      },
+      {
+        "label": "Ties it to the role",
+        "description": "Explains how the strength would help in this job.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Lists many adjectives with no evidence",
+      "Picks a strength irrelevant to the job",
+      "Sounds arrogant or dismissive of others"
+    ],
+    "reference_answer": "My strongest skill is turning a messy situation into a plan people can act on. Last spring our biggest customer threatened to leave after three outages in a month. Within a day I mapped every open issue, grouped them into four root causes, and agreed owners and dates with engineering. I sent the customer a one-page plan and a weekly update until all four were fixed. They renewed, and the format became our standard for escalations. In this role, where you're juggling several enterprise rollouts at once, I think that habit of creating clarity quickly would be useful from the start."
+  },
+  {
+    "slug": "interview-greatest-weakness",
+    "title": "What is your greatest weakness?",
+    "topic": "General",
+    "skill": "Self-awareness",
+    "difficulty": 2,
+    "situation": "The interviewer wants to see honesty and a habit of self-improvement.",
+    "prompt": "What is your greatest weakness?",
+    "criteria": [
+      {
+        "label": "Names a real weakness",
+        "description": "Admits a genuine, non-fatal weakness rather than a disguised strength.",
+        "weight": 3
+      },
+      {
+        "label": "Shows awareness of the impact",
+        "description": "Explains how the weakness has affected their work.",
+        "weight": 1
+      },
+      {
+        "label": "Describes concrete steps to improve",
+        "description": "Explains what they are doing about it and the progress so far.",
+        "weight": 3
+      }
+    ],
+    "red_flags": [
+      "Humblebrag such as \"I work too hard\"",
+      "Names a weakness that is core to the job",
+      "Claims to have no weaknesses"
+    ],
+    "reference_answer": "I tend to say yes to too many requests. Early last year I agreed to help three other teams on top of my own targets, and the result was that I delivered a customer report late and it was thinner than it should have been. Since then I've done two things: every Monday I write my top three priorities for the week, and when someone asks for help I check it against that list and either say yes with a date, or suggest who else could help. My manager says my delivery has been more predictable since, and I still help other teams, just deliberately."
+  },
+  {
+    "slug": "interview-difficult-coworker",
+    "title": "Working with a difficult colleague",
+    "topic": "Conflict",
+    "skill": "Collaboration",
+    "difficulty": 2,
+    "situation": "A behavioural question. The interviewer wants a real story that shows empathy and results.",
+    "prompt": "Tell me about a time you had to work with a colleague who was difficult to work with.",
+    "criteria": [
+      {
+        "label": "Describes the conflict fairly",
+        "description": "Explains the other person's perspective, not only their own frustration.",
+        "weight": 2
+      },
+      {
+        "label": "Takes a direct, respectful step",
+        "description": "Talks to the person directly before escalating.",
+        "weight": 3
+      },
+      {
+        "label": "Reaches a working outcome",
+        "description": "Shows how the relationship or the work improved, with a concrete result.",
+        "weight": 2
+      },
+      {
+        "label": "Reflects on the lesson",
+        "description": "Names what they learned about working with people.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Blames the colleague throughout",
+      "Went straight to the manager without trying to resolve it",
+      "Story has no resolution"
+    ],
+    "reference_answer": "In my last role a senior engineer kept rejecting the customer requirements I wrote up, often in public comments. I was frustrated, but I asked him for thirty minutes one-to-one. It turned out he'd been burned by vague requirements that changed mid-sprint, so from his side my tickets looked like more of the same. We agreed I'd include the customer's exact words, the business impact, and what was out of scope, and he'd raise questions directly with me before commenting on the ticket. Rejections dropped to almost none, and two months later he asked me to join his planning sessions. What I learned is that most friction like that is about a past bad experience, and asking about it early saves weeks."
+  },
+  {
+    "slug": "interview-disagree-with-manager",
+    "title": "Disagreeing with your manager",
+    "topic": "Conflict",
+    "skill": "Influence",
+    "difficulty": 3,
+    "situation": "The interviewer wants to know whether you can push back with evidence and still commit to a decision.",
+    "prompt": "Tell me about a time you disagreed with your manager. What did you do?",
+    "criteria": [
+      {
+        "label": "Explains the disagreement on substance",
+        "description": "States what they disagreed about and why, with evidence.",
+        "weight": 2
+      },
+      {
+        "label": "Raises it constructively",
+        "description": "Chose the right time and channel and proposed an alternative.",
+        "weight": 3
+      },
+      {
+        "label": "Commits once a decision is made",
+        "description": "Shows they supported the final call, even if it was not theirs.",
+        "weight": 2
+      },
+      {
+        "label": "Shares the outcome",
+        "description": "Says what happened and what they learned.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Went around the manager",
+      "Frames the manager as incompetent",
+      "Never actually voiced the disagreement"
+    ],
+    "reference_answer": "My manager wanted to give a large discount to close a deal before quarter end. I thought it would set a price anchor we'd regret at renewal. I asked for ten minutes, brought data showing that our three biggest discounted deals renewed at the same discounted price, and proposed an alternative: the same first-year saving delivered as extra onboarding services instead of a lower licence price. She agreed to try it with a fallback to the discount if the customer pushed back. The customer accepted the services offer, we closed in the quarter, and the renewal a year later was at full price. Had she said no, I'd have backed the discount fully; it was her call. The lesson for me was to come with an alternative, not just an objection."
+  },
+  {
+    "slug": "interview-biggest-failure",
+    "title": "Your biggest failure",
+    "topic": "Failure",
+    "skill": "Accountability",
+    "difficulty": 2,
+    "situation": "The interviewer is testing ownership and learning, not looking for perfection.",
+    "prompt": "Tell me about your biggest professional failure.",
+    "criteria": [
+      {
+        "label": "Chooses a real failure",
+        "description": "Picks a failure with real stakes, not a trivial mistake.",
+        "weight": 2
+      },
+      {
+        "label": "Takes ownership",
+        "description": "Owns their part clearly without blaming others or circumstances.",
+        "weight": 3
+      },
+      {
+        "label": "Explains what changed afterwards",
+        "description": "Describes concrete changes in how they work, and evidence they stuck.",
+        "weight": 3
+      }
+    ],
+    "red_flags": [
+      "Blames others or bad luck",
+      "Picks a failure that was really a success",
+      "Cannot say what they learned"
+    ],
+    "reference_answer": "I lost our largest prospect of the year. I'd built a great relationship with the operations director and assumed she was the decision maker. Two weeks before signing, the CFO, whom I had never met, chose a cheaper competitor because nobody had shown him the cost case. That was on me: I never asked who else would sign off. Since then, in every deal over a certain size I ask in the second meeting who else is involved and what each person needs to see, and I keep a stakeholder map in the CRM. In the year after, my win rate on large deals went from about a fifth to just over a third, and I've not been surprised by an unseen approver since."
+  },
+  {
+    "slug": "interview-missed-deadline",
+    "title": "Missing a deadline",
+    "topic": "Failure",
+    "skill": "Accountability",
+    "difficulty": 2,
+    "situation": "A behavioural question on reliability and communication under pressure.",
+    "prompt": "Describe a time you missed a deadline. What happened?",
+    "criteria": [
+      {
+        "label": "Explains the cause honestly",
+        "description": "Says why the deadline slipped, including their own part.",
+        "weight": 2
+      },
+      {
+        "label": "Communicated early",
+        "description": "Shows they warned stakeholders as soon as they knew, with a new plan.",
+        "weight": 3
+      },
+      {
+        "label": "Limited the damage",
+        "description": "Describes what they did to reduce the impact.",
+        "weight": 2
+      },
+      {
+        "label": "Prevents a repeat",
+        "description": "Names the change they made so it does not happen again.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Hid the delay until the deadline passed",
+      "Blames the team entirely",
+      "No change in behaviour afterwards"
+    ],
+    "reference_answer": "I committed to launch a partner portal by the first of March. Three weeks out, I realised the single-sign-on work alone would take a month, because I'd estimated it without checking with security. I told my manager and the partner team that day, explained the cause, and offered two options: launch on time without single sign-on and with a manual login process, or launch complete two weeks late. They chose the first. We launched on time, added single sign-on two weeks later, and only one partner complained. Since then I don't commit to a date until every team doing the work has given me their own estimate."
+  },
+  {
+    "slug": "interview-led-without-authority",
+    "title": "Leading without authority",
+    "topic": "Leadership",
+    "skill": "Influence",
+    "difficulty": 3,
+    "situation": "The role requires driving work across teams that do not report to you.",
+    "prompt": "Tell me about a time you led a project where you had no formal authority over the people involved.",
+    "criteria": [
+      {
+        "label": "Builds shared goals",
+        "description": "Explains how they got others to care about the outcome.",
+        "weight": 3
+      },
+      {
+        "label": "Creates clear structure",
+        "description": "Set up owners, deadlines and a way to track progress.",
+        "weight": 2
+      },
+      {
+        "label": "Handles resistance",
+        "description": "Describes how they dealt with someone who was not engaged.",
+        "weight": 2
+      },
+      {
+        "label": "Quantifies the result",
+        "description": "States the measurable outcome.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Relied on escalating to managers",
+      "Did all the work themselves instead of leading",
+      "Cannot name the outcome"
+    ],
+    "reference_answer": "Our renewal rate had dropped and I volunteered to fix the renewal process, which touched sales, support, finance and legal, none of whom reported to me. I started by showing each team what late renewals cost them: finance saw forecast misses, support saw angry customers. Then I proposed a simple 90-day renewal checklist with one owner per step and a weekly fifteen-minute review. Legal was the slowest to engage, so I sat with their lead to understand their queue and we agreed a template contract that removed most reviews. After two quarters, on-time renewals went from 62 to 88 percent, and the checklist is still in use."
+  },
+  {
+    "slug": "interview-developing-a-team-member",
+    "title": "Developing a struggling team member",
+    "topic": "Leadership",
+    "skill": "Coaching",
+    "difficulty": 3,
+    "situation": "For a team lead role. The interviewer wants to see how you coach someone who is underperforming.",
+    "prompt": "Tell me about a time you helped someone on your team who was struggling.",
+    "criteria": [
+      {
+        "label": "Diagnoses before acting",
+        "description": "Found out why the person was struggling before deciding what to do.",
+        "weight": 3
+      },
+      {
+        "label": "Sets clear expectations",
+        "description": "Agreed specific goals and a timeline.",
+        "weight": 2
+      },
+      {
+        "label": "Supports consistently",
+        "description": "Describes regular, practical support such as shadowing or feedback.",
+        "weight": 2
+      },
+      {
+        "label": "Reports an honest outcome",
+        "description": "Says what happened, including if it did not fully work.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Went straight to a performance plan without talking",
+      "Takes all the credit for the improvement",
+      "Speaks about the person disrespectfully"
+    ],
+    "reference_answer": "A new rep on my team was booking half as many meetings as her peers after three months. Before judging, I listened to five of her calls with her. Her product knowledge was strong, but she pitched in the first thirty seconds instead of asking questions. We agreed a goal of ten meetings a month within six weeks. I gave her a three-question opener, we role-played it twice a week, and after each week we listened to one call together and she picked one thing to change. By week five she was at eleven meetings, and by the end of the quarter she was mid-pack on the team. What I took from it is that a short diagnosis beats generic training."
+  },
+  {
+    "slug": "interview-tough-decision-limited-data",
+    "title": "Deciding with incomplete information",
+    "topic": "Leadership",
+    "skill": "Judgement",
+    "difficulty": 3,
+    "situation": "The interviewer wants to see how you make and own a decision when the data is incomplete.",
+    "prompt": "Tell me about a difficult decision you made without all the information you wanted.",
+    "criteria": [
+      {
+        "label": "Frames the decision and stakes",
+        "description": "Explains the choice, the options and what was at risk.",
+        "weight": 2
+      },
+      {
+        "label": "Shows a sound reasoning process",
+        "description": "Describes how they weighed evidence, risks and reversibility.",
+        "weight": 3
+      },
+      {
+        "label": "Owns the call and the outcome",
+        "description": "Takes responsibility for the result, good or bad.",
+        "weight": 2
+      },
+      {
+        "label": "Reflects on the lesson",
+        "description": "Names what they would do the same or differently.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Waited indefinitely for perfect data",
+      "Decision driven only by gut with no reasoning",
+      "Blames others for the outcome"
+    ],
+    "reference_answer": "We had to decide whether to keep a struggling product line before annual budgets closed, with only two months of data after a redesign. I listed what we knew and didn't, then asked which mistake would cost more: cutting a line that was about to recover, or funding one that wasn't. Cutting was hard to reverse because the team would disperse; funding for one more quarter was cheap to reverse. So I recommended funding it for one quarter with two clear kill criteria: weekly active users above 2,000 and churn below 5 percent. It missed both, we closed it cleanly, and the team moved to our growth product. The lesson I kept is to make reversible decisions quickly and put explicit criteria on them."
+  },
+  {
+    "slug": "interview-competing-priorities",
+    "title": "Juggling competing priorities",
+    "topic": "Prioritisation",
+    "skill": "Prioritisation",
+    "difficulty": 2,
+    "situation": "A behavioural question for a busy role with several stakeholders.",
+    "prompt": "Tell me about a time you had several urgent priorities at once. How did you decide what to do first?",
+    "criteria": [
+      {
+        "label": "Uses explicit criteria",
+        "description": "Explains how they ranked the work: impact, urgency, dependencies or risk.",
+        "weight": 3
+      },
+      {
+        "label": "Communicates trade-offs",
+        "description": "Told the affected people what would wait and why.",
+        "weight": 2
+      },
+      {
+        "label": "Delivers the critical work",
+        "description": "Shows the most important item was done well.",
+        "weight": 2
+      }
+    ],
+    "red_flags": [
+      "Tried to do everything at once",
+      "Prioritised whoever shouted loudest",
+      "No communication with affected stakeholders"
+    ],
+    "reference_answer": "In one week I had a renewal proposal for our second-largest customer, a board report for my manager, and a request to help train three new hires. I ranked them by what would be lost if they slipped: the renewal was worth 400 thousand and had a hard date, the board report was due in nine days, and the training could be partly covered by recorded sessions. I told my manager that day that I'd deliver the board report two days later than she'd hoped, and asked a colleague to run the live training while I recorded one session. The renewal closed on time at a 10 percent uplift, the report was in before the board deadline, and the new hires were fine. I now do this ranking every Monday."
+  },
+  {
+    "slug": "interview-saying-no-to-stakeholder",
+    "title": "Saying no to a senior stakeholder",
+    "topic": "Prioritisation",
+    "skill": "Prioritisation",
+    "difficulty": 3,
+    "situation": "A senior leader asks for something that would derail agreed priorities.",
+    "prompt": "Tell me about a time you had to say no to a senior stakeholder.",
+    "criteria": [
+      {
+        "label": "Understands the underlying need",
+        "description": "Asked what problem the request was meant to solve.",
+        "weight": 2
+      },
+      {
+        "label": "Explains the trade-off clearly",
+        "description": "Showed what would be delayed and the cost of doing so.",
+        "weight": 3
+      },
+      {
+        "label": "Offers an alternative",
+        "description": "Proposed another way to meet the need.",
+        "weight": 2
+      },
+      {
+        "label": "Keeps the relationship intact",
+        "description": "Shows the relationship survived or improved.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Agreed and silently dropped other commitments",
+      "Said no without offering anything",
+      "Was dismissive of the senior person"
+    ],
+    "reference_answer": "Our sales VP asked my team to build a custom demo for a prospect in one week, which would have pushed back a release three other customers were waiting for. I asked what the prospect really needed to see; it was one workflow, how approvals work for their finance team. I showed him the cost: a two-week slip on a release tied to 600 thousand in renewals. Then I offered an alternative: I'd record a ten-minute walkthrough of that workflow in our standard demo account and join the prospect call myself to answer questions. He agreed, the prospect moved to a pilot, the release shipped on time, and he now comes to me early with requests like this."
+  },
+  {
+    "slug": "interview-prioritise-roadmap",
+    "title": "Prioritising a backlog",
+    "topic": "Prioritisation",
+    "skill": "Product thinking",
+    "difficulty": 3,
+    "situation": "A product or operations interview. You inherit a long backlog and limited engineering time.",
+    "prompt": "You have a backlog of thirty feature requests and capacity for three this quarter. How do you decide?",
+    "criteria": [
+      {
+        "label": "Starts from goals",
+        "description": "Anchors on the company or team goal for the quarter.",
+        "weight": 3
+      },
+      {
+        "label": "Uses a clear framework",
+        "description": "Scores options on impact, reach, confidence and effort, or similar.",
+        "weight": 2
+      },
+      {
+        "label": "Validates with evidence",
+        "description": "Uses customer data, usage or revenue to check assumptions.",
+        "weight": 2
+      },
+      {
+        "label": "Communicates the outcome",
+        "description": "Explains what they would tell requesters whose items were not chosen.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Picks whatever the biggest customer asked for",
+      "No link to goals or metrics",
+      "Ignores effort or dependencies"
+    ],
+    "reference_answer": "First I'd confirm the quarter's goal; say it's reducing churn in mid-market accounts. I'd remove anything that doesn't serve that goal, which usually cuts the list in half. For the rest, I'd estimate reach (how many at-risk accounts it affects), impact (from churn interviews and support tickets), confidence, and effort from a quick engineering estimate, and rank by impact times reach times confidence divided by effort. Before committing, I'd check the top five with three or four customers and with sales. Then I'd publish the three choices, the scoring, and when the others will be reviewed again, and personally tell the people whose requests didn't make it why, so they trust the process even when they lose."
+  },
+  {
+    "slug": "interview-improve-a-product-you-use",
+    "title": "Improve a product you use",
+    "topic": "Product sense",
+    "skill": "Product thinking",
+    "difficulty": 2,
+    "situation": "A product sense question. The interviewer wants structured thinking about users and trade-offs.",
+    "prompt": "Pick a product you use often. How would you improve it?",
+    "criteria": [
+      {
+        "label": "Defines the user and the goal",
+        "description": "Names a specific user segment and what they are trying to do.",
+        "weight": 3
+      },
+      {
+        "label": "Identifies a real pain point",
+        "description": "Picks a specific problem, with evidence or a clear reason.",
+        "weight": 2
+      },
+      {
+        "label": "Proposes and prioritises solutions",
+        "description": "Offers options and chooses one with a reason.",
+        "weight": 2
+      },
+      {
+        "label": "Defines success metrics",
+        "description": "Explains how they would measure whether it worked.",
+        "weight": 2
+      }
+    ],
+    "red_flags": [
+      "Jumps to features without a user",
+      "Lists many ideas with no prioritisation",
+      "No way to measure success"
+    ],
+    "reference_answer": "I'd pick a calendar app, for people who schedule many external meetings, like salespeople. Their goal is to book meetings with as little back-and-forth as possible. The pain point is time zones: when I propose times to someone abroad, I convert them by hand and still make mistakes. Options: show the other person's local time next to each slot, let me share a booking link, or detect the recipient's time zone from their email signature. I'd start with showing both time zones when an external attendee is added, because it's cheap and helps every meeting. I'd measure it by the reschedule rate for meetings with external attendees across time zones, and by how often people open a separate time-zone converter."
+  },
+  {
+    "slug": "interview-design-for-new-users",
+    "title": "Design a feature for first-time users",
+    "topic": "Product sense",
+    "skill": "Product thinking",
+    "difficulty": 3,
+    "situation": "A product sense question for a role on a consumer or self-serve product.",
+    "prompt": "Our sign-up to first-value rate is low. How would you design the first five minutes of the product for a new user?",
+    "criteria": [
+      {
+        "label": "Clarifies first value",
+        "description": "Defines what \"first value\" means for this product and user.",
+        "weight": 3
+      },
+      {
+        "label": "Finds where users drop off",
+        "description": "Uses funnel data or research to locate the problem.",
+        "weight": 2
+      },
+      {
+        "label": "Removes friction before adding features",
+        "description": "Prefers cutting steps over adding tutorials.",
+        "weight": 2
+      },
+      {
+        "label": "Plans an experiment",
+        "description": "Proposes a test and a success metric.",
+        "weight": 2
+      }
+    ],
+    "red_flags": [
+      "Adds a long product tour as the main fix",
+      "No definition of success",
+      "Ignores data on where users drop off"
+    ],
+    "reference_answer": "I'd start by defining first value precisely; for a practice tool, it might be getting feedback on one real answer. Then I'd look at the funnel from sign-up to that moment to find the biggest drop, and watch five or six new users try it. Often the problem is asking for too much up front: account creation, profile, preferences. My first move would be to let people try the core action before signing up, and ask for details only when they want to save progress. I'd run it as an A/B test, with the share of new visitors who reach first value within five minutes as the primary metric and next-week retention as a guardrail, so we don't trade quality for a faster but emptier first session."
+  },
+  {
+    "slug": "interview-metric-dropped",
+    "title": "A key metric dropped",
+    "topic": "Product sense",
+    "skill": "Analytical thinking",
+    "difficulty": 3,
+    "situation": "An analytical product question. You need to show a structured investigation.",
+    "prompt": "Weekly active users dropped 15 percent last week. How would you investigate?",
+    "criteria": [
+      {
+        "label": "Checks the data first",
+        "description": "Rules out tracking bugs, definitions and seasonality before theories.",
+        "weight": 2
+      },
+      {
+        "label": "Segments the drop",
+        "description": "Breaks it down by platform, region, cohort and acquisition channel.",
+        "weight": 3
+      },
+      {
+        "label": "Forms and tests hypotheses",
+        "description": "Lists likely causes, internal and external, and how to confirm each.",
+        "weight": 2
+      },
+      {
+        "label": "Proposes next steps",
+        "description": "Says what they would do once the cause is found, and who they would tell.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Jumps to a single cause without checking",
+      "Ignores possible tracking errors",
+      "No structure to the investigation"
+    ],
+    "reference_answer": "First I'd check the data is real: did the tracking or the definition of 'active' change, was there a release that touched analytics, and is this a holiday week? Then I'd segment: is the drop on one platform, one region, new versus returning users, or one acquisition channel? A drop only on Android after a release points to a bug; a drop only in new users points to acquisition, such as a paused campaign. In parallel I'd check external causes, like a competitor launch or an app store ranking change. Once I'd found the likely cause, I'd confirm it, say by rolling back a release behind a flag, then share a short write-up with the team covering cause, impact, fix, and how we'll detect it faster next time."
+  },
+  {
+    "slug": "interview-persuaded-with-data",
+    "title": "Persuading with data",
+    "topic": "Behavioural",
+    "skill": "Influence",
+    "difficulty": 2,
+    "situation": "A behavioural question on influencing a decision with evidence.",
+    "prompt": "Tell me about a time you used data to change someone's mind.",
+    "criteria": [
+      {
+        "label": "Sets up the situation briefly",
+        "description": "Gives just enough context (team, stakes, constraints) to follow the story, in two or three sentences.",
+        "weight": 1
+      },
+      {
+        "label": "Owns a specific action",
+        "description": "Describes what they personally did, using \"I\" rather than \"we\", with concrete steps.",
+        "weight": 3
+      },
+      {
+        "label": "Quantifies the result",
+        "description": "States a measurable or clearly observable outcome and how they know it happened.",
+        "weight": 2
+      },
+      {
+        "label": "Reflects on the lesson",
+        "description": "Names what they learned or would do differently, and shows they applied it later.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Data was cherry-picked or misrepresented",
+      "Story has no measurable result",
+      "Took credit for others' analysis"
+    ],
+    "reference_answer": "Our marketing lead wanted to double spend on trade shows because they 'felt' like our best channel. I was in sales operations, so I pulled two years of CRM data and traced every closed deal back to its first touch. Trade shows produced a lot of leads, but only 4 percent became customers, against 19 percent for webinar leads, and webinars cost a fifth as much per lead. I shared it with her privately first, so she wasn't surprised in a meeting, and we agreed to move a third of the trade show budget to webinars for two quarters as a test. Pipeline from that budget went up 40 percent. I learned to bring data to people privately before presenting it, so it feels like help rather than a challenge."
+  },
+  {
+    "slug": "interview-went-above-and-beyond",
+    "title": "Going above and beyond for a customer",
+    "topic": "Behavioural",
+    "skill": "Customer focus",
+    "difficulty": 1,
+    "situation": "A behavioural question for customer-facing roles.",
+    "prompt": "Tell me about a time you went above and beyond for a customer.",
+    "criteria": [
+      {
+        "label": "Sets up the situation briefly",
+        "description": "Gives just enough context (team, stakes, constraints) to follow the story, in two or three sentences.",
+        "weight": 1
+      },
+      {
+        "label": "Owns a specific action",
+        "description": "Describes what they personally did, using \"I\" rather than \"we\", with concrete steps.",
+        "weight": 3
+      },
+      {
+        "label": "Quantifies the result",
+        "description": "States a measurable or clearly observable outcome and how they know it happened.",
+        "weight": 2
+      },
+      {
+        "label": "Reflects on the lesson",
+        "description": "Names what they learned or would do differently, and shows they applied it later.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Broke company policy to please the customer",
+      "Effort with no clear benefit to the customer",
+      "Vague story with no specifics"
+    ],
+    "reference_answer": "A customer of ours, a small charity, had their year-end donor report due in two days and our export was producing broken files. Support had logged it as a bug with a two-week fix. I knew the report funded their next year, so I asked an engineer friend which fields were breaking, and I spent an evening building the report from a raw export in a spreadsheet, matching their template. I sent it the next morning and checked it with their finance lead on a call. They submitted on time, and the director wrote to our CEO. I also wrote up the workaround so support could use it for other customers until the fix shipped. The lesson: understand what the customer actually needs, not only the ticket."
+  },
+  {
+    "slug": "interview-learned-something-quickly",
+    "title": "Learning something new fast",
+    "topic": "Behavioural",
+    "skill": "Learning agility",
+    "difficulty": 2,
+    "situation": "The role involves unfamiliar tools or domains. The interviewer wants proof you ramp up fast.",
+    "prompt": "Tell me about a time you had to learn something new very quickly.",
+    "criteria": [
+      {
+        "label": "Sets up the situation briefly",
+        "description": "Gives just enough context (team, stakes, constraints) to follow the story, in two or three sentences.",
+        "weight": 1
+      },
+      {
+        "label": "Owns a specific action",
+        "description": "Describes what they personally did, using \"I\" rather than \"we\", with concrete steps.",
+        "weight": 3
+      },
+      {
+        "label": "Quantifies the result",
+        "description": "States a measurable or clearly observable outcome and how they know it happened.",
+        "weight": 2
+      },
+      {
+        "label": "Reflects on the lesson",
+        "description": "Names what they learned or would do differently, and shows they applied it later.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "No concrete learning method",
+      "Pretended to know rather than learning",
+      "Outcome is unclear"
+    ],
+    "reference_answer": "Two weeks after I joined a healthcare software company, I was asked to lead a sales call with a hospital's compliance team, and I knew nothing about health data regulation. I gave myself a plan: on day one I read our own compliance documentation and wrote down every term I didn't understand; on days two and three I spent an hour each with our security lead and a solutions engineer; and I asked to listen to recordings of two previous compliance calls. I wrote a one-page cheat sheet of the ten questions hospitals always ask and our answers. The call went well, the hospital moved to a security review, and the cheat sheet is now part of onboarding for new reps."
+  },
+  {
+    "slug": "interview-handled-pressure",
+    "title": "Performing under pressure",
+    "topic": "Behavioural",
+    "skill": "Resilience",
+    "difficulty": 2,
+    "situation": "A behavioural question about staying effective when stakes and stress are high.",
+    "prompt": "Tell me about a time you were under a lot of pressure. How did you handle it?",
+    "criteria": [
+      {
+        "label": "Sets up the situation briefly",
+        "description": "Gives just enough context (team, stakes, constraints) to follow the story, in two or three sentences.",
+        "weight": 1
+      },
+      {
+        "label": "Owns a specific action",
+        "description": "Describes what they personally did, using \"I\" rather than \"we\", with concrete steps.",
+        "weight": 3
+      },
+      {
+        "label": "Quantifies the result",
+        "description": "States a measurable or clearly observable outcome and how they know it happened.",
+        "weight": 2
+      },
+      {
+        "label": "Reflects on the lesson",
+        "description": "Names what they learned or would do differently, and shows they applied it later.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Claims never to feel pressure",
+      "Describes panicking with no recovery",
+      "Pressure was self-inflicted and unacknowledged"
+    ],
+    "reference_answer": "On the last day of the quarter, our largest deal stalled when the customer's legal team rejected our liability clause, and the deal was a third of the team's target. I set myself thirty minutes to understand exactly what they objected to, rather than reacting. It came down to one uncapped indemnity. I called our legal counsel, agreed in advance the cap we could accept, and set up a call with both legal teams for that afternoon, with a draft clause ready. We signed at 9 p.m. The team hit target. What I take from it is that under pressure I narrow the problem to the one thing blocking progress and get the people who can decide in one room."
+  },
+  {
+    "slug": "interview-where-in-five-years",
+    "title": "Where do you see yourself in five years?",
+    "topic": "Career motivation",
+    "skill": "Motivation",
+    "difficulty": 1,
+    "situation": "The interviewer wants to know if your ambitions fit the role and whether you will stay.",
+    "prompt": "Where do you see yourself in five years?",
+    "criteria": [
+      {
+        "label": "Shows realistic ambition",
+        "description": "Describes growth that is ambitious but plausible.",
+        "weight": 2
+      },
+      {
+        "label": "Connects it to this role",
+        "description": "Explains how this job is a step toward that goal.",
+        "weight": 3
+      },
+      {
+        "label": "Focuses on skills and impact",
+        "description": "Talks about what they want to be able to do, not only titles.",
+        "weight": 2
+      }
+    ],
+    "red_flags": [
+      "Says they want the interviewer's job in a dismissive way",
+      "Plans clearly unrelated to the role",
+      "Has no answer at all"
+    ],
+    "reference_answer": "In five years I'd like to be someone the company trusts with its most complex customers, and ideally leading a small team of account executives. The skills I need to get there are running multi-stakeholder enterprise deals end to end and coaching others, which is exactly why this role appeals: your deals involve procurement, security and finance, and you've told me senior reps here mentor new hires. So for the first two years I want to become excellent at the job itself, then start taking on mentoring, and after that I'd love to be considered for a team lead role if I've earned it."
+  },
+  {
+    "slug": "interview-questions-for-us",
+    "title": "Do you have any questions for us?",
+    "topic": "General",
+    "skill": "Curiosity",
+    "difficulty": 1,
+    "situation": "The end of the interview. Your questions are part of the evaluation.",
+    "prompt": "Do you have any questions for us?",
+    "criteria": [
+      {
+        "label": "Asks specific, researched questions",
+        "description": "Questions show they understand the company and the role.",
+        "weight": 3
+      },
+      {
+        "label": "Asks about success in the role",
+        "description": "Asks what great performance looks like in the first months.",
+        "weight": 2
+      },
+      {
+        "label": "Uses the answers to show fit",
+        "description": "Briefly links an answer back to their experience.",
+        "weight": 1
+      }
+    ],
+    "red_flags": [
+      "Has no questions",
+      "Only asks about holidays or perks",
+      "Asks something easily found on the website"
+    ],
+    "reference_answer": "Yes, a few. First, what would someone in this role have achieved in their first ninety days for you to say it was a great hire? Second, you mentioned the team is moving up-market; what has been hardest about selling to larger customers so far? Third, how do sales and product work together when a customer asks for something the product doesn't do? And finally, what do you personally enjoy most about working here? On the second point, if larger deals are stalling in security review, that's something I've handled a lot, and I'd be happy to talk more about how we shortened those reviews at my current company."
+  }
+]
