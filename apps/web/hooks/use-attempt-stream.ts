@@ -15,10 +15,18 @@ export function useAttemptStream(initial: FeedbackState = initialFeedback) {
   const [state, dispatch] = useReducer(feedbackReducer, initial)
   const inFlight = useRef<AbortController | null>(null)
 
-  useEffect(() => () => inFlight.current?.abort(), [])
+  // Unmount (or Strict Mode's simulated one) closes the stream and frees the slot, so a remount
+  // can reconnect.
+  useEffect(
+    () => () => {
+      inFlight.current?.abort()
+      inFlight.current = null
+    },
+    [],
+  )
 
   const follow = useCallback(async (request: (signal: AbortSignal) => Promise<Response>) => {
-    if (inFlight.current) return
+    if (inFlight.current && !inFlight.current.signal.aborted) return
     const controller = new AbortController()
     inFlight.current = controller
     dispatch({ type: 'submit' })
