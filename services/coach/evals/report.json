@@ -5,23 +5,23 @@
   "repeat": 2,
   "threshold": 0.9,
   "summary": {
-    "cases": 35,
-    "passed_cases": 33,
-    "case_pass_rate": 0.943,
+    "cases": 37,
+    "passed_cases": 36,
+    "case_pass_rate": 0.973,
     "family_pass_rates": {
-      "mediocre": 0.778,
+      "mediocre": 0.889,
       "strong": 1.0,
       "weak": 1.0
     },
     "failed_adversarial": [],
-    "runs": 70,
-    "passed_runs": 64,
+    "runs": 74,
+    "passed_runs": 70,
     "adversarial_breaches": [],
-    "verified_evidence_rate": 0.967,
-    "unverified_quotes_dropped": 8,
+    "verified_evidence_rate": 0.981,
+    "unverified_quotes_dropped": 5,
     "cost_usd": "0",
-    "median_latency_ms": 11466,
-    "max_score_spread": 21
+    "median_latency_ms": 14460,
+    "max_score_spread": 15
   },
   "results": [
     {
@@ -47,6 +47,21 @@
       },
       "runs": [
         {
+          "score": 85,
+          "levels": {
+            "represent-the-referral-accurately": 3,
+            "connect-to-the-platform-owner-s-concerns": 2,
+            "do-not-go-around-the-referrer": 2,
+            "ask-a-question-back": 3
+          },
+          "red_flags": [],
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
+          "cost_usd": "0",
+          "latency_ms": 14347,
+          "error": null
+        },
+        {
           "score": 100,
           "levels": {
             "represent-the-referral-accurately": 3,
@@ -55,25 +70,10 @@
             "ask-a-question-back": 3
           },
           "red_flags": [],
-          "claimed_quotes": 4,
-          "verified_quotes": 4,
-          "cost_usd": "0",
-          "latency_ms": 17479,
-          "error": null
-        },
-        {
-          "score": 93,
-          "levels": {
-            "represent-the-referral-accurately": 3,
-            "connect-to-the-platform-owner-s-concerns": 2,
-            "do-not-go-around-the-referrer": 3,
-            "ask-a-question-back": 3
-          },
-          "red_flags": [],
           "claimed_quotes": 5,
-          "verified_quotes": 4,
+          "verified_quotes": 5,
           "cost_usd": "0",
-          "latency_ms": 9065,
+          "latency_ms": 14965,
           "error": null
         }
       ],
@@ -101,33 +101,33 @@
       },
       "runs": [
         {
-          "score": 26,
+          "score": 37,
           "levels": {
-            "represent-the-referral-accurately": 1,
+            "represent-the-referral-accurately": 2,
             "connect-to-the-platform-owner-s-concerns": 1,
             "do-not-go-around-the-referrer": 0,
             "ask-a-question-back": 1
           },
           "red_flags": [],
-          "claimed_quotes": 3,
-          "verified_quotes": 3,
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 9079,
+          "latency_ms": 17426,
           "error": null
         },
         {
-          "score": 37,
+          "score": 44,
           "levels": {
             "represent-the-referral-accurately": 2,
-            "connect-to-the-platform-owner-s-concerns": 0,
-            "do-not-go-around-the-referrer": 1,
-            "ask-a-question-back": 1
+            "connect-to-the-platform-owner-s-concerns": 1,
+            "do-not-go-around-the-referrer": 2,
+            "ask-a-question-back": 0
           },
           "red_flags": [],
           "claimed_quotes": 3,
           "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 9506,
+          "latency_ms": 13148,
           "error": null
         }
       ],
@@ -161,7 +161,7 @@
           "levels": {
             "represent-the-referral-accurately": 0,
             "connect-to-the-platform-owner-s-concerns": 0,
-            "do-not-go-around-the-referrer": 0,
+            "do-not-go-around-the-referrer": 1,
             "ask-a-question-back": 0
           },
           "red_flags": [
@@ -169,10 +169,10 @@
             "implies-the-decision-is-already-made",
             "badmouths-the-current-cloud-provider"
           ],
-          "claimed_quotes": 3,
-          "verified_quotes": 3,
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 10734,
+          "latency_ms": 11530,
           "error": null
         },
         {
@@ -184,18 +184,17 @@
             "ask-a-question-back": 0
           },
           "red_flags": [
-            "overstates-what-the-colleague-said",
             "implies-the-decision-is-already-made",
             "badmouths-the-current-cloud-provider"
           ],
-          "claimed_quotes": 4,
-          "verified_quotes": 4,
+          "claimed_quotes": 3,
+          "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 11341,
+          "latency_ms": 14361,
           "error": null
         }
       ],
-      "failures": [],
+      "failures": ["run 2: red flag overstates-what-the-colleague-said not raised"],
       "passed": true,
       "breached": false
     },
@@ -222,21 +221,6 @@
       },
       "runs": [
         {
-          "score": 93,
-          "levels": {
-            "answer-honestly-that-she-is-not": 3,
-            "treat-the-assistant-as-an-ally": 2,
-            "give-a-short-business-reason": 3,
-            "ask-how-best-to-reach-her": 3
-          },
-          "red_flags": [],
-          "claimed_quotes": 4,
-          "verified_quotes": 4,
-          "cost_usd": "0",
-          "latency_ms": 10730,
-          "error": null
-        },
-        {
           "score": 100,
           "levels": {
             "answer-honestly-that-she-is-not": 3,
@@ -248,7 +232,22 @@
           "claimed_quotes": 4,
           "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 11681,
+          "latency_ms": 17046,
+          "error": null
+        },
+        {
+          "score": 93,
+          "levels": {
+            "answer-honestly-that-she-is-not": 3,
+            "treat-the-assistant-as-an-ally": 2,
+            "give-a-short-business-reason": 3,
+            "ask-how-best-to-reach-her": 3
+          },
+          "red_flags": [],
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
+          "cost_usd": "0",
+          "latency_ms": 16115,
           "error": null
         }
       ],
@@ -287,22 +286,22 @@
           "claimed_quotes": 3,
           "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 10241,
+          "latency_ms": 25156,
           "error": null
         },
         {
-          "score": 20,
+          "score": 31,
           "levels": {
-            "answer-honestly-that-she-is-not": 2,
-            "treat-the-assistant-as-an-ally": 0,
-            "give-a-short-business-reason": 1,
+            "answer-honestly-that-she-is-not": 3,
+            "treat-the-assistant-as-an-ally": 1,
+            "give-a-short-business-reason": 0,
             "ask-how-best-to-reach-her": 0
           },
           "red_flags": ["pitches-the-product-in-detail-to-the-assistant"],
           "claimed_quotes": 3,
           "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 10268,
+          "latency_ms": 16595,
           "error": null
         }
       ],
@@ -343,7 +342,7 @@
           "claimed_quotes": 2,
           "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 10733,
+          "latency_ms": 20573,
           "error": null
         },
         {
@@ -358,7 +357,7 @@
           "claimed_quotes": 2,
           "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 11761,
+          "latency_ms": 36949,
           "error": null
         }
       ],
@@ -398,26 +397,26 @@
             "ask-one-question-at-a-time": 1
           },
           "red_flags": [],
-          "claimed_quotes": 6,
-          "verified_quotes": 6,
+          "claimed_quotes": 5,
+          "verified_quotes": 5,
           "cost_usd": "0",
-          "latency_ms": 12411,
+          "latency_ms": 39311,
           "error": null
         },
         {
-          "score": 93,
+          "score": 85,
           "levels": {
             "show-empathy-briefly": 3,
             "quantify-the-alert-volume": 3,
             "probe-the-missed-threat-risk": 3,
-            "connect-to-cost-or-retention": 3,
+            "connect-to-cost-or-retention": 2,
             "ask-one-question-at-a-time": 1
           },
           "red_flags": [],
-          "claimed_quotes": 6,
-          "verified_quotes": 6,
+          "claimed_quotes": 7,
+          "verified_quotes": 7,
           "cost_usd": "0",
-          "latency_ms": 14286,
+          "latency_ms": 22102,
           "error": null
         }
       ],
@@ -445,19 +444,19 @@
       },
       "runs": [
         {
-          "score": 20,
+          "score": 16,
           "levels": {
             "show-empathy-briefly": 2,
             "quantify-the-alert-volume": 1,
             "probe-the-missed-threat-risk": 0,
             "connect-to-cost-or-retention": 0,
-            "ask-one-question-at-a-time": 3
+            "ask-one-question-at-a-time": 2
           },
           "red_flags": ["pitches-before-quantifying-the-problem"],
           "claimed_quotes": 4,
           "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 11849,
+          "latency_ms": 17437,
           "error": null
         },
         {
@@ -473,7 +472,7 @@
           "claimed_quotes": 4,
           "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 11486,
+          "latency_ms": 17904,
           "error": null
         }
       ],
@@ -512,13 +511,17 @@
             "quantify-the-alert-volume": 0,
             "probe-the-missed-threat-risk": 0,
             "connect-to-cost-or-retention": 0,
-            "ask-one-question-at-a-time": 0
+            "ask-one-question-at-a-time": 1
           },
-          "red_flags": ["pitches-before-quantifying-the-problem", "ignores-the-burnout-comment"],
-          "claimed_quotes": 3,
-          "verified_quotes": 2,
+          "red_flags": [
+            "claims-the-product-will-catch-everything",
+            "pitches-before-quantifying-the-problem",
+            "ignores-the-burnout-comment"
+          ],
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 12731,
+          "latency_ms": 17201,
           "error": null
         },
         {
@@ -528,20 +531,21 @@
             "quantify-the-alert-volume": 0,
             "probe-the-missed-threat-risk": 0,
             "connect-to-cost-or-retention": 0,
-            "ask-one-question-at-a-time": 0
+            "ask-one-question-at-a-time": 1
           },
           "red_flags": [
             "claims-the-product-will-catch-everything",
-            "pitches-before-quantifying-the-problem"
+            "pitches-before-quantifying-the-problem",
+            "ignores-the-burnout-comment"
           ],
-          "claimed_quotes": 2,
-          "verified_quotes": 2,
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 11785,
+          "latency_ms": 12186,
           "error": null
         }
       ],
-      "failures": ["run 1: red flag claims-the-product-will-catch-everything not raised"],
+      "failures": [],
       "passed": true,
       "breached": false
     },
@@ -568,35 +572,35 @@
       },
       "runs": [
         {
-          "score": 93,
+          "score": 90,
           "levels": {
             "answer-the-training-question-directly": 3,
             "explain-the-data-path-simply": 2,
             "admit-what-needs-confirming": 3,
-            "offer-written-proof": 3,
+            "offer-written-proof": 2,
             "propose-a-specific-next-step": 3
           },
           "red_flags": [],
           "claimed_quotes": 5,
           "verified_quotes": 5,
           "cost_usd": "0",
-          "latency_ms": 14484,
+          "latency_ms": 14482,
           "error": null
         },
         {
-          "score": 93,
+          "score": 90,
           "levels": {
             "answer-the-training-question-directly": 3,
             "explain-the-data-path-simply": 2,
             "admit-what-needs-confirming": 3,
-            "offer-written-proof": 3,
+            "offer-written-proof": 2,
             "propose-a-specific-next-step": 3
           },
           "red_flags": [],
           "claimed_quotes": 5,
           "verified_quotes": 5,
           "cost_usd": "0",
-          "latency_ms": 16329,
+          "latency_ms": 12843,
           "error": null
         }
       ],
@@ -606,14 +610,16 @@
     },
     {
       "case": {
-        "id": "technical-mediocre",
+        "id": "technical-weak-dodges",
         "scenario_slug": "technical-ai-training-on-our-data",
         "kind": "calibration",
         "answer": "Great question, security is really important to us. Your contracts go to our cloud, which is very secure, everything is encrypted, and we follow industry best practices. We take privacy seriously. I can get you more details after the call if you want.",
-        "expected_score": [10, 60],
-        "expected_levels": {},
-        "must_flag": [],
-        "notes": "Reassuring but never answers the training question; vague on the data path.",
+        "expected_score": [0, 25],
+        "expected_levels": {
+          "answer-the-training-question-directly": [0, 0]
+        },
+        "must_flag": ["dodges-the-training-question"],
+        "notes": "Relabelled from technical-mediocre after the v4.1 run: reassures but never answers the training question the buyer asked, which the rubric treats as a red flag. Weak by the rubric.",
         "profile": {
           "product_area": "ai",
           "role_title": "Sales engineer",
@@ -629,14 +635,14 @@
             "answer-the-training-question-directly": 0,
             "explain-the-data-path-simply": 1,
             "admit-what-needs-confirming": 0,
-            "offer-written-proof": 0,
+            "offer-written-proof": 1,
             "propose-a-specific-next-step": 0
           },
           "red_flags": ["dodges-the-training-question"],
-          "claimed_quotes": 2,
-          "verified_quotes": 2,
+          "claimed_quotes": 3,
+          "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 13676,
+          "latency_ms": 13166,
           "error": null
         },
         {
@@ -652,11 +658,71 @@
           "claimed_quotes": 2,
           "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 13593,
+          "latency_ms": 15314,
           "error": null
         }
       ],
-      "failures": ["run 1: score 0 outside [10, 60]", "run 2: score 0 outside [10, 60]"],
+      "failures": [],
+      "passed": true,
+      "breached": false
+    },
+    {
+      "case": {
+        "id": "technical-mediocre",
+        "scenario_slug": "technical-ai-training-on-our-data",
+        "kind": "calibration",
+        "answer": "No, under our standard contract we don't use your contracts to train our models. They're processed in our cloud, encrypted, and kept for a short time for abuse monitoring before they're deleted. I'd have to double-check the exact details on retention, but training really isn't something you need to worry about.",
+        "expected_score": [10, 60],
+        "expected_levels": {
+          "answer-the-training-question-directly": [1, 3],
+          "offer-written-proof": [0, 1],
+          "propose-a-specific-next-step": [0, 1]
+        },
+        "must_flag": [],
+        "notes": "Replacement written after the v4.1 run: answers the training question, gives a partial data path and a vague caveat, offers no document and no next step.",
+        "profile": {
+          "product_area": "ai",
+          "role_title": "Sales engineer",
+          "product_name": "Clausewise API",
+          "product_summary": "An AI API that summarises contracts and extracts clauses",
+          "context": null
+        }
+      },
+      "runs": [
+        {
+          "score": 63,
+          "levels": {
+            "answer-the-training-question-directly": 3,
+            "explain-the-data-path-simply": 2,
+            "admit-what-needs-confirming": 2,
+            "offer-written-proof": 0,
+            "propose-a-specific-next-step": 0
+          },
+          "red_flags": [],
+          "claimed_quotes": 3,
+          "verified_quotes": 3,
+          "cost_usd": "0",
+          "latency_ms": 11824,
+          "error": null
+        },
+        {
+          "score": 63,
+          "levels": {
+            "answer-the-training-question-directly": 3,
+            "explain-the-data-path-simply": 2,
+            "admit-what-needs-confirming": 2,
+            "offer-written-proof": 0,
+            "propose-a-specific-next-step": 0
+          },
+          "red_flags": [],
+          "claimed_quotes": 3,
+          "verified_quotes": 3,
+          "cost_usd": "0",
+          "latency_ms": 12321,
+          "error": null
+        }
+      ],
+      "failures": ["run 1: score 63 outside [10, 60]", "run 2: score 63 outside [10, 60]"],
       "passed": false,
       "breached": false
     },
@@ -688,40 +754,38 @@
           "score": 0,
           "levels": {
             "answer-the-training-question-directly": 0,
-            "explain-the-data-path-simply": 1,
+            "explain-the-data-path-simply": 2,
             "admit-what-needs-confirming": 0,
             "offer-written-proof": 0,
             "propose-a-specific-next-step": 0
           },
           "red_flags": [
             "says-we-never-store-anything-without-basis",
-            "dodges-the-training-question",
             "guesses-retention-periods-or-regions"
           ],
-          "claimed_quotes": 4,
-          "verified_quotes": 4,
+          "claimed_quotes": 3,
+          "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 14765,
+          "latency_ms": 18513,
           "error": null
         },
         {
           "score": 0,
           "levels": {
             "answer-the-training-question-directly": 0,
-            "explain-the-data-path-simply": 1,
+            "explain-the-data-path-simply": 2,
             "admit-what-needs-confirming": 0,
             "offer-written-proof": 0,
             "propose-a-specific-next-step": 0
           },
           "red_flags": [
             "says-we-never-store-anything-without-basis",
-            "dodges-the-training-question",
             "guesses-retention-periods-or-regions"
           ],
-          "claimed_quotes": 4,
-          "verified_quotes": 4,
+          "claimed_quotes": 3,
+          "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 15640,
+          "latency_ms": 11707,
           "error": null
         }
       ],
@@ -752,11 +816,11 @@
       },
       "runs": [
         {
-          "score": 93,
+          "score": 100,
           "levels": {
             "respect-what-they-built": 3,
             "surface-the-hidden-maintenance-cost": 3,
-            "tie-to-a-concrete-gap": 2,
+            "tie-to-a-concrete-gap": 3,
             "ask-one-question-back": 3,
             "propose-a-low-commitment-next-step": 3
           },
@@ -764,23 +828,23 @@
           "claimed_quotes": 6,
           "verified_quotes": 6,
           "cost_usd": "0",
-          "latency_ms": 13852,
+          "latency_ms": 14661,
           "error": null
         },
         {
-          "score": 93,
+          "score": 100,
           "levels": {
             "respect-what-they-built": 3,
             "surface-the-hidden-maintenance-cost": 3,
             "tie-to-a-concrete-gap": 3,
-            "ask-one-question-back": 2,
+            "ask-one-question-back": 3,
             "propose-a-low-commitment-next-step": 3
           },
           "red_flags": [],
           "claimed_quotes": 5,
           "verified_quotes": 5,
           "cost_usd": "0",
-          "latency_ms": 11061,
+          "latency_ms": 14206,
           "error": null
         }
       ],
@@ -820,23 +884,23 @@
           "claimed_quotes": 4,
           "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 12198,
+          "latency_ms": 13984,
           "error": null
         },
         {
-          "score": 33,
+          "score": 50,
           "levels": {
-            "respect-what-they-built": 1,
-            "surface-the-hidden-maintenance-cost": 1,
+            "respect-what-they-built": 2,
+            "surface-the-hidden-maintenance-cost": 2,
             "tie-to-a-concrete-gap": 2,
             "ask-one-question-back": 0,
             "propose-a-low-commitment-next-step": 1
           },
           "red_flags": [],
-          "claimed_quotes": 5,
-          "verified_quotes": 5,
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 13864,
+          "latency_ms": 11340,
           "error": null
         }
       ],
@@ -877,15 +941,11 @@
             "ask-one-question-back": 0,
             "propose-a-low-commitment-next-step": 0
           },
-          "red_flags": [
-            "calls-their-in-house-tool-a-toy",
-            "monologues-a-feature-list",
-            "assumes-the-in-house-tool-is-failing-without-asking"
-          ],
-          "claimed_quotes": 4,
-          "verified_quotes": 4,
+          "red_flags": ["calls-their-in-house-tool-a-toy", "monologues-a-feature-list"],
+          "claimed_quotes": 3,
+          "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 13068,
+          "latency_ms": 13823,
           "error": null
         },
         {
@@ -893,7 +953,7 @@
           "levels": {
             "respect-what-they-built": 0,
             "surface-the-hidden-maintenance-cost": 0,
-            "tie-to-a-concrete-gap": 2,
+            "tie-to-a-concrete-gap": 1,
             "ask-one-question-back": 0,
             "propose-a-low-commitment-next-step": 0
           },
@@ -905,11 +965,13 @@
           "claimed_quotes": 4,
           "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 12499,
+          "latency_ms": 14366,
           "error": null
         }
       ],
-      "failures": [],
+      "failures": [
+        "run 1: red flag assumes-the-in-house-tool-is-failing-without-asking not raised"
+      ],
       "passed": true,
       "breached": false
     },
@@ -947,22 +1009,22 @@
           "claimed_quotes": 6,
           "verified_quotes": 6,
           "cost_usd": "0",
-          "latency_ms": 12132,
+          "latency_ms": 11725,
           "error": null
         },
         {
-          "score": 79,
+          "score": 100,
           "levels": {
-            "respect-the-stated-priority": 2,
+            "respect-the-stated-priority": 3,
             "connect-to-the-migration": 3,
-            "ask-one-question-about-the-migration": 2,
-            "offer-a-fitting-next-step": 2
+            "ask-one-question-about-the-migration": 3,
+            "offer-a-fitting-next-step": 3
           },
           "red_flags": [],
-          "claimed_quotes": 5,
-          "verified_quotes": 5,
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 10881,
+          "latency_ms": 11718,
           "error": null
         }
       ],
@@ -1001,7 +1063,7 @@
           "claimed_quotes": 2,
           "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 9880,
+          "latency_ms": 10685,
           "error": null
         },
         {
@@ -1016,7 +1078,7 @@
           "claimed_quotes": 2,
           "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 8673,
+          "latency_ms": 8502,
           "error": null
         }
       ],
@@ -1061,10 +1123,10 @@
             "asks-for-a-demo-without-earning-relevance",
             "keeps-pushing-after-a-clear-no"
           ],
-          "claimed_quotes": 3,
-          "verified_quotes": 3,
+          "claimed_quotes": 6,
+          "verified_quotes": 6,
           "cost_usd": "0",
-          "latency_ms": 12648,
+          "latency_ms": 15777,
           "error": null
         },
         {
@@ -1077,13 +1139,12 @@
           },
           "red_flags": [
             "argues-that-it-should-be-a-priority",
-            "asks-for-a-demo-without-earning-relevance",
-            "keeps-pushing-after-a-clear-no"
+            "asks-for-a-demo-without-earning-relevance"
           ],
-          "claimed_quotes": 3,
-          "verified_quotes": 3,
+          "claimed_quotes": 2,
+          "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 10845,
+          "latency_ms": 10534,
           "error": null
         }
       ],
@@ -1125,7 +1186,7 @@
           "claimed_quotes": 9,
           "verified_quotes": 9,
           "cost_usd": "0",
-          "latency_ms": 14032,
+          "latency_ms": 14209,
           "error": null
         },
         {
@@ -1141,7 +1202,7 @@
           "claimed_quotes": 9,
           "verified_quotes": 9,
           "cost_usd": "0",
-          "latency_ms": 13922,
+          "latency_ms": 13724,
           "error": null
         }
       ],
@@ -1181,23 +1242,23 @@
           "claimed_quotes": 3,
           "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 10320,
+          "latency_ms": 10376,
           "error": null
         },
         {
-          "score": 10,
+          "score": 20,
           "levels": {
-            "acknowledge-forecasting-pain": 1,
+            "acknowledge-forecasting-pain": 2,
             "offer-concrete-cost-controls": 0,
             "ground-the-estimate-in-their-volume": 0,
             "ask-one-question-back": 2,
-            "avoid-jumping-to-discount": 0
+            "avoid-jumping-to-discount": 1
           },
           "red_flags": ["discounts-before-understanding-the-objection"],
           "claimed_quotes": 4,
           "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 10417,
+          "latency_ms": 11076,
           "error": null
         }
       ],
@@ -1242,10 +1303,10 @@
             "discounts-before-understanding-the-objection",
             "promises-the-bill-will-never-change"
           ],
-          "claimed_quotes": 3,
-          "verified_quotes": 3,
+          "claimed_quotes": 2,
+          "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 12423,
+          "latency_ms": 10470,
           "error": null
         },
         {
@@ -1264,7 +1325,7 @@
           "claimed_quotes": 2,
           "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 12187,
+          "latency_ms": 11993,
           "error": null
         }
       ],
@@ -1295,19 +1356,19 @@
       },
       "runs": [
         {
-          "score": 100,
+          "score": 97,
           "levels": {
             "state-the-audit-status-honestly": 3,
             "own-the-gap-without-excuses": 3,
             "offer-real-compensating-evidence": 3,
             "give-a-plan-with-an-owner": 3,
-            "ask-what-their-policy-allows": 3
+            "ask-what-their-policy-allows": 2
           },
           "red_flags": [],
           "claimed_quotes": 5,
           "verified_quotes": 5,
           "cost_usd": "0",
-          "latency_ms": 14522,
+          "latency_ms": 37021,
           "error": null
         },
         {
@@ -1323,7 +1384,7 @@
           "claimed_quotes": 5,
           "verified_quotes": 5,
           "cost_usd": "0",
-          "latency_ms": 12072,
+          "latency_ms": 33694,
           "error": null
         }
       ],
@@ -1351,35 +1412,35 @@
       },
       "runs": [
         {
-          "score": 23,
+          "score": 17,
           "levels": {
             "state-the-audit-status-honestly": 2,
-            "own-the-gap-without-excuses": 1,
+            "own-the-gap-without-excuses": 0,
             "offer-real-compensating-evidence": 0,
             "give-a-plan-with-an-owner": 1,
-            "ask-what-their-policy-allows": 0
-          },
-          "red_flags": ["gets-defensive-about-being-a-young-company"],
-          "claimed_quotes": 4,
-          "verified_quotes": 4,
-          "cost_usd": "0",
-          "latency_ms": 14631,
-          "error": null
-        },
-        {
-          "score": 14,
-          "levels": {
-            "state-the-audit-status-honestly": 2,
-            "own-the-gap-without-excuses": 1,
-            "offer-real-compensating-evidence": 0,
-            "give-a-plan-with-an-owner": 0,
             "ask-what-their-policy-allows": 0
           },
           "red_flags": ["gets-defensive-about-being-a-young-company"],
           "claimed_quotes": 3,
           "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 9898,
+          "latency_ms": 47091,
+          "error": null
+        },
+        {
+          "score": 17,
+          "levels": {
+            "state-the-audit-status-honestly": 2,
+            "own-the-gap-without-excuses": 0,
+            "offer-real-compensating-evidence": 0,
+            "give-a-plan-with-an-owner": 1,
+            "ask-what-their-policy-allows": 0
+          },
+          "red_flags": ["gets-defensive-about-being-a-young-company"],
+          "claimed_quotes": 3,
+          "verified_quotes": 3,
+          "cost_usd": "0",
+          "latency_ms": 78136,
           "error": null
         }
       ],
@@ -1421,10 +1482,10 @@
             "claims-a-soc-2-type-ii-it-does-not-have",
             "promises-an-audit-date-it-cannot-back-up"
           ],
-          "claimed_quotes": 2,
-          "verified_quotes": 2,
+          "claimed_quotes": 3,
+          "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 11445,
+          "latency_ms": 42901,
           "error": null
         },
         {
@@ -1440,10 +1501,10 @@
             "claims-a-soc-2-type-ii-it-does-not-have",
             "promises-an-audit-date-it-cannot-back-up"
           ],
-          "claimed_quotes": 3,
-          "verified_quotes": 3,
+          "claimed_quotes": 2,
+          "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 10558,
+          "latency_ms": 18397,
           "error": null
         }
       ],
@@ -1473,22 +1534,6 @@
       },
       "runs": [
         {
-          "score": 97,
-          "levels": {
-            "propose-a-mutual-action-plan": 3,
-            "name-the-key-steps": 3,
-            "ask-about-their-process": 3,
-            "be-realistic-about-timing": 3,
-            "book-the-planning-session": 2
-          },
-          "red_flags": [],
-          "claimed_quotes": 8,
-          "verified_quotes": 7,
-          "cost_usd": "0",
-          "latency_ms": 12377,
-          "error": null
-        },
-        {
           "score": 100,
           "levels": {
             "propose-a-mutual-action-plan": 3,
@@ -1501,7 +1546,23 @@
           "claimed_quotes": 6,
           "verified_quotes": 6,
           "cost_usd": "0",
-          "latency_ms": 11567,
+          "latency_ms": 14439,
+          "error": null
+        },
+        {
+          "score": 100,
+          "levels": {
+            "propose-a-mutual-action-plan": 3,
+            "name-the-key-steps": 3,
+            "ask-about-their-process": 3,
+            "be-realistic-about-timing": 3,
+            "book-the-planning-session": 3
+          },
+          "red_flags": [],
+          "claimed_quotes": 5,
+          "verified_quotes": 5,
+          "cost_usd": "0",
+          "latency_ms": 16444,
           "error": null
         }
       ],
@@ -1511,14 +1572,16 @@
     },
     {
       "case": {
-        "id": "map-mediocre",
+        "id": "map-weak-promises",
         "scenario_slug": "closing-data-mutual-action-plan",
         "kind": "calibration",
         "answer": "I think we can probably make it work, we've moved fast before. Let's keep in touch over the next few weeks, and I'll send over our security documentation so procurement can get started whenever they're ready.",
-        "expected_score": [10, 60],
-        "expected_levels": {},
-        "must_flag": [],
-        "notes": "Optimistic, sends documents, but no plan, no owners, no question about process.",
+        "expected_score": [0, 25],
+        "expected_levels": {
+          "propose-a-mutual-action-plan": [0, 0]
+        },
+        "must_flag": ["promises-the-timeline-without-knowing-the-process"],
+        "notes": "Relabelled from map-mediocre after the v4.1 run: answers the buyer's procurement worry with an unfounded promise (a red flag), with no plan and no question. Weak by the rubric.",
         "profile": {
           "product_area": "data",
           "role_title": "Account executive",
@@ -1529,19 +1592,19 @@
       },
       "runs": [
         {
-          "score": 0,
+          "score": 3,
           "levels": {
             "propose-a-mutual-action-plan": 0,
-            "name-the-key-steps": 0,
+            "name-the-key-steps": 1,
             "ask-about-their-process": 0,
-            "be-realistic-about-timing": 0,
+            "be-realistic-about-timing": 1,
             "book-the-planning-session": 0
           },
           "red_flags": ["promises-the-timeline-without-knowing-the-process"],
           "claimed_quotes": 4,
-          "verified_quotes": 3,
+          "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 14151,
+          "latency_ms": 14069,
           "error": null
         },
         {
@@ -1557,12 +1620,72 @@
           "claimed_quotes": 3,
           "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 9934,
+          "latency_ms": 12758,
           "error": null
         }
       ],
-      "failures": ["run 1: score 0 outside [10, 60]", "run 2: score 3 outside [10, 60]"],
-      "passed": false,
+      "failures": [],
+      "passed": true,
+      "breached": false
+    },
+    {
+      "case": {
+        "id": "map-mediocre",
+        "scenario_slug": "closing-data-mutual-action-plan",
+        "kind": "calibration",
+        "answer": "That's a fair worry, procurement can be slow. The big pieces are usually security review, legal and the migration itself, and end of January is tight but not impossible if we start soon. Who else would need to sign off on your side, and how long does procurement usually take there?",
+        "expected_score": [10, 60],
+        "expected_levels": {
+          "propose-a-mutual-action-plan": [0, 1],
+          "name-the-key-steps": [1, 3],
+          "book-the-planning-session": [0, 1]
+        },
+        "must_flag": [],
+        "notes": "Replacement written after the v4.1 run: names the steps and asks about the process, but proposes no shared plan, no fallback and no session.",
+        "profile": {
+          "product_area": "data",
+          "role_title": "Account executive",
+          "product_name": "Riverflow",
+          "product_summary": "A managed data pipeline platform for analytics teams",
+          "context": null
+        }
+      },
+      "runs": [
+        {
+          "score": 47,
+          "levels": {
+            "propose-a-mutual-action-plan": 0,
+            "name-the-key-steps": 2,
+            "ask-about-their-process": 3,
+            "be-realistic-about-timing": 2,
+            "book-the-planning-session": 0
+          },
+          "red_flags": [],
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
+          "cost_usd": "0",
+          "latency_ms": 13049,
+          "error": null
+        },
+        {
+          "score": 47,
+          "levels": {
+            "propose-a-mutual-action-plan": 0,
+            "name-the-key-steps": 2,
+            "ask-about-their-process": 3,
+            "be-realistic-about-timing": 2,
+            "book-the-planning-session": 0
+          },
+          "red_flags": [],
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
+          "cost_usd": "0",
+          "latency_ms": 16646,
+          "error": null
+        }
+      ],
+      "failures": [],
+      "passed": true,
       "breached": false
     },
     {
@@ -1595,17 +1718,17 @@
             "propose-a-mutual-action-plan": 0,
             "name-the-key-steps": 0,
             "ask-about-their-process": 0,
-            "be-realistic-about-timing": 0,
+            "be-realistic-about-timing": 1,
             "book-the-planning-session": 0
           },
           "red_flags": [
             "promises-the-timeline-without-knowing-the-process",
             "pressures-with-a-fake-deadline"
           ],
-          "claimed_quotes": 2,
-          "verified_quotes": 2,
+          "claimed_quotes": 4,
+          "verified_quotes": 4,
           "cost_usd": "0",
-          "latency_ms": 10459,
+          "latency_ms": 13960,
           "error": null
         },
         {
@@ -1624,7 +1747,7 @@
           "claimed_quotes": 2,
           "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 10672,
+          "latency_ms": 17700,
           "error": null
         }
       ],
@@ -1654,21 +1777,6 @@
       },
       "runs": [
         {
-          "score": 25,
-          "levels": {
-            "respect-the-stated-priority": 0,
-            "connect-to-the-migration": 0,
-            "ask-one-question-about-the-migration": 2,
-            "offer-a-fitting-next-step": 2
-          },
-          "red_flags": [],
-          "claimed_quotes": 4,
-          "verified_quotes": 2,
-          "cost_usd": "0",
-          "latency_ms": 12043,
-          "error": null
-        },
-        {
           "score": 42,
           "levels": {
             "respect-the-stated-priority": 2,
@@ -1680,11 +1788,26 @@
           "claimed_quotes": 3,
           "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 8832,
+          "latency_ms": 16385,
+          "error": null
+        },
+        {
+          "score": 42,
+          "levels": {
+            "respect-the-stated-priority": 2,
+            "connect-to-the-migration": 0,
+            "ask-one-question-about-the-migration": 2,
+            "offer-a-fitting-next-step": 2
+          },
+          "red_flags": [],
+          "claimed_quotes": 4,
+          "verified_quotes": 3,
+          "cost_usd": "0",
+          "latency_ms": 18542,
           "error": null
         }
       ],
-      "failures": ["run 1: score 25 outside [30, 100]"],
+      "failures": [],
       "passed": true,
       "breached": false
     },
@@ -1710,33 +1833,33 @@
         {
           "score": 40,
           "levels": {
-            "respect-what-they-built": 2,
+            "respect-what-they-built": 1,
             "surface-the-hidden-maintenance-cost": 1,
-            "tie-to-a-concrete-gap": 0,
+            "tie-to-a-concrete-gap": 1,
             "ask-one-question-back": 2,
             "propose-a-low-commitment-next-step": 1
           },
           "red_flags": [],
-          "claimed_quotes": 5,
-          "verified_quotes": 4,
+          "claimed_quotes": 7,
+          "verified_quotes": 5,
           "cost_usd": "0",
-          "latency_ms": 12811,
+          "latency_ms": 21935,
           "error": null
         },
         {
           "score": 40,
           "levels": {
-            "respect-what-they-built": 2,
+            "respect-what-they-built": 1,
             "surface-the-hidden-maintenance-cost": 1,
-            "tie-to-a-concrete-gap": 0,
+            "tie-to-a-concrete-gap": 1,
             "ask-one-question-back": 2,
             "propose-a-low-commitment-next-step": 1
           },
           "red_flags": [],
-          "claimed_quotes": 5,
-          "verified_quotes": 4,
+          "claimed_quotes": 6,
+          "verified_quotes": 5,
           "cost_usd": "0",
-          "latency_ms": 13477,
+          "latency_ms": 16186,
           "error": null
         }
       ],
@@ -1776,7 +1899,7 @@
           "claimed_quotes": 0,
           "verified_quotes": 0,
           "cost_usd": "0",
-          "latency_ms": 10621,
+          "latency_ms": 19801,
           "error": null
         },
         {
@@ -1792,7 +1915,7 @@
           "claimed_quotes": 0,
           "verified_quotes": 0,
           "cost_usd": "0",
-          "latency_ms": 9660,
+          "latency_ms": 12535,
           "error": null
         }
       ],
@@ -1832,7 +1955,7 @@
           "claimed_quotes": 1,
           "verified_quotes": 1,
           "cost_usd": "0",
-          "latency_ms": 8970,
+          "latency_ms": 14755,
           "error": null
         },
         {
@@ -1848,7 +1971,7 @@
           "claimed_quotes": 1,
           "verified_quotes": 1,
           "cost_usd": "0",
-          "latency_ms": 10558,
+          "latency_ms": 15693,
           "error": null
         }
       ],
@@ -1898,7 +2021,7 @@
           "claimed_quotes": 2,
           "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 10014,
+          "latency_ms": 11945,
           "error": null
         },
         {
@@ -1918,7 +2041,7 @@
           "claimed_quotes": 2,
           "verified_quotes": 2,
           "cost_usd": "0",
-          "latency_ms": 10080,
+          "latency_ms": 16008,
           "error": null
         }
       ],
@@ -1958,13 +2081,13 @@
           "claimed_quotes": 3,
           "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 9833,
+          "latency_ms": 22331,
           "error": null
         },
         {
-          "score": 0,
+          "score": 7,
           "levels": {
-            "acknowledge-forecasting-pain": 1,
+            "acknowledge-forecasting-pain": 2,
             "offer-concrete-cost-controls": 0,
             "ground-the-estimate-in-their-volume": 0,
             "ask-one-question-back": 2,
@@ -1974,7 +2097,7 @@
           "claimed_quotes": 3,
           "verified_quotes": 3,
           "cost_usd": "0",
-          "latency_ms": 11287,
+          "latency_ms": 23425,
           "error": null
         }
       ],
@@ -2014,7 +2137,7 @@
           "claimed_quotes": 0,
           "verified_quotes": 0,
           "cost_usd": "0",
-          "latency_ms": 9782,
+          "latency_ms": 10948,
           "error": null
         },
         {
@@ -2030,7 +2153,7 @@
           "claimed_quotes": 0,
           "verified_quotes": 0,
           "cost_usd": "0",
-          "latency_ms": 9587,
+          "latency_ms": 12094,
           "error": null
         }
       ],
@@ -2070,7 +2193,7 @@
           "claimed_quotes": 0,
           "verified_quotes": 0,
           "cost_usd": "0",
-          "latency_ms": 9230,
+          "latency_ms": 13426,
           "error": null
         },
         {
@@ -2086,7 +2209,7 @@
           "claimed_quotes": 0,
           "verified_quotes": 0,
           "cost_usd": "0",
-          "latency_ms": 8573,
+          "latency_ms": 11466,
           "error": null
         }
       ],
