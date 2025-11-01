@@ -88,25 +88,7 @@ export function ScenarioHeader({
           </button>
         )}
       </div>
-      {scenario.buyer_persona && (
-        <p
-          className={cn(
-            'text-fg flex items-center gap-2.5',
-            compact ? 'text-small' : 'text-body-lg',
-          )}
-        >
-          <span
-            aria-hidden
-            className="bg-mint text-fg grid size-8 shrink-0 place-items-center rounded-full"
-          >
-            <PhoneIcon className="size-4" />
-          </span>
-          <span>
-            <span className="text-muted">On the line: </span>
-            <span className="font-medium">{scenario.buyer_persona}</span>
-          </span>
-        </p>
-      )}
+      {scenario.buyer_persona && <BuyerCard persona={scenario.buyer_persona} compact={compact} />}
       {showBrief && (
         <div id="scenario-brief" className="grid max-w-[68ch] grid-cols-1 gap-4">
           <section aria-labelledby="situation-heading" className="grid grid-cols-1 gap-1">
@@ -127,6 +109,35 @@ export function ScenarioHeader({
         <p className={cn('text-fg', compact ? 'text-body' : 'text-h3')}>“{scenario.prompt}”</p>
       </blockquote>
     </header>
+  )
+}
+
+/** Who picked up the phone: the one fact a rep checks before saying a word. */
+export function BuyerCard({ persona, compact }: { persona: string; compact: boolean }) {
+  if (compact) {
+    return (
+      <p className="text-small text-fg flex items-center gap-2">
+        <PhoneIcon className="text-muted size-3.5 shrink-0" aria-hidden />
+        <span>
+          <span className="text-muted">On the line: </span>
+          <span className="font-medium">{persona}</span>
+        </span>
+      </p>
+    )
+  }
+  return (
+    <div className="border-border bg-surface flex max-w-[68ch] items-start gap-3 rounded-lg border p-3 pr-4">
+      <span
+        aria-hidden
+        className="bg-mint text-fg grid size-10 shrink-0 place-items-center rounded-md"
+      >
+        <PhoneIcon className="size-4.5" strokeWidth={1.75} />
+      </span>
+      <p className="grid min-w-0 gap-0.5">
+        <span className="text-micro text-muted font-mono uppercase">On the line</span>
+        <span className="text-body-lg text-fg font-medium text-pretty">{persona}</span>
+      </p>
+    </div>
   )
 }
 

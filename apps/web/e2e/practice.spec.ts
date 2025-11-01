@@ -107,8 +107,8 @@ test('a random round of three moments runs to a summary built from the stored sc
   await expect(page).toHaveURL(/\/practice\/rounds\/[0-9a-f-]+$/, { timeout: 20_000 })
 
   for (const moment of [1, 2, 3]) {
-    await expect(page.getByText(`Random round · Moment ${moment} of 3`)).toBeVisible()
-    await expect(page.getByText(/^On the line:/)).toBeVisible()
+    await expect(page.getByText(`Moment ${moment} of 3`, { exact: true })).toBeVisible()
+    await expect(page.getByText('On the line', { exact: true })).toBeVisible()
     await submitAnswer(page)
     await waitForFeedback(page)
     // One graded answer per moment: no retry inside a round.
@@ -149,5 +149,5 @@ test('a round left halfway is resumed from history', async ({ page }) => {
   await expect(rounds).toContainText('Round in progress · Moment 2 of 3')
   await rounds.getByRole('link', { name: 'Resume' }).click()
   await expect(page).toHaveURL(roundUrl)
-  await expect(page.getByText('Random round · Moment 2 of 3')).toBeVisible()
+  await expect(page.getByText('Moment 2 of 3', { exact: true })).toBeVisible()
 })

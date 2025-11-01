@@ -11,7 +11,7 @@ test('a visitor onboards as a guest and lands on a first scenario about their pr
   const brief = page.locator('header').filter({ hasText: 'They just said' })
   await expect(brief).toContainText(PRODUCT.name)
   await expect(brief).not.toContainText('{product')
-  await expect(page.getByText(/^On the line:/)).toBeVisible()
+  await expect(page.getByText('On the line', { exact: true })).toBeVisible()
 })
 
 test('onboarding works with the keyboard alone', async ({ page }) => {

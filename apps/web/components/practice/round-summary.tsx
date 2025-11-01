@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { LevelSummary } from '@/components/history/level-summary'
-import { ScoreBadge } from '@/components/score-badge'
+import { LevelPill, ScoreBadge } from '@/components/score-badge'
+import { levelForScore } from '@/lib/levels'
 import type { NextPick } from '@/lib/data/recommend'
 import type { Round } from '@/lib/data/rounds'
 import { summarizeRound } from '@/lib/rounds'
@@ -27,22 +28,24 @@ export function RoundSummary({
         </p>
       </header>
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="bg-sunken grid gap-1 rounded-lg p-5">
+        <div className="bg-sunken grid content-start gap-2 rounded-lg p-5">
           <dt className="text-micro text-muted font-mono uppercase">Average</dt>
-          <dd>{summary.average === null ? '—' : <ScoreBadge score={summary.average} />}</dd>
-        </div>
-        <div className="bg-sunken grid gap-1 rounded-lg p-5">
-          <dt className="text-micro text-muted font-mono uppercase">Strongest skill</dt>
-          <dd className="text-body text-fg">
-            {summary.strongest ? `${summary.strongest.skill}, ${summary.strongest.score}` : '—'}
+          <dd className="flex items-baseline gap-3">
+            {summary.average === null ? (
+              <span className="text-h1 font-display text-muted">—</span>
+            ) : (
+              <>
+                <span className="text-h1 font-display text-fg tabular-nums">
+                  {summary.average}
+                  <span className="text-small text-muted font-mono">/100</span>
+                </span>
+                <LevelPill level={levelForScore(summary.average)} />
+              </>
+            )}
           </dd>
         </div>
-        <div className="bg-sunken grid gap-1 rounded-lg p-5">
-          <dt className="text-micro text-muted font-mono uppercase">Weakest skill</dt>
-          <dd className="text-body text-fg">
-            {summary.weakest ? `${summary.weakest.skill}, ${summary.weakest.score}` : '—'}
-          </dd>
-        </div>
+        <SkillStat label="Strongest skill" stat={summary.strongest} />
+        <SkillStat label="Weakest skill" stat={summary.weakest} />
       </dl>
       <section aria-labelledby="moments-heading" className="grid gap-2">
         <h2 id="moments-heading" className="text-h3 text-fg">
@@ -84,6 +87,30 @@ export function RoundSummary({
         </p>
       </section>
       {next && <UpNext pick={next} heading="Practise next" />}
+    </div>
+  )
+}
+
+function SkillStat({
+  label,
+  stat,
+}: {
+  label: string
+  stat: { skill: string; score: number } | null
+}) {
+  return (
+    <div className="bg-sunken grid content-start gap-2 rounded-lg p-5">
+      <dt className="text-micro text-muted font-mono uppercase">{label}</dt>
+      <dd className="grid gap-2">
+        {stat ? (
+          <>
+            <span className="text-body-lg text-fg font-medium">{stat.skill}</span>
+            <ScoreBadge score={stat.score} />
+          </>
+        ) : (
+          <span className="text-small text-muted">Needs answers on two different skills.</span>
+        )}
+      </dd>
     </div>
   )
 }

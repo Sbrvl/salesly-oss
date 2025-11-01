@@ -7,6 +7,10 @@ import { wordsNeeded } from '@/lib/schemas'
 
 const count = new Intl.NumberFormat('en')
 
+// Stable, so React calls it once on mount: a phone still opens on the buyer and the brief.
+const focusWithoutScrolling = (field: HTMLTextAreaElement | null) =>
+  field?.focus({ preventScroll: true })
+
 /** The text answer: Cmd/Ctrl+Enter submits; the count turns to a warning near the limit. */
 export function AnswerComposer({
   value,
@@ -38,7 +42,7 @@ export function AnswerComposer({
       </label>
       <Textarea
         id="answer"
-        autoFocus
+        ref={focusWithoutScrolling}
         value={value}
         maxLength={maxChars}
         placeholder="Answer as you would out loud. Be specific; quotes from your answer back every level."

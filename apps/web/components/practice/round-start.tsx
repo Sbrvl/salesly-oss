@@ -28,7 +28,7 @@ export function RoundStart() {
           </p>
         </div>
       </div>
-      <form action={action} className="flex flex-wrap items-center gap-2" aria-busy={pending}>
+      <form action={action} className="grid grid-cols-3 gap-2" aria-busy={pending}>
         {ROUND_SIZES.map((size) => (
           <Button
             key={size}

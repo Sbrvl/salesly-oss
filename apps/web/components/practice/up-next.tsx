@@ -28,7 +28,17 @@ export function UpNext({
             {heading}
           </h2>
           <p className="text-body text-fg font-medium">{scenario.title}</p>
-          <p className="text-small text-muted">Why this one: {reason}</p>
+          <p className="text-small text-muted flex flex-wrap items-center gap-1.5">
+            <span>Why this one:</span>
+            {reason.split(' · ').map((part) => (
+              <span
+                key={part}
+                className="bg-surface border-border text-fg text-micro rounded-full border px-2 py-0.5"
+              >
+                {part}
+              </span>
+            ))}
+          </p>
         </div>
       </div>
       <Button asChild>
