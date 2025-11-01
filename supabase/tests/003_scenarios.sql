@@ -5,9 +5,9 @@ select tests.create_user('alice');
 select tests.authenticate_as('alice');
 
 select results_eq(
-  'select kind::text, count(*)::integer from public.scenarios group by kind order by kind::text',
+  'select kind::text, count(*)::integer from public.scenarios where archived_at is not null group by kind order by kind::text',
   $$ values ('interview', 24), ('sales', 59) $$,
-  'signed-in users read every seeded scenario'
+  'signed-in users read the archived pre-pivot scenarios'
 );
 
 select throws_ok(

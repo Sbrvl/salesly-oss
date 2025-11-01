@@ -82,6 +82,21 @@ begin
 end;
 $$;
 
+-- Fills the profile fields practice requires (D21).
+create or replace function tests.complete_profile(
+  name text,
+  area text default 'ai',
+  role text default 'Account executive'
+)
+returns void
+language sql
+as $$
+  update public.profiles
+  set product_area = area, role_title = role, product_name = 'Northwind Vector DB',
+      product_summary = 'A vector database for retrieval-augmented search'
+  where id = tests.uid(name);
+$$;
+
 select plan(1);
 select has_function('tests', 'create_attempt', 'test helpers are installed');
 select * from finish();

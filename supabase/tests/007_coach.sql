@@ -3,7 +3,8 @@ select plan(29);
 
 select tests.create_user('alice');
 select tests.create_user('bob');
-update public.profiles set role_title = 'Account executive', context = 'Sells payroll software' where id = tests.uid('alice');
+select tests.complete_profile('alice');
+update public.profiles set context = 'Sells payroll software' where id = tests.uid('alice');
 select set_config('tests.alice_attempt', tests.create_attempt(tests.uid('alice'), 40::smallint)::text, true);
 select set_config('tests.bob_attempt', tests.create_attempt(tests.uid('bob'), 50::smallint)::text, true);
 insert into public.evaluation_feedback (attempt_id, user_id, agrees)
@@ -12,7 +13,7 @@ values (current_setting('tests.alice_attempt')::uuid, tests.uid('alice'), false)
 -- Without app.user_id the coach sees scenarios but no user data.
 select tests.authenticate_as_coach();
 
-select is((select count(*)::integer from public.scenarios), 83, 'the coach reads scenarios without a user');
+select ok((select count(*)::integer from public.scenarios) > 83, 'the coach reads scenarios without a user');
 select is_empty('select id from public.attempts', 'without a user the coach sees no attempts');
 select is_empty('select attempt_id from public.evaluations', 'without a user the coach sees no evaluations');
 select is_empty('select id from public.profiles', 'without a user the coach sees no profiles');
@@ -39,8 +40,8 @@ select results_eq(
 );
 
 select results_eq(
-  'select focus::text, role_title, context from public.profiles',
-  $$ values ('sales', 'Account executive', 'Sells payroll software') $$,
+  'select product_area, role_title, product_name, product_summary, context from public.profiles',
+  $$ values ('ai', 'Account executive', 'Northwind Vector DB', 'A vector database for retrieval-augmented search', 'Sells payroll software') $$,
   'the coach reads the current user''s profile fields that ground feedback'
 );
 
