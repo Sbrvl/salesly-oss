@@ -1,0 +1,306 @@
+# Decisions
+
+Important decisions were put to a panel of independent reviewers, each with a different perspective: a staff engineer, a product designer, a security reviewer, a recruiter reading the repository, and a skeptical end user. They answered independently, without seeing each other's answers, and the strongest answer was chosen. Research behind the decisions is in [research.md](research.md); the plan that follows from them is in [plan.md](plan.md).
+
+Each entry records the context, the options, the panel views that weighed in, the decision and its consequences.
+
+## D1. Supabase Auth replaces Auth0, with an anonymous first rep
+
+**Context.** The prototype used Auth0 for identity and Supabase for data, with every route on the service-role key and no Row Level Security. Users had to sign up before seeing any feedback.
+
+**Options considered.**
+
+- Keep Auth0 and map its users into Supabase
+- Supabase Auth with email only
+- Supabase Auth with anonymous sign-in, upgraded to email later
+
+**Panel views.**
+
+- Staff engineer: agree; `auth.uid()` in RLS is the simplification, cloners configure one provider, and Auth0 users are not migrated.
+- Security reviewer: agree; check auth in every handler with `getClaims()`, never only in the proxy, and only the URL and publishable key are public.
+- Product designer: the payoff must arrive before any account wall; sign-up comes after the first score.
+- Skeptical user: having to sign up just to try one rep would make me leave.
+
+**Decision.** Supabase Auth replaces Auth0. A visitor gets an anonymous session so the first rep happens before an account wall (the Duolingo pattern), and is asked to save their progress with an email afterwards.
+
+**Consequences.** One identity provider, and RLS policies can rely on `auth.uid()`. Anonymous users count against the same daily attempt limit, and anonymous accounts that never upgrade need periodic cleanup.
+
+## D2. Next.js web app plus a Python coach service
+
+**Context.** The prototype inlined LLM calls, prompts and JSON parsing in 800-line route handlers.
+
+**Options considered.**
+
+- All TypeScript, with LangGraph.js in Next.js route handlers
+- Next.js web plus a Python coach service
+
+**Panel views.**
+
+- Staff engineer: agree with a hard boundary; every model call goes through the coach, otherwise there are two prompt stacks. Generate TS types from the OpenAPI schema.
+- Security reviewer: the coach verifies the forwarded user token and confirms ownership before every write.
+- Recruiter: a coach that can be called from anywhere shows clean boundaries.
+
+**Decision.** Next.js renders the UI, handles auth and reads through RLS; it never calls an LLM. The Python coach is the only writer of attempts and evaluations. All-TypeScript was rejected because the coach gives one place for prompts, the eval harness and the trust boundary, and Python has the stronger ecosystem for evals and embeddings.
+
+**Consequences.** Two runtimes to build, test and deploy. The contract between them is typed from the coach's OpenAPI schema, and streaming is proxied through a Next.js route handler.
+
+## D3. LangGraph for the evaluation pipeline
+
+**Context.** The pipeline grades, verifies quotes, scores, then writes follow-ups and a coach summary, and the UI streams intermediate stages.
+
+**Options considered.**
+
+- Plain asyncio functions
+- LangGraph
+
+**Panel views.**
+
+- Recruiter: LangGraph on a linear pipeline is name-dropping; use it only for a real branch or loop, otherwise write down why not.
+- Staff engineer: use it only if the graph actually branches, such as a retry when quote verification fails; otherwise asyncio is the more senior choice.
+
+**Decision.** Use LangGraph, because the pipeline has a conditional re-grade loop (criteria with unsupported evidence), a parallel branch (follow-ups and the coach summary), and needs streaming of intermediate state. The graph is kept honest: no node exists only to make the graph look bigger.
+
+**Consequences.** Streaming and fake-model testing come from LangGraph. If the loop or the branch is ever removed, the decision should be revisited in favour of plain asyncio.
+
+## D4. Evidence-checked, deterministic scoring
+
+**Context.** The prototype let the model produce the final score, so scores were neither reproducible nor explainable, and a failure returned a fake 75. Unexplained scores are the top complaint about competitors (see [research.md](research.md)).
+
+**Options considered.**
+
+- The model returns a 0-100 score
+- The model grades criteria and code computes the score
+
+**Panel views.**
+
+- Staff engineer: the strongest decision; quote matching must normalise case, whitespace and punctuation with a small fuzzy threshold, or honest answers get capped.
+- Security reviewer: reject quotes that are not in the answer, compute and clamp the total in code, and ignore any model-supplied total; this limits prompt injection.
+- Recruiter: scores computed in code with the model only extracting evidence is what shows you know LLMs make things up.
+- Skeptical user: a 0-100 score feels fake; lead with per-skill levels and quotes from my answer.
+- Product designer: show the score last, after the criteria, so people read reasons before the number.
+
+**Decision.** The model grades each criterion on a 0-3 level (Missing, Developing, Solid, Strong) and must quote the answer. Code verifies each quote (normalised, small fuzzy tolerance), re-grades unsupported criteria once, then computes the 0-100 score deterministically with red-flag penalties. The UI leads with per-criterion levels and evidence; the number comes second. Prompt and rubric versions are stored on every evaluation.
+
+**Consequences.** Scores are reproducible from stored levels and explainable by quote. A criterion that stays unsupported drops to Missing and is marked unsupported, which can feel harsh when a transcript differs slightly from the model's quote.
+
+## D5. Embeddings have a job
+
+**Context.** The first draft used pgvector for "similar scenarios", which no feature needed.
+
+**Options considered.**
+
+- No embeddings
+- Similar-scenario search
+- Progress memory plus a reference-answer anchor
+
+**Panel views.**
+
+- Staff engineer: as written it is name-dropping; keep embeddings only with a real job, such as retrieving the nearest reference answer as an anchor. An exact scan is enough at this size; bake the model into the image.
+- Recruiter: "similar scenarios" is decoration; retrieve the user's own past mistakes and show that it changes the output.
+
+**Decision.** Embeddings retrieve the user's own past attempts on similar scenarios (progress memory for the coach summary) and the closest reference answer as an anchor for the grader. They use local fastembed `BAAI/bge-small-en-v1.5` (384 dimensions), so no extra key. An exact scan is fine at this size; an HNSW index is there for growth.
+
+**Consequences.** No embedding API key or cost. The coach image is larger because the model is baked in.
+
+## D6. Voice: record, transcribe, correct, then evaluate
+
+**Context.** Speech recognition errors and slow replies are the top complaints about voice competitors; a missing text fallback was criticised in Interview Warmup.
+
+**Options considered.**
+
+- Realtime voice roleplay
+- Record, transcribe and submit
+- Record, transcribe, let the user correct the transcript, then evaluate
+
+**Panel views.**
+
+- Staff engineer: state clearly that it is record-then-submit; cap upload size and duration; fall back to segment timestamps if word timestamps are missing.
+- Security reviewer: cap audio at 10 MB and 120 s in both services, check magic bytes, and never keep the audio.
+- Skeptical user: filler and pace numbers are trustworthy because they are objective; mobile-friendly voice matters.
+- Recruiter: filler-word and pace analysis is fine as a small feature, not a headline.
+
+**Decision.** Record, transcribe with Groq `whisper-large-v3-turbo` (any OpenAI-compatible endpoint works) with word timestamps, let the user correct the transcript, then evaluate. Delivery metrics (pace, fillers, pauses) are computed in code and shown next to the score, never inside it. Not realtime.
+
+**Consequences.** Transcription errors are never scored. No realtime roleplay; see D12.
+
+## D7. Remove the leaderboard
+
+**Context.** The prototype's public leaderboard exposed users' emails and LinkedIn URLs.
+
+**Options considered.**
+
+- Keep it, anonymised
+- Make it opt-in
+- Remove it
+
+**Panel views.**
+
+- Product designer: a public ranking of interview answers puts people off; compare with your own last attempt and use a weekly goal instead of a daily streak.
+- Security reviewer: agree; if it ever returns, read from a view with an opt-in handle and score only.
+- Staff engineer: agree, and purge the PII it held.
+- Skeptical user: I would ignore or resent a daily streak.
+
+**Decision.** The leaderboard is removed. Motivation comes from personal progress and a weekly goal instead of streaks.
+
+**Consequences.** Less social pull, and much less reason to game the grader.
+
+## D8. Evals: fake model on every PR, live model on main
+
+**Context.** Scoring credibility needs a calibration suite, but live model calls cost money and fork PRs have no secrets.
+
+**Options considered.**
+
+- Live evals on every PR
+- Deterministic tests on every PR, live calibration on main, nightly and on demand
+
+**Panel views.**
+
+- Staff engineer: change the trigger; run live evals on push to main, nightly and on manual dispatch, and publish the result. Fake-model tests stay on every PR.
+- Recruiter: make the eval report the thing you show off, with case, expected range, actual score, quote verification, cost and latency.
+
+**Decision.** Deterministic tests with a fake model run on every PR. The live-model calibration suite runs on main, nightly and on demand, and publishes a report.
+
+**Consequences.** A PR can regress live scoring without CI noticing until it reaches main.
+
+## D9. Trust model and abuse limits
+
+**Context.** A public demo lets anyone spend the model budget, and the answer text is attacker-controlled input to the grader.
+
+**Options considered.**
+
+- Service-role key everywhere
+- Dedicated database role with minimal grants, JWKS verification, rate limits
+
+**Panel views.**
+
+- Security reviewer: a `NOBYPASSRLS` coach role with its own policies; pin algorithms and check `aud`, `iss`, `exp`; per-user limits; answer length cap; nonce-delimited untrusted answer; a pgTAP test per policy.
+- Staff engineer: verify against JWKS, not a shared secret; add a per-user daily evaluation cap counted in Postgres, which the first plan lacked.
+
+**Decision.** A dedicated `salesly_coach` Postgres role with minimal grants and RLS policies. The Supabase JWT is verified against JWKS with pinned algorithms, audience and issuer. A per-user daily attempt limit is checked before any model call. Answers have length caps and are treated as untrusted data in prompts. No fake scores on failure: a failed evaluation says so.
+
+**Consequences.** Every score in the database is one the grader produced. Users can hit the daily limit.
+
+## D10. Scope: two rubric packs, authored scenarios
+
+**Context.** The prototype had 365 sales scenarios, many of them industry variants of the same objection, and no interview content.
+
+**Options considered.**
+
+- Hundreds of generated interview questions
+- Authored scenarios with one shared rubric schema
+
+**Panel views.**
+
+- Staff engineer: one rubric model with a `kind` discriminator; about 30 good interview questions is plenty; record where the sales data came from.
+- Product designer: one schema, two default rubric packs; never show one kind's language to the other.
+- Recruiter: cut to one polished flow per kind; breadth reads as hackathon.
+
+**Decision.** Sales objections and interview questions share one rubric schema with two rubric packs. About 24 authored interview scenarios rather than hundreds of generated ones, and 59 sales templates from the prototype data with industry variants collapsed.
+
+**Consequences.** Less content, each piece reviewed.
+
+## D11. Core loop: retry with the follow-up and compare
+
+**Context.** Competitors say what is wrong but rarely prove it was fixed.
+
+**Options considered.**
+
+- Single answers only
+- Retry with a follow-up question and compare
+
+**Panel views.**
+
+- Product designer: highest value for low effort; a retry button on each follow-up and per-criterion deltas against the previous attempt.
+- Skeptical user: retry with the follow-up is the closest thing to roleplay; side-by-side is proof I am improving.
+
+**Decision.** Each follow-up question can be answered as a retry, compared with the previous attempt. The "I disagree with this score" feedback is kept as calibration data.
+
+**Consequences.** Attempts form a retry chain (parent attempt).
+
+## D12. Deferred to the roadmap
+
+**Context.** Several ideas were valuable but would widen scope.
+
+**Options considered.**
+
+- Build now
+- Defer
+
+**Panel views.**
+
+- Skeptical user: multi-turn roleplay and scenarios from my product page or job description are what I would pay for.
+- Product designer: skip multi-turn roleplay and team dashboards for now; prep packs from a job description come after the core loop.
+- Recruiter: an MCP server is genuine only if it is about 150 lines and reuses the coach; do it last.
+
+**Decision.** Deferred: multi-turn roleplay, scenarios generated from a job description or product page, team and manager views, an MCP server (only if small and reusing the coach), and daily streaks (replaced by a weekly goal).
+
+**Consequences.** The roadmap states these openly so users know what is missing.
+
+## D13. Model choice is configuration
+
+**Context.** Users self-host with their own keys, and costs must be visible.
+
+**Options considered.**
+
+- Hard-coded provider
+- OpenRouter by default, any OpenAI-compatible endpoint
+
+**Panel views.**
+
+- Staff engineer: record the cost OpenRouter reports rather than a hand-kept price table.
+- Security reviewer: allowlist model ids on the server; the client never chooses the model.
+- Skeptical user: no picking a model before my first rep.
+
+**Decision.** Grader `openai/gpt-6.1-terra` and coach `anthropic/claude-haiku-5.5` through OpenRouter by default; any OpenAI-compatible endpoint works. Cost per evaluation is recorded from OpenRouter's usage cost, with a price-table fallback, and an estimate per attempt is shown in settings.
+
+**Consequences.** Scores depend on the grader model, which is stored on each evaluation.
+
+## D14. Lint ratchet for the prototype
+
+**Context.** The prototype code fails strict lint rules, and it is being replaced piece by piece.
+
+**Options considered.**
+
+- Fix everything first
+- Exclude the prototype from lint
+- Ratchet
+
+**Decision.** Lint and formatting run with a ratchet during the rewrite: prototype files are listed in the ESLint and Prettier ignore lists, every other file must pass with zero warnings, and each file leaves the list when it is rewritten.
+
+**Consequences.** New code is held to the full standard from the first PR; the ignore lists shrink to nothing as the prototype is replaced.
+
+## D15. Clean history in a new repository
+
+**Context.** The old repository's history contains leaked keys.
+
+**Options considered.**
+
+- Rewrite history and force-push the old repository
+- Start a new repository with clean history
+
+**Panel views.**
+
+- Staff engineer: you need a fresh history or a filter-repo pass before going public.
+- Recruiter: gitleaks in CI does not fix keys that are already in history.
+- Security reviewer: a revoked key stays in the old repository's history until that repository is deleted or made private.
+
+**Decision.** Start a new repository with clean history instead of force-pushing the old one, because GitHub keeps hidden pull-request refs of the old history that a force-push cannot remove.
+
+**Consequences.** The old repository stays private. Leaked keys must still be revoked.
+
+## D16. Deployment
+
+**Context.** Two services, a database and auth need hosting with a cheap idle cost.
+
+**Options considered.**
+
+- Render for the coach
+- Fly.io for the coach
+
+**Panel views.**
+
+- Staff engineer: pick Fly.io; it scales to zero and a baked-in model keeps cold starts acceptable; Render's free tier is slower to wake. Check function duration and SSE buffering on Vercel.
+
+**Decision.** Vercel for the web app, Fly.io for the coach container (embedding model baked in), Supabase cloud for Postgres and Auth.
+
+**Consequences.** Three providers to configure; local development stays `supabase start` plus `docker compose up`.
