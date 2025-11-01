@@ -854,8 +854,8 @@
     "topic": "Current stack",
     "skill": "Qualifying the pain",
     "difficulty": 2,
-    "situation": "You're on a call about {product} ({product_summary}) with the VP of Engineering at a 300-person fintech, booked right after a renewal shock with their observability vendor. They are describing how their tooling is set up today.",
-    "prompt": "We've got the big observability vendor for APM, open-source stuff for metrics that one guy maintains, and logs go to a separate tool because the bill got insane. It sort of works.",
+    "situation": "You're on a call about {product} ({product_summary}) with the VP of Engineering at a 300-person fintech, booked right after a renewal shock with one of their tooling vendors. They are describing how the tooling in this part of their stack is set up today.",
+    "prompt": "We've got one big vendor that does most of it, some open-source stuff that one guy maintains, and a separate tool we bolted on because the bill got insane. It sort of works.",
     "criteria": [
       {
         "label": "Play back the three-tool setup",
@@ -864,7 +864,7 @@
       },
       {
         "label": "Probe the single point of failure",
-        "description": "Asks about the one engineer maintaining the open-source metrics stack and what happens when they are out.",
+        "description": "Asks about the one engineer maintaining the open-source part and what happens when they are out.",
         "weight": 2
       },
       {
@@ -874,7 +874,7 @@
       },
       {
         "label": "Ask about incident impact",
-        "description": "Asks how the split tools affect incident response, such as time spent jumping between tools during an outage.",
+        "description": "Asks how the split tools affect incident response or day-to-day work, such as time spent jumping between tools when something breaks.",
         "weight": 2
       },
       {
@@ -885,14 +885,14 @@
     ],
     "red_flags": [
       "Promises it will be cheaper without numbers",
-      "Badmouths the observability incumbent",
+      "Badmouths the incumbent vendor",
       "Pitches a full migration immediately"
     ],
-    "reference_answer": "Okay, so APM in the big vendor, self-hosted metrics that one engineer keeps alive, and logs split off because of cost. Before I tell you anything about {product}, there are a couple of things that jump out. First, the bill. Roughly what were you paying when it got insane, and when's the next renewal? Second, that one engineer on metrics. What happens when they're on vacation and something breaks at 2am? And during a real incident, how much time does the team lose jumping between three tools to line up a trace with the logs? That last one is usually where the real cost hides."
+    "reference_answer": "Okay, so one big vendor doing most of it, open-source pieces that one engineer keeps alive, and a separate tool because of cost. Before I tell you anything about {product}, there are a couple of things that jump out. First, the bill. Roughly what were you paying when it got insane, and when's the next renewal? Second, that one engineer. What happens when they're on vacation and something breaks at 2am? And when something does break, how much time does the team lose jumping between three tools to work out what happened? That last one is usually where the real cost hides."
   },
   {
     "slug": "discovery-devtools-everything-is-fine-hostile",
-    "title": "Our CI is fine, why call me",
+    "title": "Our setup is fine, why call me",
     "call_stage": "discovery",
     "product_area": "devtools",
     "buyer_persona": "Head of Platform at a 1,500-person gaming studio",
@@ -900,7 +900,7 @@
     "skill": "Qualifying the pain",
     "difficulty": 3,
     "situation": "You got a 15-minute slot to talk about {product} ({product_summary}) through a referral from the engineering director at a 1,500-person gaming studio. The Head of Platform is clearly annoyed to be on the call.",
-    "prompt": "Look, I'm only here because my director forwarded your email about {product}. Our setup is fine. CI is green, builds pass, we ship. I don't need another tool and I've got ten minutes.",
+    "prompt": "Look, I'm only here because my director forwarded your email about {product}. Our setup is fine. Tests are green, we ship every week. I don't need another tool and I've got ten minutes.",
     "criteria": [
       {
         "label": "Respect the time limit",
@@ -937,24 +937,24 @@
   },
   {
     "slug": "discovery-cloud-gpu-timeline",
-    "title": "We need GPUs by when exactly",
+    "title": "We need capacity by when exactly",
     "call_stage": "discovery",
     "product_area": "cloud",
     "buyer_persona": "CTO at an 80-person AI video startup",
     "topic": "Timeline",
     "skill": "Mapping the decision process",
     "difficulty": 2,
-    "situation": "The CTO of an 80-person AI video startup called back after an inbound inquiry about {product} ({product_summary}). Their hyperscaler keeps saying there's no GPU capacity, a new training run is waiting, and they want to know how fast you can help, but the details are fuzzy.",
-    "prompt": "We need more GPUs, like, soon. We're training a new model and the hyperscaler keeps telling us there's no capacity. So when could {product} actually get us something?",
+    "situation": "The CTO of an 80-person AI video startup called back after an inbound inquiry about {product} ({product_summary}). Their hyperscaler keeps refusing a quota increase, a launch is waiting on it, and they want to know how fast you can help, but the details are fuzzy.",
+    "prompt": "We need more capacity, like, soon. A launch is waiting and the hyperscaler keeps saying no to our quota increase. So when could {product} actually help us?",
     "criteria": [
       {
         "label": "Pin down the real deadline",
-        "description": "Asks what 'soon' means in dates and what is driving it, such as a launch, a funding milestone or a training run start.",
+        "description": "Asks what 'soon' means in dates and what is driving it, such as a launch, a funding milestone or a customer commitment.",
         "weight": 3
       },
       {
         "label": "Size the requirement",
-        "description": "Asks one specific question about scale, such as how many GPUs of which type for how many weeks.",
+        "description": "Asks one specific question about scale, such as how much capacity of what kind, for how long.",
         "weight": 2
       },
       {
@@ -978,7 +978,7 @@
       "Badmouths the hyperscaler",
       "Skips sizing the requirement"
     ],
-    "reference_answer": "Got it, and capacity is the whole game right now, so let's be specific. When you say soon, is there an actual date, like a training run you want to kick off or a launch tied to your raise? And roughly what are you looking for, how many GPUs, which generation, and for how many weeks? I don't want to promise you a date for {product} on this call, because I'd rather be right than fast. If you give me those numbers, I'll get our solutions team to confirm what we can actually do and by when, by tomorrow. Who besides you would sign off on a commitment like this?"
+    "reference_answer": "Got it, and when a launch is waiting, specifics matter, so let's be specific. When you say soon, is there an actual date, like the launch itself or something tied to your raise? And roughly what are you short of, how much, of what kind, and for how long? I don't want to promise you a date for {product} on this call, because I'd rather be right than fast. If you give me those numbers, I'll get our solutions team to confirm what we can actually do and by when, by tomorrow. Who besides you would sign off on a commitment like this?"
   },
   {
     "slug": "discovery-cloud-who-else-involved",
@@ -1067,7 +1067,7 @@
   },
   {
     "slug": "technical-ai-hallucination-rate",
-    "title": "What's your hallucination rate?",
+    "title": "Accurate on what?",
     "call_stage": "technical",
     "product_area": "ai",
     "buyer_persona": "ML lead at a 1,000-person health insurer",
@@ -1075,7 +1075,7 @@
     "skill": "Answering technical questions",
     "difficulty": 3,
     "situation": "You're on the third call of a six-figure deal for {product} ({product_summary}) with a 1,000-person health insurer. Their ML lead joins to grill the evaluation story and wants to know how it would hold up on their own messy data.",
-    "prompt": "Your deck says {product} is ninety-something percent accurate. Accurate on what? What's your hallucination rate, how do you measure it, and would it hold on our data? Our plan documents and member records are a nightmare.",
+    "prompt": "The last AI vendor we tried made things up in front of members. Your deck says {product} is ninety-something percent accurate. Accurate on what, how do you measure it, and would it hold on our data? Our plan documents and member records are a nightmare.",
     "criteria": [
       {
         "label": "Admit the deck number has limits",
@@ -1089,7 +1089,7 @@
       },
       {
         "label": "Avoid inventing numbers",
-        "description": "Does not quote a hallucination rate it cannot back up and says the exact method is something the sales engineer will walk through.",
+        "description": "Does not quote an error rate it cannot back up and says the exact method is something the sales engineer will walk through.",
         "weight": 3
       },
       {
@@ -1104,11 +1104,11 @@
       }
     ],
     "red_flags": [
-      "Claims it never hallucinates or makes mistakes",
+      "Claims it never makes mistakes",
       "Defends the deck number as universal",
-      "Invents a precise hallucination rate"
+      "Invents a precise error rate"
     ],
-    "reference_answer": "Good, I'd rather you push on that. Honestly, a headline number like that comes from a test set we chose, and it won't necessarily hold on your data. Evaluations like this generally work by running a labelled test set and having graders check every output against the source, where anything unsupported counts as a hallucination. I'm not going to throw a rate at you from memory, because the method matters more than the number. What I'd suggest is your team writes a set of real test cases from your own data, we run {product} on them, and you grade the results. Our sales engineer can set that up. What error rate would be a deal-breaker for you?"
+    "reference_answer": "Good, and after that last vendor I'd push on it too. Honestly, a headline number like that comes from a test set we chose, and it won't necessarily hold on your data. Evaluations like this generally work by running a labelled test set and having graders check every output against the source, where anything unsupported counts as an error. I'm not going to throw a rate at you from memory, because the method matters more than the number. What I'd suggest is your team writes a set of real test cases from your own data, we run {product} on them, and you grade the results. Our sales engineer can set that up. What error rate would be a deal-breaker for you?"
   },
   {
     "slug": "technical-security-multi-tenant-logs",
@@ -1295,7 +1295,7 @@
     "skill": "Answering technical questions",
     "difficulty": 3,
     "situation": "You're on a second call about {product} ({product_summary}) with the Head of ML infrastructure at a 400-person robotics company, and the deal could be a seven-figure multi-year commitment. They've been burned by hidden cloud costs before and are grilling you.",
-    "prompt": "Two things. We're scaling training fast, about a thousand top-end GPUs' worth. Can {product} actually guarantee the capacity we'd need at that scale, in writing, and not just 'subject to availability'? And what's egress cost, because we're moving petabytes of sensor data in and out.",
+    "prompt": "Two things, because we've been burned before. We're growing fast. Can {product} actually guarantee the capacity we'd need next year, in writing, and not just 'subject to availability'? And what's egress cost, because we're moving petabytes of sensor data in and out.",
     "criteria": [
       {
         "label": "Be honest about capacity guarantees",
@@ -1510,12 +1510,12 @@
     "title": "We already use a big incumbent",
     "call_stage": "objection",
     "product_area": "saas",
-    "buyer_persona": "HR Director at a 600-person logistics company",
+    "buyer_persona": "Operations Director at a 600-person logistics company",
     "topic": "Incumbent suite",
     "skill": "Handling objections",
     "difficulty": 2,
-    "situation": "You cold-called the HR Director at a 600-person logistics company about {product} ({product_summary}) and got about a minute of interest before this.",
-    "prompt": "We're on one of the big HR suites already, and it does most of what we need. I'm not adding {product} on top, we're trying to consolidate.",
+    "situation": "You cold-called the Operations Director at a 600-person logistics company about {product} ({product_summary}) and got about a minute of interest before this.",
+    "prompt": "We're on one of the big all-in-one suites already, and it does most of what we need. I'm not adding {product} on top, we're trying to consolidate.",
     "criteria": [
       {
         "label": "Acknowledge the consolidation goal",
@@ -1545,10 +1545,10 @@
     ],
     "red_flags": [
       "Badmouths the incumbent suite",
-      "Pushes to replace the HR suite",
+      "Pushes to replace the suite",
       "Ignores the consolidation concern"
     ],
-    "reference_answer": "Totally fair, and I'd push for consolidation too. I'm not asking you to replace the suite, it stays your system of record. Here's my one question though. Big suites are broad by design, so is there any part of the work {product} covers where your team still works around the suite, with spreadsheets or a side tool? HR leaders I talk to often say the suite has a module for everything, but people quietly avoid some of them. If yours is covered, I'll leave you alone. If not, I can share an example of a company that kept their suite and added us. Worth a fifteen-minute look Thursday?"
+    "reference_answer": "Totally fair, and I'd push for consolidation too. I'm not asking you to replace the suite, it stays your system of record. Here's my one question though. Big suites are broad by design, so is there any part of the work {product} covers where your team still works around the suite, with spreadsheets or a side tool? Ops leaders I talk to often say the suite has a module for everything, but people quietly avoid some of them. If yours is covered, I'll leave you alone. If not, I can share an example of a company that kept their suite and added us. Worth a fifteen-minute look Thursday?"
   },
   {
     "slug": "objection-security-send-me-an-email",
@@ -1640,7 +1640,7 @@
     "skill": "Handling objections",
     "difficulty": 2,
     "situation": "You sell {product} ({product_summary}) to the Director of Legal Operations at a 400-person industrial manufacturer whose legal team handles thousands of supplier contracts a year. On a second call, the buyer raises a concern their general counsel shared.",
-    "prompt": "My GC's worried. She read that these AI models just make things up. If {product} tells us something about a contract that isn't true and we act on it, that's on us. How do you deal with that?",
+    "prompt": "My GC's worried. She read that AI just makes things up. If anything built on {product} tells us something about a contract that isn't true and we act on it, that's on us. How do you deal with that?",
     "criteria": [
       {
         "label": "Take the GC's concern seriously",
@@ -1685,7 +1685,7 @@
     "skill": "Handling objections",
     "difficulty": 3,
     "situation": "You sell {product} ({product_summary}) to a 350-person digital health company whose data includes patient records. The CTO, their security lead and a product manager are on the call; the CTO interrupts your overview.",
-    "prompt": "Stop there. We cannot send patient data to a third party's model, and that includes {product}. Full stop. Our security lead will kill this the second PHI leaves our environment. So unless you've got an answer, we're done.",
+    "prompt": "Stop there. We cannot send patient data to a third party, and that includes {product}. Full stop. Our security lead will kill this the second PHI leaves our environment. So unless you've got an answer, we're done.",
     "criteria": [
       {
         "label": "Acknowledge the hard line",
@@ -1978,7 +1978,7 @@
   },
   {
     "slug": "objection-ai-fine-tune-ourselves",
-    "title": "We'll fine-tune an open model",
+    "title": "We'll build it ourselves",
     "call_stage": "objection",
     "product_area": "ai",
     "buyer_persona": "ML Lead at a 500-person insurance tech company",
@@ -1986,7 +1986,7 @@
     "skill": "Handling objections",
     "difficulty": 3,
     "situation": "You sell {product} ({product_summary}) to a 500-person insurance tech company. The ML lead joined a call their VP set up and is openly dismissive.",
-    "prompt": "No offense, but my team can grab an open-source model and fine-tune it in a couple weeks. Why would we pay for {product}? Why does my VP even want this call?",
+    "prompt": "No offense, but my team can build this ourselves on open-source tools in a couple of weeks. Why would we pay for {product}? Why does my VP even want this call?",
     "criteria": [
       {
         "label": "Stay calm and respectful",
@@ -1994,13 +1994,13 @@
         "weight": 2
       },
       {
-        "label": "Separate model from system",
-        "description": "Explains that the hard part is usually everything around the model, such as evaluation, monitoring, retraining and upkeep, not only fine-tuning.",
+        "label": "Separate the build from the upkeep",
+        "description": "Explains that the hard part is usually everything after the first version, such as evaluation, monitoring, updates and upkeep, not only building it.",
         "weight": 3
       },
       {
         "label": "Ask about production cost",
-        "description": "Asks one specific question about what it takes for them to keep a model in production, such as evaluation or retraining.",
+        "description": "Asks one specific question about what it takes for them to keep something like this in production, such as evaluation, updates or on-call.",
         "weight": 2
       },
       {
@@ -2015,11 +2015,11 @@
       }
     ],
     "red_flags": [
-      "Claims a secret model that beats open source",
+      "Claims a secret ingredient that beats open source",
       "Goes over the ML lead's head to the VP",
       "Dismisses the team's skills"
     ],
-    "reference_answer": "None taken, and honestly your team probably could fine-tune something good in two weeks. The model's rarely the hard part, though. It's everything around it: the evaluation set, monitoring when your data changes, retraining, and who's on call when it breaks. My guess is your VP's asking about time to production, not because your team can't build. Can I ask, if you built it, who'd own it a year from now? Here's a fair test. Pick a sample of your own data, your fine-tune versus {product}, and you set the scoring. Would you want to run that?"
+    "reference_answer": "None taken, and honestly your team probably could build a good first version in two weeks. The first version is rarely the hard part, though. It's everything after it: the evaluation set, monitoring when your data changes, updates, and who's on call when it breaks. My guess is your VP's asking about time to production, not because your team can't build. Can I ask, if you built it, who'd own it a year from now? Here's a fair test. Pick a sample of your own data, your build versus {product}, and you set the scoring. Would you want to run that?"
   },
   {
     "slug": "objection-security-startup-vendor-risk",
@@ -3006,8 +3006,8 @@
     "topic": "Champion handoff",
     "skill": "Multi-threading the deal",
     "difficulty": 3,
-    "situation": "You sell {product} ({product_summary}) to a 250-person media company, a 180k a year deal. The ML lead is your champion, but the CTO is skeptical and thinks the team could host an open-source model and build it themselves.",
-    "prompt": "Look, I'm sold. But our CTO thinks we can just host an open model ourselves, and the CFO will ask why we're paying for {product}. I don't really know how to pitch it to them, honestly.",
+    "situation": "You sell {product} ({product_summary}) to a 250-person media company, a 180k a year deal. The ML lead is your champion, but the CTO is skeptical and thinks the team could build it themselves on open-source tools.",
+    "prompt": "Look, I'm sold. But our CTO thinks we can just build this ourselves on open-source tools, and the CFO will ask why we're paying for {product}. I don't really know how to pitch it to them, honestly.",
     "criteria": [
       {
         "label": "Arm the champion",
@@ -3036,11 +3036,11 @@
       }
     ],
     "red_flags": [
-      "Badmouths open-source models",
+      "Badmouths open-source tools",
       "Leaves the champion to pitch alone",
       "Overpromises cost savings"
     ],
-    "reference_answer": "That's normal, and you shouldn't have to do it alone. Your CTO isn't wrong, hosting an open model yourselves is a real option. The question is what it costs in engineer time, GPUs and on-call. Let me build a sheet comparing {product} with building it yourselves, using your numbers, engineer time, GPUs, your traffic, and you check it before anyone sees it. Then I'd love thirty minutes with your CTO and our solutions architect, technical, no slides, so he can poke holes. For the CFO, the sheet gives her the cost side. What will your CTO push hardest on, and what number will your CFO want to see? Could we get him in next Wednesday?"
+    "reference_answer": "That's normal, and you shouldn't have to do it alone. Your CTO isn't wrong, building it yourselves on open-source tools is a real option. The question is what it costs in engineer time, infrastructure and on-call. Let me build a sheet comparing {product} with building it yourselves, using your numbers, engineer time, infrastructure, your volumes, and you check it before anyone sees it. Then I'd love thirty minutes with your CTO and our solutions architect, technical, no slides, so he can poke holes. For the CFO, the sheet gives her the cost side. What will your CTO push hardest on, and what number will your CFO want to see? Could we get him in next Wednesday?"
   },
   {
     "slug": "closing-data-mutual-action-plan",

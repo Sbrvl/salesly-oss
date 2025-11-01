@@ -1,17 +1,20 @@
 """Build the tech sales scenario migration from supabase/data/tech_sales_scenarios.json.
 
-Run from anywhere: python3 supabase/scripts/build_scenarios.py
+After editing the data:  python3 supabase/scripts/build_scenarios.py --new
+Check (CI):              python3 supabase/scripts/build_scenarios.py
 
 The migration archives every scenario that is not in the data (attempts keep pointing at it, so
-history stays readable) and upserts the rest, keyed on slug. Once it has been applied to a hosted
-database, put later data changes in a new migration by pointing OUTPUT at a new timestamp: an
-applied migration is never re-run.
+history stays readable) and upserts the rest, keyed on slug. --new always writes a new migration
+file, never an existing one: an applied migration is never re-run, so editing one would silently
+skip the change on every database that already has it. CI also checks that no migration on main
+changes (scripts/check-applied-migrations.sh).
 """
 
 from __future__ import annotations
 
 import json
 import re
+import sys
 import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
@@ -19,8 +22,8 @@ from typing import TypedDict
 
 SUPABASE_DIR = Path(__file__).resolve().parents[1]
 DATA = SUPABASE_DIR / "data" / "tech_sales_scenarios.json"
-# 20261219150100_tech_sales_scenarios.sql holds the first version and is never re-run.
-OUTPUT = SUPABASE_DIR / "migrations" / "20261219180100_tech_sales_scenarios_neutral.sql"
+MIGRATIONS = SUPABASE_DIR / "migrations"
+OUTPUT_GLOB = "*_tech_sales_scenarios*.sql"
 
 CALL_STAGES = (
     "opener",
@@ -48,13 +51,15 @@ SKILLS = (
     "Multi-threading the deal",
 )
 TEXT_FIELDS = ("situation", "prompt", "reference_answer")
+# Every text a learner or the grader reads; none may describe the learner's product.
+CHECKED_FIELDS = ("title", *TEXT_FIELDS)
 # Mirrors the scenarios CHECK: the only placeholders render_scenario_text() fills.
 PLACEHOLDER = re.compile(r"\{product(?:_summary)?\}")
 # The learner's product is only ever {product} ({product_summary}). Describing it ("{product}, an
 # HR platform") splices their product into a different one, and the rubric then grades the wrong
 # product.
 DESCRIBES_PRODUCT = re.compile(
-    r"\{product\}\s*(?:,\s*(?:a|an|the)\b|(?:is|was)\s+(?:a|an|the)\b|[–—]|-\s)", re.I
+    r"\{product\}\s*(?:,\s*(?:a|an|the|our|which)\b|(?:is|was)\s+(?:a|an|the)\b|[–—]|-\s)", re.I
 )
 NAMES_PRODUCT_TYPE = re.compile(r"\b(?:sell|sells|selling|pitch|pitches|pitching)\s+(?:a|an)\b", re.I)
 
@@ -138,13 +143,17 @@ def scenario(item: dict[str, object]) -> Scenario:
     for key in TEXT_FIELDS:
         if "{" in PLACEHOLDER.sub("", text(key)) or "}" in PLACEHOLDER.sub("", text(key)):
             raise ValueError(f"{item.get('slug')!r}: {key} has a placeholder other than {{product}}")
-        if DESCRIBES_PRODUCT.search(text(key)):
+    rubric_texts = [str(c.get("label", "")) + " " + str(c.get("description", "")) for c in raw_criteria]
+    for key, value in [(k, text(k)) for k in CHECKED_FIELDS] + [
+        ("rubric", t) for t in rubric_texts + [str(f) for f in raw_flags]
+    ]:
+        if DESCRIBES_PRODUCT.search(value):
             raise ValueError(f"{item.get('slug')!r}: {key} describes {{product}}; use {{product_summary}}")
+        if key in ("title", "situation", "prompt") and NAMES_PRODUCT_TYPE.search(value):
+            raise ValueError(f"{item.get('slug')!r}: {key} names a product type the learner did not give")
     situation = text("situation")
     if "{product}" not in situation or "{product_summary}" not in situation:
         raise ValueError(f"{item.get('slug')!r}: situation needs {{product}} and {{product_summary}}")
-    if NAMES_PRODUCT_TYPE.search(situation):
-        raise ValueError(f"{item.get('slug')!r}: situation names a product type the learner did not give")
     return {
         "slug": text("slug"),
         "kind": "sales",
@@ -253,11 +262,34 @@ where r.completed_at is null
 """
 
 
-def main() -> None:
+def latest_output() -> Path:
+    """The newest generated scenario migration: the one the data must match."""
+    return max(MIGRATIONS.glob(OUTPUT_GLOB), key=lambda p: p.name)
+
+
+def next_output() -> Path:
+    """A new file after every existing migration, so applied ones are never rewritten."""
+    version = max(int(p.name.split("_", 1)[0]) for p in MIGRATIONS.glob("*.sql")) + 100
+    return MIGRATIONS / f"{version}_tech_sales_scenarios.sql"
+
+
+def main(argv: Sequence[str]) -> int:
     scenarios = load_scenarios()
-    OUTPUT.write_text(render_migration(scenarios), encoding="utf-8")
-    print(f"wrote {len(scenarios)} scenarios to {OUTPUT.relative_to(SUPABASE_DIR.parent)}")
+    sql = render_migration(scenarios)
+    if list(argv) == ["--new"]:
+        output = next_output()
+        output.write_text(sql, encoding="utf-8")
+        print(f"wrote {len(scenarios)} scenarios to {output.relative_to(SUPABASE_DIR.parent)}")
+        return 0
+    if argv:
+        print(__doc__, file=sys.stderr)
+        return 2
+    latest = latest_output()
+    if latest.read_text(encoding="utf-8") != sql:
+        print(f"{latest.name} does not match supabase/data: run with --new", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main(sys.argv[1:]))

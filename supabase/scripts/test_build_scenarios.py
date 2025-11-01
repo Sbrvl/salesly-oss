@@ -85,6 +85,18 @@ class ScenarioTest(unittest.TestCase):
             with self.subTest(situation=situation), self.assertRaisesRegex(ValueError, "describes"):
                 b.scenario({**ITEM, "situation": situation})
 
+    def test_rejects_product_descriptions_in_titles_prompts_and_rubric_text(self) -> None:
+        criteria = ITEM["criteria"]
+        assert isinstance(criteria, list)
+        for override in (
+            {"title": "Why {product}, our CRM?"},
+            {"prompt": "So {product}, which is a CRM, does what?"},
+            {"red_flags": ["Says {product}, an HR tool, does everything"]},
+            {"criteria": [*criteria, {"label": "X", "description": "{product} is a CRM", "weight": 1}]},
+        ):
+            with self.subTest(override=override), self.assertRaisesRegex(ValueError, "describes"):
+                b.scenario({**ITEM, **override})
+
     def test_rejects_a_situation_that_names_a_product_type(self) -> None:
         with self.assertRaisesRegex(ValueError, "product type"):
             b.scenario({**ITEM, "situation": "You sell an AI agent called {product} ({product_summary})."})
@@ -165,7 +177,14 @@ class SourceDataTest(unittest.TestCase):
                 self.assertRegex(s["reference_answer"].rstrip(), r"[?.!]$")
 
     def test_committed_migration_is_current(self) -> None:
-        self.assertEqual(b.OUTPUT.read_text(encoding="utf-8"), b.render_migration(self.scenarios))
+        self.assertEqual(
+            b.latest_output().read_text(encoding="utf-8"), b.render_migration(self.scenarios)
+        )
+
+    def test_a_new_migration_sorts_after_every_existing_one(self) -> None:
+        newest = max(p.name for p in b.MIGRATIONS.glob("*.sql"))
+        self.assertGreater(b.next_output().name, newest)
+        self.assertFalse(b.next_output().exists())
 
 
 if __name__ == "__main__":
