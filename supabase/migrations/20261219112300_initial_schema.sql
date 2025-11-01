@@ -61,11 +61,12 @@ create table public.scenarios (
   situation text not null,
   -- The customer statement or interview question the user answers.
   prompt text not null,
-  rubric jsonb not null check (
+  -- IS TRUE: a missing key yields NULL, and a CHECK that evaluates to NULL would pass.
+  rubric jsonb not null check ((
     jsonb_typeof(rubric -> 'criteria') = 'array'
     and rubric -> 'criteria' <> '[]'::jsonb
     and jsonb_typeof(rubric -> 'red_flags') = 'array'
-  ),
+  ) is true),
   reference_answer text not null,
   rubric_version smallint not null default 1,
   embedding extensions.vector(384),
@@ -89,17 +90,17 @@ create table public.attempts (
   status public.attempt_status not null default 'pending',
   embedding extensions.vector(384),
   created_at timestamptz not null default now(),
-  unique (id, user_id),
-  -- Composite key: a retry chain never crosses from one user to another.
-  foreign key (parent_attempt_id, user_id) references public.attempts (id, user_id)
+  unique (id, user_id, scenario_id),
+  -- Composite key: a retry chain stays within one user and one scenario.
+  foreign key (parent_attempt_id, user_id, scenario_id) references public.attempts (id, user_id, scenario_id)
     on delete set null (parent_attempt_id)
 );
 
 create index attempts_user_id_created_at_idx on public.attempts (user_id, created_at desc);
 create index attempts_scenario_id_idx on public.attempts (scenario_id);
-create index attempts_parent_attempt_id_user_id_idx on public.attempts (parent_attempt_id, user_id);
-create index attempts_embedding_idx on public.attempts
-using hnsw (embedding extensions.vector_cosine_ops);
+create index attempts_parent_chain_idx on public.attempts (parent_attempt_id, user_id, scenario_id);
+-- No ANN index on attempts.embedding: similarity search is always within one user's few hundred
+-- rows, where an exact sort is correct and an HNSW post-filter would silently return fewer rows.
 
 create table public.evaluations (
   attempt_id uuid primary key references public.attempts (id) on delete cascade,

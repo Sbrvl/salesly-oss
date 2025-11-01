@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(9);
 
 select tests.create_user('alice');
 select tests.create_user('bob');
@@ -61,6 +61,15 @@ select throws_ok(
   '23503',
   null,
   'a retry chain cannot cross to another user'
+);
+
+select throws_ok(
+  $$ insert into public.attempts (user_id, scenario_id, parent_attempt_id, mode, prompt, answer)
+     select tests.uid('alice'), s.id, current_setting('tests.alice_attempt')::uuid, 'text', 'A follow-up question?', 'A retry.'
+     from public.scenarios s where s.slug = 'interview-greatest-strength' $$,
+  '23503',
+  null,
+  'a retry chain cannot cross to another scenario'
 );
 
 select throws_ok(
