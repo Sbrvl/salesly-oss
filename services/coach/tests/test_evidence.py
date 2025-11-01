@@ -38,16 +38,22 @@ def test_offsets_cover_original_text_with_its_own_spacing_and_apostrophes() -> N
     assert found.quote == "understand   what you\N{RIGHT SINGLE QUOTATION MARK}re comparing us"
 
 
-def test_tolerates_a_small_typo() -> None:
-    found = locate("teams like yours usualy save ten hours a week", ANSWER)
-    assert found is not None
-    assert found.quote == "teams like yours usually save ten hours a week"
-
-
-def test_tolerates_one_dropped_word() -> None:
-    found = locate("teams like yours save ten hours a week", ANSWER)
-    assert found is not None
-    assert found.quote.startswith("teams like yours")
+@pytest.mark.parametrize(
+    ("quote", "answer"),
+    [
+        pytest.param("We can guarantee delivery", "We cannot guarantee delivery.", id="cannot"),
+        pytest.param("We cannot guarantee delivery", "We can guarantee delivery.", id="can"),
+        pytest.param(
+            "We offer a discount", "We do not offer a discount this quarter.", id="not-offer"
+        ),
+        pytest.param("save ten hours a week", "You save two hours a week.", id="number"),
+        pytest.param("save 20% a year", "You save 2% a year.", id="digits"),
+        pytest.param("teams like yours usualy save", ANSWER, id="typo"),
+        pytest.param("teams like yours save ten hours", ANSWER, id="dropped-word"),
+    ],
+)
+def test_any_word_difference_is_a_miss(quote: str, answer: str) -> None:
+    assert locate(quote, answer) is None
 
 
 @pytest.mark.parametrize(
@@ -87,7 +93,7 @@ def test_quotes_over_the_word_cap_are_rejected() -> None:
 
 
 def test_worst_case_matching_is_bounded() -> None:
-    """Repetitive text defeats difflib's quick filters; only a few windows may reach ratio()."""
+    """Repetitive text that matches every quote up to its last word."""
     answer = " ".join(f"word{i % 50}" for i in range(1100))
     quotes = [" ".join(f"word{i % 50}" for i in range(MAX_QUOTE_WORDS - 1)) + " zzz"] * 3
     started = time.perf_counter()
