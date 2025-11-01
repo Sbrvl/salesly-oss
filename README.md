@@ -10,7 +10,7 @@ Practise the moments of a tech sales phone call, from the cold open to the close
 
 ![Answering a buyer on a tech sales call and watching the evidence-backed feedback arrive](docs/media/demo.gif)
 
-A guest picks what they sell, names their product and answers a buyer on a discovery call, from the landing page to graded feedback in about 36 seconds ([video](docs/media/demo.mp4)). Recorded with `make dev` and a local model through Ollama; the grading wait is sped up three times.
+A guest picks what they sell, names their product and answers a buyer on a discovery call, from the landing page to graded feedback in about 43 seconds ([video](docs/media/demo.mp4)). Recorded with `make dev` and a local model through Ollama; the grading wait is sped up six times.
 
 [Quickstart](#quickstart) · [How evaluation works](#how-evaluation-works) · [Architecture](docs/architecture.md) · [Deploy](docs/deploy.md) · [Contributing](CONTRIBUTING.md)
 
@@ -175,7 +175,7 @@ Captured from `make dev` grading with a local Ollama model. Every screen in ligh
 - Scores depend on the grader model. They are reproducible for a given set of verified levels, not across models; the model and prompt version are stored with each evaluation.
 - Quote verification proves the words exist in the answer, not that they support the level. Calibration evals and the "I disagree with this score" button are how drift is caught.
 - One moment at a time: you answer one line from the buyer, then their follow-up. There is no live back-and-forth roleplay yet, and it does not listen to real calls.
-- Scenarios are authored, in English, and cover tech sales phone calls only. Some situations describe a specific kind of product in an area (a GPU cloud, an accounts payable agent), so a learner whose product differs sees a slight mismatch.
+- Scenarios are authored, in English, and cover tech sales phone calls only. Every situation names the learner's own product and its one-line summary, and the product area shows only in the buyer and the moment, so a moment never describes a different product from the one the learner sells. The buyer's lines are written for the area, not for one product, so they stay generic.
 - Guest sessions live in one browser until an email is added. Guests are rate-limited like everyone else; public deployments should also turn on Turnstile CAPTCHA ([deploy guide](docs/deploy.md)).
 - Local models are slow and less consistent at structured grading than the hosted defaults.
 
