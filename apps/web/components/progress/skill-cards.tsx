@@ -3,7 +3,6 @@ import { ScoreBadge } from '@/components/score-badge'
 import type { SkillProgress } from '@/lib/data/progress'
 import { formatDate } from '@/lib/format'
 import { trend, type Trend } from '@/lib/progress'
-import { kindLabels } from '@/lib/scenarios'
 
 const trendCopy: Record<Trend, { label: string; icon: typeof ArrowRightIcon; className: string }> =
   {
@@ -28,13 +27,8 @@ export function SkillCards({ skills }: { skills: SkillProgress[] }) {
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {skills.map((skill) => (
-        <li key={`${skill.kind}-${skill.skill}`} className="bg-sunken grid gap-3 rounded-lg p-5">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="text-body text-fg font-medium">{skill.skill}</h3>
-            <span className="text-micro text-muted font-mono uppercase">
-              {kindLabels[skill.kind]}
-            </span>
-          </div>
+        <li key={skill.skill} className="bg-sunken grid gap-3 rounded-lg p-5">
+          <h3 className="text-body text-fg font-medium">{skill.skill}</h3>
           <dl className="grid grid-cols-2 gap-2">
             <div className="grid grid-cols-1 gap-1">
               <dt className="text-micro text-muted font-mono uppercase">Average</dt>

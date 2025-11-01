@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { ScenarioFilters } from '@/lib/schemas'
-import { difficultyLabels, kindLabels } from '@/lib/scenarios'
+import { callStageLabels, difficultyLabels, productAreaLabels } from '@/lib/scenarios'
 import { cn } from '@/lib/utils'
 
 const divider = (
@@ -56,13 +56,7 @@ function Segment({
  * Airbnb-style segmented bar: each segment shows its current value, and Reset is always the last
  * segment so nothing shifts when a filter is set. State lives in the URL; narrow screens scroll it.
  */
-export function ScenarioFilterBar({
-  filters,
-  topics,
-}: {
-  filters: ScenarioFilters
-  topics: string[]
-}) {
+export function ScenarioFilterBar({ filters }: { filters: ScenarioFilters }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const search = useRef<HTMLInputElement>(null)
@@ -103,22 +97,22 @@ export function ScenarioFilterBar({
         )}
       >
         <Segment
-          label="Kind"
-          value={filters.kind ?? any}
-          onChange={(kind) => apply({ kind, topic: undefined })}
+          label="Call stage"
+          value={filters.stage ?? any}
+          onChange={(stage) => apply({ stage })}
           options={[
-            { value: any, label: 'Any kind' },
-            ...Object.entries(kindLabels).map(([value, label]) => ({ value, label })),
+            { value: any, label: 'Any stage' },
+            ...Object.entries(callStageLabels).map(([value, label]) => ({ value, label })),
           ]}
         />
         {divider}
         <Segment
-          label="Topic"
-          value={filters.topic ?? any}
-          onChange={(topic) => apply({ topic })}
+          label="Product area"
+          value={filters.area ?? any}
+          onChange={(area) => apply({ area })}
           options={[
-            { value: any, label: 'Any topic' },
-            ...topics.map((topic) => ({ value: topic, label: topic })),
+            { value: any, label: 'Any area' },
+            ...Object.entries(productAreaLabels).map(([value, label]) => ({ value, label })),
           ]}
         />
         {divider}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { goalProgress, startOfWeek, trend, weakestSkill } from './progress'
+import { goalProgress, startOfWeek, trend } from './progress'
 
 describe('startOfWeek', () => {
   it('returns Monday 00:00 UTC', () => {
@@ -23,19 +23,6 @@ describe('trend', () => {
     [null, 50, null],
   ] as const)('average %s, last %s -> %s', (average, last, expected) => {
     expect(trend(average, last)).toBe(expected)
-  })
-})
-
-describe('weakestSkill', () => {
-  it('picks the lowest average, breaking ties by fewer attempts', () => {
-    const skills = [
-      { kind: 'sales', skill: 'Price', attempts: 4, average_score: 40 },
-      { kind: 'sales', skill: 'Timing', attempts: 1, average_score: 40 },
-      { kind: 'sales', skill: 'Trust', attempts: 2, average_score: 70 },
-      { kind: 'sales', skill: 'None', attempts: 0, average_score: null },
-    ]
-    expect(weakestSkill(skills)?.skill).toBe('Timing')
-    expect(weakestSkill([])).toBeNull()
   })
 })
 

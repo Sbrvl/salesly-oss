@@ -1,11 +1,14 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { z } from 'zod'
+import { EmptyState } from '@/components/empty-state'
 import { PracticeWorkspace } from '@/components/practice/practice-workspace'
+import { Button } from '@/components/ui/button'
 import { getAccessToken, requireUser } from '@/lib/auth'
 import { fetchCoachConfig } from '@/lib/coach'
 import { getAttempt } from '@/lib/data/attempts'
-import { getScenario } from '@/lib/data/scenarios'
+import { getScenario, toWorkspaceScenario } from '@/lib/data/scenarios'
 import { MAX_ANSWER_CHARS } from '@/lib/schemas'
 
 type Props = {
@@ -33,6 +36,20 @@ export default async function ScenarioPage({ params, searchParams }: Props) {
     typeof retry === 'string' ? getAttempt(retry) : null,
   ])
   if (!scenario) notFound()
+  if (scenario.archived_at) {
+    return (
+      <EmptyState
+        mood="hmm"
+        title="This scenario is retired"
+        description="It belongs to the earlier library and takes no new answers. Your past attempts on it stay in your history."
+        action={
+          <Button asChild>
+            <Link href="/practice">Browse active scenarios</Link>
+          </Button>
+        }
+      />
+    )
+  }
   const restored =
     retried && retried.scenario.id === scenario.id && retried.status === 'failed'
       ? {
@@ -41,13 +58,12 @@ export default async function ScenarioPage({ params, searchParams }: Props) {
           ...(retried.parent ? { parentAttemptId: retried.parent.id } : {}),
         }
       : undefined
-  const { id, slug, kind, title, topic, skill, difficulty, situation, prompt } = scenario
 
   return (
     <PracticeWorkspace
       // A new scenario starts a fresh workspace rather than reusing the previous one's state.
       key={scenario.id}
-      scenario={{ id, slug, kind, title, topic, skill, difficulty, situation, prompt }}
+      scenario={toWorkspaceScenario(scenario)}
       criteria={rubricCriteria.parse(scenario.rubric)}
       restored={restored}
       voiceEnabled={config?.voice_enabled ?? false}

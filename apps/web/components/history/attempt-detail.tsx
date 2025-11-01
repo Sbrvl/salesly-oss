@@ -11,8 +11,9 @@ import { Button } from '@/components/ui/button'
 import type { AttemptDetail } from '@/lib/data/attempts'
 import { feedbackFromEvaluation } from '@/lib/feedback/reducer'
 import { formatDate } from '@/lib/format'
-import { kindLabels, kindTones } from '@/lib/scenarios'
+import { RETIRED_LABEL } from '@/lib/scenarios'
 import { cn } from '@/lib/utils'
+import { ScenarioBadges } from '@/components/practice/scenario-header'
 
 function parentSnapshot(parent: AttemptDetail['parent']): ParentSnapshot | null {
   if (!parent?.evaluation) return null
@@ -20,7 +21,10 @@ function parentSnapshot(parent: AttemptDetail['parent']): ParentSnapshot | null 
   return { attemptId: parent.id, answer: parent.answer, score, criteria }
 }
 
-/** A past attempt, read-only, with the same feedback components as the live workspace. */
+/**
+ * A past attempt, read-only, with the same feedback components as the live workspace. The line
+ * shown is the one stored with the attempt, so a later product rename does not rewrite history.
+ */
 export function AttemptDetailView({
   detail,
   wide = false,
@@ -29,14 +33,17 @@ export function AttemptDetailView({
   wide?: boolean
 }) {
   const state = detail.evaluation ? feedbackFromEvaluation(detail.evaluation) : null
+  const retired = detail.scenario.archived_at !== null
   return (
     <HighlightProvider>
       <article className="grid grid-cols-1 gap-6">
         <header className="grid grid-cols-1 gap-2">
           <div className="text-small text-muted flex flex-wrap items-center gap-2">
-            <Badge variant={kindTones[detail.scenario.kind]}>
-              {kindLabels[detail.scenario.kind]}
-            </Badge>
+            {retired ? (
+              <Badge variant="outline">{RETIRED_LABEL}</Badge>
+            ) : (
+              <ScenarioBadges scenario={detail.scenario} />
+            )}
             <span>{detail.scenario.skill}</span>
             <span aria-hidden>·</span>
             <time dateTime={detail.createdAt}>{formatDate(detail.createdAt)}</time>
@@ -45,11 +52,18 @@ export function AttemptDetailView({
             {detail.parent && <Badge variant="outline">Retry</Badge>}
           </div>
           <h2 className="text-h2 text-fg">
-            <Link href={`/practice/${detail.scenario.slug}`} className="hover:underline">
-              {detail.scenario.title}
-            </Link>
+            {retired ? (
+              detail.scenario.title
+            ) : (
+              <Link href={`/practice/${detail.scenario.slug}`} className="hover:underline">
+                {detail.scenario.title}
+              </Link>
+            )}
           </h2>
-          <p className="text-body text-muted max-w-[68ch]">“{detail.prompt}”</p>
+          {detail.scenario.buyer_persona && (
+            <p className="text-small text-muted">On the line: {detail.scenario.buyer_persona}</p>
+          )}
+          <p className="text-body text-muted max-w-[68ch]">They said: “{detail.prompt}”</p>
         </header>
         <div className={cn('grid items-start gap-8', wide && 'lg:grid-cols-2')}>
           <section
@@ -70,7 +84,7 @@ export function AttemptDetailView({
               speech={detail.speech}
               parent={parentSnapshot(detail.parent)}
             />
-          ) : detail.status === 'failed' ? (
+          ) : detail.status === 'failed' && !retired ? (
             <div className="grid grid-cols-1 justify-items-start gap-3">
               <div className="grid grid-cols-1 gap-1">
                 <h3 className="text-small text-fg font-medium">Interrupted</h3>
@@ -89,7 +103,9 @@ export function AttemptDetailView({
             </div>
           ) : (
             <p className="text-small text-muted">
-              This attempt is still being graded, or grading was interrupted.
+              {detail.status === 'failed'
+                ? 'Grading was interrupted. The scenario is retired, so it cannot be retried.'
+                : 'This attempt is still being graded, or grading was interrupted.'}
             </p>
           )}
         </div>

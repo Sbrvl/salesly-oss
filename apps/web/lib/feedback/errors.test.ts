@@ -14,6 +14,14 @@ describe('errorForStatus', () => {
     expect(errorForStatus(status).kind).toBe(kind)
   })
 
+  it.each([
+    [409, { error: 'profile_incomplete' }, 'profile'],
+    [409, { error: 'round_conflict' }, 'round_conflict'],
+    [422, { error: 'archived' }, 'archived'],
+  ] as const)('%i %o -> %s', (status, body, kind) => {
+    expect(errorForStatus(status, body).kind).toBe(kind)
+  })
+
   it('gives a 422 the same words as the client-side minimum', () => {
     expect(errorForStatus(422).message).toContain(String(MIN_ANSWER_WORDS))
   })

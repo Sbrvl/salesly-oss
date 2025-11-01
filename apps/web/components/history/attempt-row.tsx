@@ -1,7 +1,7 @@
 import { ScoreBadge } from '@/components/score-badge'
 import type { AttemptSummary } from '@/lib/data/attempts'
 import { formatDate } from '@/lib/format'
-import { kindLabels } from '@/lib/scenarios'
+import { stageLabelOf } from '@/lib/scenarios'
 import { LevelSummary } from './level-summary'
 import { ScoreChange } from './score-change'
 
@@ -42,7 +42,7 @@ export function AttemptRow({
           {label}
         </button>
       </td>
-      <td className="text-muted max-sm:hidden">{kindLabels[attempt.scenario.kind]}</td>
+      <td className="text-muted max-sm:hidden">{stageLabelOf(attempt.scenario)}</td>
       <td>
         {attempt.score !== null ? (
           <ScoreBadge score={attempt.score} />

@@ -77,6 +77,19 @@ describe('coachError', () => {
     })
   })
 
+  it('maps an incomplete profile, a repeated round moment and a retired scenario', () => {
+    expect(coachError(409, { detail: 'profile incomplete' }, 'attempt')).toEqual({
+      status: 409,
+      body: { error: 'profile_incomplete' },
+    })
+    expect(coachError(409, { detail: 'already answered in this round' }, 'attempt').body).toEqual({
+      error: 'round_conflict',
+    })
+    expect(coachError(422, { detail: 'scenario is archived' }, 'attempt').body).toEqual({
+      error: 'archived',
+    })
+  })
+
   it('maps a too-short answer and voice being off', () => {
     expect(coachError(422, { detail: 'answer has fewer than 12 words' }, 'attempt').body).toEqual({
       error: 'too_short',

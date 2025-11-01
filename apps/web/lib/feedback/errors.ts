@@ -1,7 +1,17 @@
 import { MIN_ANSWER_WORDS } from '../schemas'
 
 export type AttemptErrorKind =
-  'auth' | 'rate_limit' | 'budget' | 'unavailable' | 'model' | 'invalid' | 'too_short' | 'network'
+  | 'auth'
+  | 'profile'
+  | 'archived'
+  | 'round_conflict'
+  | 'rate_limit'
+  | 'budget'
+  | 'unavailable'
+  | 'model'
+  | 'invalid'
+  | 'too_short'
+  | 'network'
 
 export type AttemptError = { kind: AttemptErrorKind; title: string; message: string }
 
@@ -9,6 +19,19 @@ const errors: Record<AttemptErrorKind, Omit<AttemptError, 'kind'>> = {
   auth: {
     title: 'Your session has ended',
     message: 'Sign in again to get feedback. Your answer is kept on this device.',
+  },
+  profile: {
+    title: 'Finish your profile first',
+    message:
+      'The coach grades against your product and role, and one of them is missing. Your answer is kept.',
+  },
+  archived: {
+    title: 'This scenario is retired',
+    message: 'It no longer takes new answers. Your past attempts on it stay in your history.',
+  },
+  round_conflict: {
+    title: 'Already answered in this round',
+    message: 'Each moment in a round is graded once. Reload to go to the next moment.',
   },
   rate_limit: {
     title: 'Daily limit reached',
@@ -75,7 +98,13 @@ export function errorForStatus(
         : `You have used today’s attempts. ${again} Your answer is kept.`,
     )
   }
-  if (status === 422) return attemptError(body?.error === 'invalid' ? 'invalid' : 'too_short')
+  if (status === 409) {
+    return attemptError(body?.error === 'profile_incomplete' ? 'profile' : 'round_conflict')
+  }
+  if (status === 422) {
+    if (body?.error === 'archived') return attemptError('archived')
+    return attemptError(body?.error === 'invalid' ? 'invalid' : 'too_short')
+  }
   if (status === 400 || status === 403 || status === 404) {
     return attemptError('invalid')
   }

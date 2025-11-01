@@ -1,6 +1,5 @@
 'use client'
 
-import type { PracticeKind } from '@/lib/scenarios'
 import { cn } from '@/lib/utils'
 
 export type Grouping = 'scenario' | 'flat'
@@ -39,26 +38,12 @@ function Segmented<T extends string>({
 export function HistoryToolbar({
   grouping,
   onGrouping,
-  kind,
-  onKind,
 }: {
   grouping: Grouping
   onGrouping: (value: Grouping) => void
-  kind: PracticeKind | 'all'
-  onKind: (value: PracticeKind | 'all') => void
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <Segmented
-        label="Filter by kind"
-        value={kind}
-        onChange={onKind}
-        options={[
-          { value: 'all', label: 'All' },
-          { value: 'sales', label: 'Sales' },
-          { value: 'interview', label: 'Interview' },
-        ]}
-      />
+    <div className="flex flex-wrap items-center justify-end gap-3">
       <Segmented
         label="Group attempts"
         value={grouping}

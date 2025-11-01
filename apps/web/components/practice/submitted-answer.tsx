@@ -12,11 +12,14 @@ export function SubmittedAnswer({
   answer,
   state,
   onRetry,
+  next,
 }: {
   ref: React.Ref<HTMLHeadingElement>
   answer: string
   state: FeedbackState
-  onRetry: () => void
+  /** Absent in a round, where the next moment replaces both actions. */
+  onRetry?: () => void
+  next?: React.ReactNode
 }) {
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -30,7 +33,8 @@ export function SubmittedAnswer({
       <div className="bg-surface border-border rounded-lg border p-5">
         <HighlightedAnswer answer={answer} criteria={state.criteria} redFlags={state.redFlags} />
       </div>
-      {state.phase === 'evaluated' && (
+      {state.phase === 'evaluated' && next}
+      {state.phase === 'evaluated' && onRetry && (
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={onRetry}>
             <RotateCcwIcon aria-hidden />

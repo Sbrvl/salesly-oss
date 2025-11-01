@@ -7,21 +7,21 @@ import type { AttemptSummary } from '@/lib/data/attempts'
 import { Button } from '@/components/ui/button'
 import { loadOlderAttempts } from '@/lib/actions/attempts'
 import { appendPage, groupByScenario, type HistoryCursor } from '@/lib/history'
-import { kindLabels, kindTones, type PracticeKind } from '@/lib/scenarios'
+import { RETIRED_LABEL, stageLabelOf } from '@/lib/scenarios'
 import { AttemptPeek } from './attempt-peek'
 import { AttemptRow } from './attempt-row'
 import { HistoryToolbar, type Grouping } from './history-toolbar'
 
 const columns = [
   { label: 'Scenario' },
-  { label: 'Kind', className: 'w-24 max-sm:hidden' },
+  { label: 'Stage', className: 'w-28 max-sm:hidden' },
   { label: 'Score', className: 'w-40' },
   { label: 'Levels', className: 'w-28 max-md:hidden' },
   { label: 'Change', className: 'w-20 text-right' },
   { label: 'Date', className: 'w-32 text-right max-sm:hidden' },
 ]
 
-/** Notion-like attempt table: grouped by scenario by default, filterable, with a side peek. */
+/** Notion-like attempt table: grouped by scenario by default, with a side peek. */
 export function HistoryView({
   initial,
   next: firstCursor,
@@ -34,7 +34,6 @@ export function HistoryView({
   const [loadFailed, setLoadFailed] = useState(false)
   const [loading, startLoading] = useTransition()
   const [grouping, setGrouping] = useState<Grouping>('scenario')
-  const [kind, setKind] = useState<PracticeKind | 'all'>('all')
   const [peekId, setPeekId] = useState<string | null>(null)
 
   function loadOlder() {
@@ -47,7 +46,6 @@ export function HistoryView({
       setNext(page.next)
     })
   }
-  const visible = kind === 'all' ? attempts : attempts.filter((a) => a.scenario.kind === kind)
   const row = (attempt: AttemptSummary, grouped: boolean) => (
     <AttemptRow
       key={attempt.id}
@@ -64,35 +62,35 @@ export function HistoryView({
 
   return (
     <div className="grid grid-cols-1 gap-4">
-      <HistoryToolbar grouping={grouping} onGrouping={setGrouping} kind={kind} onKind={setKind} />
-      {visible.length === 0 ? (
-        <p className="text-small text-muted py-8 text-center">No attempts of this kind yet.</p>
-      ) : (
-        <DataTable columns={columns} label="Attempts">
-          {grouping === 'flat'
-            ? visible.map((attempt) => row(attempt, false))
-            : groupByScenario(visible).map(({ scenarioId, attempts: group }) => [
-                <tr key={scenarioId} className="bg-sunken/60">
-                  <th
-                    scope="rowgroup"
-                    colSpan={6}
-                    className="text-small text-fg h-9 px-3 text-left font-medium"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      {group[0].scenario.title}
-                      <Badge variant={kindTones[group[0].scenario.kind]}>
-                        {kindLabels[group[0].scenario.kind]}
-                      </Badge>
-                      <span className="text-muted font-normal">
-                        {group.length} {group.length === 1 ? 'attempt' : 'attempts'}
-                      </span>
+      <HistoryToolbar grouping={grouping} onGrouping={setGrouping} />
+      <DataTable columns={columns} label="Attempts">
+        {grouping === 'flat'
+          ? attempts.map((attempt) => row(attempt, false))
+          : groupByScenario(attempts).map(({ scenarioId, attempts: group }) => [
+              <tr key={scenarioId} className="bg-sunken/60">
+                <th
+                  scope="rowgroup"
+                  colSpan={6}
+                  className="text-small text-fg h-9 px-3 text-left font-medium"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {group[0].scenario.title}
+                    <Badge
+                      variant={
+                        stageLabelOf(group[0].scenario) === RETIRED_LABEL ? 'outline' : 'sky'
+                      }
+                    >
+                      {stageLabelOf(group[0].scenario)}
+                    </Badge>
+                    <span className="text-muted font-normal">
+                      {group.length} {group.length === 1 ? 'attempt' : 'attempts'}
                     </span>
-                  </th>
-                </tr>,
-                ...group.map((attempt) => row(attempt, true)),
-              ])}
-        </DataTable>
-      )}
+                  </span>
+                </th>
+              </tr>,
+              ...group.map((attempt) => row(attempt, true)),
+            ])}
+      </DataTable>
       {next && (
         <div className="grid justify-items-center gap-2">
           <Button variant="secondary" onClick={loadOlder} disabled={loading}>

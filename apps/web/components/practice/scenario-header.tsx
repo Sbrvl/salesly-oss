@@ -1,28 +1,52 @@
 'use client'
 
-import { ChevronDownIcon } from 'lucide-react'
+import { ChevronDownIcon, PhoneIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
-import { kindLabels, kindTones, type PracticeKind } from '@/lib/scenarios'
+import {
+  callStageLabels,
+  productAreaLabels,
+  type CallStage,
+  type ProductArea,
+} from '@/lib/scenarios'
 import { cn } from '@/lib/utils'
 import { DifficultyMeter } from './difficulty-meter'
 
 export type WorkspaceScenario = {
   id: string
   slug: string
-  kind: PracticeKind
   title: string
   topic: string
   skill: string
   difficulty: number
+  call_stage: string | null
+  product_area: string | null
+  buyer_persona: string | null
+  /** Rendered with the user's product by the database, never in the browser. */
   situation: string
   prompt: string
 }
 
-const speakerLabel = (kind: PracticeKind) =>
-  kind === 'sales' ? 'The buyer says' : 'The interviewer asks'
+/** Stage, product area and level, the labels every scenario view shares. */
+export function ScenarioBadges({
+  scenario,
+}: {
+  scenario: Pick<WorkspaceScenario, 'call_stage' | 'product_area' | 'difficulty'>
+}) {
+  return (
+    <>
+      {scenario.call_stage && (
+        <Badge variant="sky">{callStageLabels[scenario.call_stage as CallStage]}</Badge>
+      )}
+      {scenario.product_area && (
+        <Badge variant="outline">{productAreaLabels[scenario.product_area as ProductArea]}</Badge>
+      )}
+      <DifficultyMeter difficulty={scenario.difficulty} />
+    </>
+  )
+}
 
-/** The scenario as a full brief, collapsing to a one-line strip once the user starts answering. */
+/** The call as a full brief, collapsing to a one-line strip once the user starts answering. */
 export function ScenarioHeader({
   scenario,
   compact,
@@ -36,11 +60,8 @@ export function ScenarioHeader({
   return (
     <header className={cn('grid gap-4', compact && 'border-border border-b pb-4')}>
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={kindTones[scenario.kind]}>{kindLabels[scenario.kind]}</Badge>
-        <span className="text-small text-muted">
-          {scenario.topic} · {scenario.skill}
-        </span>
-        <DifficultyMeter difficulty={scenario.difficulty} />
+        <ScenarioBadges scenario={scenario} />
+        <span className="text-small text-muted">{scenario.skill}</span>
       </div>
       <div className="flex items-start justify-between gap-4">
         <h1
@@ -67,11 +88,30 @@ export function ScenarioHeader({
           </button>
         )}
       </div>
+      {scenario.buyer_persona && (
+        <p
+          className={cn(
+            'text-fg flex items-center gap-2.5',
+            compact ? 'text-small' : 'text-body-lg',
+          )}
+        >
+          <span
+            aria-hidden
+            className="bg-mint text-fg grid size-8 shrink-0 place-items-center rounded-full"
+          >
+            <PhoneIcon className="size-4" />
+          </span>
+          <span>
+            <span className="text-muted">On the line: </span>
+            <span className="font-medium">{scenario.buyer_persona}</span>
+          </span>
+        </p>
+      )}
       {showBrief && (
         <div id="scenario-brief" className="grid max-w-[68ch] grid-cols-1 gap-4">
           <section aria-labelledby="situation-heading" className="grid grid-cols-1 gap-1">
             <h2 id="situation-heading" className="text-micro text-muted font-mono uppercase">
-              Situation
+              Before the call
             </h2>
             <p className="text-body text-fg">{scenario.situation}</p>
           </section>
@@ -83,20 +123,18 @@ export function ScenarioHeader({
           compact ? 'px-4 py-3' : 'p-5',
         )}
       >
-        <p className="text-micro text-muted font-mono uppercase">{speakerLabel(scenario.kind)}</p>
+        <p className="text-micro text-muted font-mono uppercase">They just said</p>
         <p className={cn('text-fg', compact ? 'text-body' : 'text-h3')}>“{scenario.prompt}”</p>
       </blockquote>
     </header>
   )
 }
 
-/** On a retry the question is a follow-up rather than the scenario prompt. */
-export function FollowUpPrompt({ question, kind }: { question: string; kind: PracticeKind }) {
+/** On a retry the line to answer is the buyer's next one rather than the scenario prompt. */
+export function FollowUpPrompt({ question }: { question: string }) {
   return (
     <blockquote className="border-accent bg-accent-soft/50 grid max-w-[68ch] gap-1 rounded-r-lg border-l-2 px-4 py-3">
-      <p className="text-micro text-muted font-mono uppercase">
-        Follow-up · {kind === 'sales' ? 'the buyer pushes back' : 'the interviewer digs in'}
-      </p>
+      <p className="text-micro text-muted font-mono uppercase">Then they said</p>
       <p className="text-body text-fg">“{question}”</p>
     </blockquote>
   )

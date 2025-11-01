@@ -7,7 +7,10 @@ import { cn } from '@/lib/utils'
 
 type State = { status: 'closed' | 'open'; answer?: string | null; failed?: boolean }
 
-/** "See a strong answer": loaded on first open, released by the database only after grading. */
+/**
+ * "Example answer": loaded on first open, released by the database only after grading and
+ * rendered there with the user's product name.
+ */
 export function ReferenceAnswer({ scenarioId }: { scenarioId: string }) {
   const [state, setState] = useState<State>({ status: 'closed' })
   const [pending, startTransition] = useTransition()
@@ -37,7 +40,7 @@ export function ReferenceAnswer({ scenarioId }: { scenarioId: string }) {
           className={cn('size-4 transition-transform duration-180', open && 'rotate-90')}
           aria-hidden
         />
-        {pending ? 'Loading a strong answer…' : 'See a strong answer'}
+        {pending ? 'Loading the example answer…' : 'Example answer'}
       </button>
       {open && (
         <div id="reference-answer" className="bg-sunken animate-in fade-in-0 rounded-md p-4">

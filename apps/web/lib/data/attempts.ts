@@ -54,10 +54,14 @@ export type AttemptDetail = {
   scenario: {
     id: string
     slug: string
-    kind: 'sales' | 'interview'
     title: string
     topic: string
     skill: string
+    difficulty: number
+    call_stage: string | null
+    product_area: string | null
+    buyer_persona: string | null
+    archived_at: string | null
   }
   evaluation: EvaluationView | null
   parent: { id: string; answer: string; evaluation: EvaluationView | null } | null

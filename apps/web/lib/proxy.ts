@@ -45,6 +45,9 @@ export type ProxyErrorCode =
   | 'voice_disabled'
   | 'unavailable'
   | 'coach_unavailable'
+  | 'profile_incomplete'
+  | 'archived'
+  | 'round_conflict'
 
 export type ProxyError = { error: ProxyErrorCode; resets_at?: string }
 
@@ -76,7 +79,10 @@ export function coachError(
       return fail('too_large', 413)
     case 415:
       return fail('unsupported_media')
+    case 409:
+      return fail(/profile/i.test(detail) ? 'profile_incomplete' : 'round_conflict')
     case 422:
+      if (/archived/i.test(detail)) return fail('archived')
       return fail(/\bwords?\b/i.test(detail) ? 'too_short' : 'invalid')
     case 429: {
       const resets = (body as { resets_at?: unknown } | null)?.resets_at

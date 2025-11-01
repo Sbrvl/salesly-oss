@@ -1,9 +1,18 @@
 'use client'
 
-import { KeyboardIcon, LogOutIcon, MonitorIcon, MoonIcon, PlayIcon, SunIcon } from 'lucide-react'
+import {
+  KeyboardIcon,
+  LogOutIcon,
+  MonitorIcon,
+  MoonIcon,
+  PlayIcon,
+  ShuffleIcon,
+  SunIcon,
+} from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { Kbd } from '@/components/ui/kbd'
 import {
   CommandDialog,
@@ -14,7 +23,9 @@ import {
   CommandList,
   CommandShortcut,
 } from '@/components/ui/command'
+import { startRound } from '@/lib/actions/rounds'
 import { appNav } from '@/lib/navigation'
+import { ROUND_SIZES } from '@/lib/rounds'
 import { navShortcut } from '@/lib/shortcuts'
 import { navIcons } from './nav-icons'
 import { ShortcutKeys } from './shortcut-keys'
@@ -52,6 +63,13 @@ export function CommandMenu({
     setOpen(false)
     action()
   }
+  async function round(size: number) {
+    const form = new FormData()
+    form.set('size', String(size))
+    // On success the action redirects to the round; it only returns on failure.
+    const { error } = await startRound({ error: null }, form)
+    if (error) toast.error(error)
+  }
 
   return (
     <CommandDialog
@@ -82,6 +100,18 @@ export function CommandMenu({
             ))}
           </CommandGroup>
         )}
+        <CommandGroup heading="Random round">
+          {ROUND_SIZES.map((size) => (
+            <CommandItem
+              key={size}
+              value={`random round ${size} moments`}
+              onSelect={() => run(() => void round(size))}
+            >
+              <ShuffleIcon aria-hidden />
+              Random round, {size} moments
+            </CommandItem>
+          ))}
+        </CommandGroup>
         <CommandGroup heading="Go to">
           {appNav.map(({ href, label }) => {
             const Icon = navIcons[href]

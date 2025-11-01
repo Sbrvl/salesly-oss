@@ -23,7 +23,24 @@ export function AttemptErrorNotice({
       </div>
     )
   }
-  const retryable = !['rate_limit', 'budget', 'invalid', 'too_short'].includes(error.kind)
+  if (error.kind === 'profile') {
+    return (
+      <div className="grid grid-cols-1 gap-2">
+        <ErrorState title={error.title} description={error.message} />
+        <Button asChild variant="secondary" size="sm" className="justify-self-start">
+          <Link href="/settings">Open settings</Link>
+        </Button>
+      </div>
+    )
+  }
+  const retryable = ![
+    'rate_limit',
+    'budget',
+    'invalid',
+    'too_short',
+    'archived',
+    'round_conflict',
+  ].includes(error.kind)
   return (
     <ErrorState
       title={error.title}

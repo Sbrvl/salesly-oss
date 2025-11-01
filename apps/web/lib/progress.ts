@@ -18,19 +18,6 @@ export function trend(average: number | null, last: number | null, threshold = 3
   return 'flat'
 }
 
-type SkillRow = { kind: string; skill: string; attempts: number; average_score: number | null }
-
-/** Lowest average wins; ties go to the skill practised least. */
-export function weakestSkill<T extends SkillRow>(skills: T[]): T | null {
-  const scored = skills.filter((skill) => skill.average_score !== null)
-  if (scored.length === 0) return null
-  return scored.reduce((weakest, skill) => {
-    const a = skill.average_score ?? 0
-    const b = weakest.average_score ?? 0
-    return a < b || (a === b && skill.attempts < weakest.attempts) ? skill : weakest
-  })
-}
-
 /** Share of the weekly goal done, 0-1, for the goal ring. */
 export const goalProgress = (done: number, goal: number) =>
   goal > 0 ? Math.min(1, Math.max(0, done / goal)) : 0

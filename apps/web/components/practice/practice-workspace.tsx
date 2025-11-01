@@ -28,6 +28,7 @@ export function PracticeWorkspace({
   maxChars,
   isGuest,
   restored,
+  round,
 }: {
   scenario: WorkspaceScenario
   criteria: RubricCriterion[]
@@ -35,11 +36,14 @@ export function PracticeWorkspace({
   voiceEnabled: boolean
   maxChars: number
   isGuest: boolean
+  /** In a round each moment is graded once, so retries give way to the next moment. */
+  round?: { id: string; next: React.ReactNode }
 }) {
   const pathname = usePathname()
   const { state, submit, reset } = useAttemptStream()
   const { draft, update, clear } = useDraft(scenario.id, restored)
-  const [mode, setMode] = useState<AnswerMode>('text')
+  const defaultMode: AnswerMode = voiceEnabled ? 'voice' : 'text'
+  const [mode, setMode] = useState<AnswerMode>(defaultMode)
   const [speech, setSpeech] = useState<SpeechMetrics | null>(null)
   const [submitted, setSubmitted] = useState<AttemptRequest | null>(null)
   const [parent, setParent] = useState<ParentSnapshot | null>(null)
@@ -74,6 +78,7 @@ export function PracticeWorkspace({
       ...(mode === 'voice' && speech ? { mode: 'voice', speech } : { mode: 'text' }),
       ...(draft.prompt ? { prompt: draft.prompt } : {}),
       ...(draft.parentAttemptId ? { parent_attempt_id: draft.parentAttemptId } : {}),
+      ...(round ? { round_id: round.id } : {}),
     }
     setSubmitted(body)
     void submit(body)
@@ -91,7 +96,7 @@ export function PracticeWorkspace({
     reset()
     setSubmitted(null)
     setSpeech(null)
-    setMode('text')
+    setMode(defaultMode)
     clear({ answer: '', prompt: question, parentAttemptId: state.attemptId })
     document.getElementById('main')?.scrollTo({ top: 0 })
   }
@@ -103,7 +108,7 @@ export function PracticeWorkspace({
           scenario={scenario}
           compact={!composing || draft.answer.length > 0 || !!parent}
         />
-        {prompt && <FollowUpPrompt question={prompt} kind={scenario.kind} />}
+        {prompt && <FollowUpPrompt question={prompt} />}
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
           <section
             ref={answerColumn}
@@ -148,7 +153,8 @@ export function PracticeWorkspace({
                   ref={answerHeading}
                   answer={submitted.answer}
                   state={state}
-                  onRetry={() => startRetry()}
+                  onRetry={round ? undefined : () => startRetry()}
+                  next={round?.next}
                 />
               )
             )}
@@ -167,7 +173,7 @@ export function PracticeWorkspace({
                 scenarioId={scenario.id}
                 speech={submitted?.speech}
                 parent={parent}
-                onAnswerFollowUp={startRetry}
+                onAnswerFollowUp={round ? undefined : startRetry}
               />
             )}
           </section>
