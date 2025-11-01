@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { z } from 'zod'
 import { EmptyState } from '@/components/empty-state'
 import { PracticeWorkspace } from '@/components/practice/practice-workspace'
 import { Button } from '@/components/ui/button'
@@ -9,17 +8,12 @@ import { getAccessToken, requireUser } from '@/lib/auth'
 import { fetchCoachConfig } from '@/lib/coach'
 import { getAttempt } from '@/lib/data/attempts'
 import { getScenario, toWorkspaceScenario } from '@/lib/data/scenarios'
-import { MAX_ANSWER_CHARS } from '@/lib/schemas'
+import { MAX_ANSWER_CHARS, rubricCriteriaSchema } from '@/lib/schemas'
 
 type Props = {
   params: Promise<{ slug: string }>
   searchParams: Promise<{ retry?: string | string[] }>
 }
-
-const rubricCriteria = z
-  .object({ criteria: z.array(z.object({ id: z.string(), label: z.string() })) })
-  .transform(({ criteria }) => criteria.map(({ id, label }) => ({ id, label })))
-  .catch([])
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const scenario = await getScenario((await params).slug)
@@ -64,7 +58,7 @@ export default async function ScenarioPage({ params, searchParams }: Props) {
       // A new scenario starts a fresh workspace rather than reusing the previous one's state.
       key={scenario.id}
       scenario={toWorkspaceScenario(scenario)}
-      criteria={rubricCriteria.parse(scenario.rubric)}
+      criteria={rubricCriteriaSchema.parse(scenario.rubric)}
       restored={restored}
       voiceEnabled={config?.voice_enabled ?? false}
       isGuest={auth.isAnonymous}

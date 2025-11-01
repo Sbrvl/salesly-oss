@@ -53,14 +53,13 @@ export async function getRound(id: string) {
 
 export type Round = NonNullable<Awaited<ReturnType<typeof getRound>>>
 
-/** Rounds not finished yet, newest first, with how many moments are graded. */
-export async function listOpenRounds() {
+/** The latest rounds, newest first, with how many moments are graded. */
+export async function listRounds() {
   const { supabase, userId } = await requireUser()
   const { data, error } = await supabase
     .from('practice_rounds')
     .select(`${roundColumns}, attempts(scenario_id, status)`)
     .eq('user_id', userId)
-    .is('completed_at', null)
     .order('created_at', { ascending: false })
     .limit(10)
   if (error) throw new Error(`Could not load rounds: ${error.message}`)
@@ -71,4 +70,4 @@ export async function listOpenRounds() {
   }))
 }
 
-export type OpenRound = Awaited<ReturnType<typeof listOpenRounds>>[number]
+export type RoundListItem = Awaited<ReturnType<typeof listRounds>>[number]

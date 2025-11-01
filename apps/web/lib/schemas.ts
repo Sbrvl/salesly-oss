@@ -137,6 +137,12 @@ export const scenarioFiltersSchema = z.object({
 })
 export type ScenarioFilters = z.infer<typeof scenarioFiltersSchema>
 
+/** The criteria a scenario's rubric grades, for the preview shown before answering. */
+export const rubricCriteriaSchema = z
+  .object({ criteria: z.array(z.object({ id: z.string(), label: z.string() })) })
+  .transform(({ criteria }) => criteria.map(({ id, label }) => ({ id, label })))
+  .catch([])
+
 /** Escapes LIKE wildcards so a search for "100%" matches literally. */
 export function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`)

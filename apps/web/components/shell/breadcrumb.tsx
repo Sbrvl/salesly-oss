@@ -8,7 +8,12 @@ export function Breadcrumb() {
   const pathname = usePathname()
   const section = appNav.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
   if (!section) return null
-  const leaf = pathname === section.href ? null : section.detail
+  const leaf =
+    pathname === section.href
+      ? null
+      : pathname.startsWith('/practice/rounds/')
+        ? 'Random round'
+        : section.detail
 
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">

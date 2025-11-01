@@ -68,9 +68,7 @@ export async function renderScenario<T extends { situation: string; prompt: stri
 }
 
 /** The fields the workspace shows, picked from a loaded scenario. */
-export function toWorkspaceScenario(
-  scenario: NonNullable<Awaited<ReturnType<typeof getScenario>>>,
-): WorkspaceScenario {
+export function toWorkspaceScenario(scenario: WorkspaceScenario): WorkspaceScenario {
   const { id, slug, title, topic, skill, difficulty, call_stage, product_area } = scenario
   const { buyer_persona, situation, prompt } = scenario
   return {
