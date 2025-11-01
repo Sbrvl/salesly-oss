@@ -194,7 +194,7 @@ describe('weakestSkill', () => {
     const attempts = [attempt({ skill: 'Pricing pushback', score: 20 })]
     const { ranked } = rankScenarios(input(pool, attempts), 1)
     expect(order(ranked)).toEqual(['a', 'd', 'c', 'b'])
-    expect(ranked[1]!.reason).toBe('Matches AI · objection · your weakest skill: pricing pushback')
+    expect(ranked[1]!.reason).toBe('Matches AI · Objection · Weakest skill: Pricing pushback')
   })
 })
 
@@ -228,7 +228,7 @@ describe('rankScenarios', () => {
     const next = recommend(input(pool, strong))!
     expect(next.scenario.id).toBe('d')
     expect(next.reason).toBe(
-      'Matches AI · objection · your weakest skill: handling the brush-off · intermediate, after two scores of 70 or more',
+      'Matches AI · Objection · Weakest skill: Handling the brush-off · Intermediate, after two scores of 70 or more',
     )
   })
 
@@ -239,7 +239,7 @@ describe('rankScenarios', () => {
     ]
     const { ranked } = rankScenarios(input(abcd, attempts), 1)
     expect(order(ranked)).toEqual(['c', 'b', 'd', 'a'])
-    expect(ranked[3]!.reason).toContain('seen this week, nothing newer fits')
+    expect(ranked[3]!.reason).toContain('Seen this week, nothing newer fits')
   })
 
   it('changes with the seed and never without it', () => {
@@ -255,6 +255,14 @@ describe('rankScenarios', () => {
 
   it('returns nothing for an empty library', () => {
     expect(recommend(input([]))).toBeNull()
+  })
+
+  it('carries the note when the pick comes from another area', () => {
+    const elsewhere = [scenario({ id: 'x', product_area: 'data' })]
+    expect(recommend(input(elsewhere))!.note).toBe(
+      'No AI scenarios yet, so this comes from other product areas.',
+    )
+    expect(recommend(input(abcd))!.note).toBeNull()
   })
 })
 

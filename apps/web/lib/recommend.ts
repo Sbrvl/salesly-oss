@@ -141,7 +141,9 @@ export function rankScenarios<T extends Candidate>(
   const pool = allAreas ? scenarios : inArea
   const note =
     allAreas && scenarios.length > inArea.length
-      ? `Only ${inArea.length} ${productAreaLabels[area]} ${inArea.length === 1 ? 'scenario' : 'scenarios'} so far, so this includes other product areas.`
+      ? inArea.length === 0
+        ? `No ${productAreaLabels[area]} scenarios yet, so this comes from other product areas.`
+        : `Only ${inArea.length} ${productAreaLabels[area]} ${inArea.length === 1 ? 'scenario' : 'scenarios'} so far, so this includes other product areas.`
       : null
 
   const kind = roleKind(role)
@@ -177,21 +179,22 @@ export function rankScenarios<T extends Candidate>(
         scenario.product_area === area
           ? `Matches ${productAreaLabels[area]}`
           : `From ${productAreaLabels[scenario.product_area as ProductArea] ?? 'another area'}`,
-        stage && stage in callStageLabels ? callStageLabels[stage].toLowerCase() : null,
-        isWeakest ? `your weakest skill: ${scenario.skill.toLowerCase()}` : null,
+        stage && stage in callStageLabels ? callStageLabels[stage] : null,
+        isWeakest ? `Weakest skill: ${scenario.skill}` : null,
         distance === 0 && moved
-          ? `${difficultyLabels[level]!.toLowerCase()}, after two scores ${moved === 'up' ? `of ${HIGH_SCORE} or more` : `under ${LOW_SCORE}`}`
+          ? `${difficultyLabels[level]}, after two scores ${moved === 'up' ? `of ${HIGH_SCORE} or more` : `under ${LOW_SCORE}`}`
           : null,
-        seen ? 'seen this week, nothing newer fits' : null,
+        seen ? 'Seen this week, nothing newer fits' : null,
       ]
       return { scenario, reason: parts.filter(Boolean).join(' · ') }
     })
   return { ranked, note }
 }
 
-/** The next scenario to practise, with its reason. */
+/** The next scenario to practise, with its reason, and the note when it falls back to other areas. */
 export function recommend<T extends Candidate>(input: RecommendInput<T>) {
-  return rankScenarios(input, 1).ranked[0] ?? null
+  const { ranked, note } = rankScenarios(input, 1)
+  return ranked[0] ? { ...ranked[0], note } : null
 }
 
 const stageOrder = (stage: string | null) => callStages.findIndex((s) => s === stage)
