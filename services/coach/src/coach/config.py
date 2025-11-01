@@ -30,12 +30,20 @@ DEFAULT_MODEL_PRICES = {
 }
 
 
-class Settings(BaseSettings):
+class StoreSettings(BaseSettings):
+    """What the scenario embedding backfill needs: the database and the embedding model."""
+
     model_config = SettingsConfigDict(
         env_file=".env", env_ignore_empty=True, extra="ignore", frozen=True
     )
 
     database_url: SecretStr
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    # Where fastembed keeps the model; the Docker image bakes it in at build time.
+    embedding_cache_dir: str | None = None
+
+
+class Settings(StoreSettings):
     supabase_url: AnyHttpUrl
     # The `iss` claim, when tokens are issued under another URL than the one the coach reaches,
     # as in Docker Compose (host.docker.internal) against a local stack. Empty: derived.
@@ -103,9 +111,13 @@ class ConfigurationError(RuntimeError):
 
 
 def load_settings() -> Settings:
+    return load(Settings)
+
+
+def load[S: BaseSettings](settings_type: type[S]) -> S:
     """Read settings, reporting problems by variable name without echoing any value."""
     try:
-        return Settings()
+        return settings_type()
     except ValidationError as error:
         problems = "; ".join(
             f"{'.'.join(str(part) for part in issue['loc']).upper() or 'settings'}: {issue['msg']}"

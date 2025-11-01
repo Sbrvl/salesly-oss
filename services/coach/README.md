@@ -7,6 +7,20 @@ The model grades each criterion on a 0-3 level and must quote the answer; the se
 every quote against the answer, re-grades unsupported criteria once, and computes the score
 itself. See [docs/plan.md](../../docs/plan.md) for the architecture and API contract.
 
+Before grading, the coach retrieves the user's three most recent evaluated attempts on this
+scenario or on a similar one (scenario embeddings at cosine similarity 0.8 or more, compared with
+pgvector), with their level on each criterion, so the coach summary can say what improved or
+still repeats. Scores are never shown to the coach. The grader sees only the current scenario's
+own reference answer, as calibration, and is told never to reproduce it in a rationale.
+
+Scenario embeddings cover the title, situation and prompt (never the reference answer) and are
+computed locally by the backfill below (fastembed, `BAAI/bge-small-en-v1.5`, 384 dimensions, no
+API key). The service itself never loads the model. Retrieval is optional: if the query fails or
+takes more than 2 seconds, the attempt is graded without memory.
+
+Every user-scoped query sets `app.user_id` for its transaction first; the database policies for
+the `salesly_coach` role match only that user's rows.
+
 ## Run
 
 ```sh
@@ -15,7 +29,14 @@ uv sync
 uv run uvicorn --factory coach.main:app_from_env --reload
 ```
 
-Or with Docker: `docker build -t salesly-coach . && docker run --env-file .env -p 8000:8000 salesly-coach`.
+Embed the scenarios once after seeding (idempotent, only scenarios without an embedding; pass
+`--refresh` after changing the model or the embedded text):
+
+```sh
+uv run python -m coach.embed_scenarios
+```
+
+Or with Docker (the image includes the embedding model): `docker build -t salesly-coach . && docker run --env-file .env -p 8000:8000 salesly-coach`.
 
 ## Test
 
@@ -48,7 +69,7 @@ have used `GLOBAL_DAILY_ATTEMPT_LIMIT` in 24 hours), all before any model call. 
 | Event           | Data                                                                                                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `attempt`       | `{attempt_id, scenario_id}`                                                                                                                                   |
-| `stage`         | `{stage}`: grading, verifying, regrading, scoring, follow_ups, coaching, saving                                                                               |
+| `stage`         | `{stage}`: retrieving, grading, verifying, regrading, scoring, follow_ups, coaching, saving                                                                   |
 | `criterion`     | `{phase: "graded", id, label, level, rationale}`, then `{phase: "verified", id, label, weight, level, evidence: [{quote, start, end}], rationale, supported}` |
 | `follow_ups`    | `{questions}`                                                                                                                                                 |
 | `summary_delta` | `{text}`, a chunk of the coach summary                                                                                                                        |

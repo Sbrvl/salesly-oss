@@ -1,7 +1,8 @@
 """The evaluation pipeline as a LangGraph state graph.
 
-grade -> verify -> (regrade -> verify, once, only if a criterion lacks evidence) -> score
--> follow_ups and coach in parallel -> persist, which emits the red flags and score once stored
+retrieve -> grade -> verify -> (regrade -> verify, once, only if a criterion lacks evidence)
+-> score -> follow_ups and coach in parallel -> persist, which emits the red flags and score once
+stored
 
 Progress is published as custom stream events; the coach summary streams through the
 messages stream of the coach node.
@@ -15,6 +16,7 @@ from enum import StrEnum
 from typing import Annotated, Literal, TypedDict
 from uuid import UUID
 
+import anyio
 import structlog
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
@@ -37,6 +39,7 @@ from coach.grading import (
     weakest,
 )
 from coach.llm import LanguageModels, ModelRole
+from coach.memory import MEMORY_SIZE, PastAttempt
 from coach.prompts import (
     PROMPT_VERSION,
     UserText,
@@ -46,12 +49,14 @@ from coach.prompts import (
 )
 from coach.scoring import compute_score
 
+RETRIEVAL_TIMEOUT_SECONDS = 2.0
 INTERNAL_FIELDS = {"input_tokens", "output_tokens", "cost_usd", "latency_ms", "trace_id"}
 
 _log = structlog.get_logger()
 
 
 class Stage(StrEnum):
+    RETRIEVING = "retrieving"
     GRADING = "grading"
     VERIFYING = "verifying"
     REGRADING = "regrading"
@@ -76,6 +81,7 @@ class EvaluationState(TypedDict, total=False):
     nonce: str
     started_at: float
     trace_id: str | None
+    memory: list[PastAttempt]
     grades: dict[str, CriterionGrade]
     red_flag_findings: list[RedFlagFinding]
     criteria: list[CriterionResult]
@@ -109,6 +115,23 @@ def _emit_graded(scenario: Scenario, grades: dict[str, CriterionGrade]) -> None:
                     "rationale": grade.rationale,
                 },
             )
+
+
+async def retrieve(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
+    """Memory makes feedback better but is never required: on failure or slowness, grade
+    without it."""
+    _emit("stage", {"stage": Stage.RETRIEVING})
+    try:
+        with anyio.fail_after(RETRIEVAL_TIMEOUT_SECONDS):
+            memory = await runtime.context.repository.recent_evaluated_attempts(
+                state["user_id"], state["scenario"].id, state["attempt_id"], MEMORY_SIZE
+            )
+    except Exception as error:  # noqa: BLE001  # degrade to grading without memory
+        _log.warning(
+            "retrieval_failed", attempt_id=str(state["attempt_id"]), error=type(error).__name__
+        )
+        return {"memory": []}
+    return {"memory": memory}
 
 
 async def grade(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
@@ -179,7 +202,11 @@ async def follow_ups(state: EvaluationState, runtime: Runtime[GraphDeps]) -> Eva
 async def coach(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
     _emit("stage", {"stage": Stage.COACHING})
     messages = coach_messages(
-        state["scenario"], state["user_text"], state["criteria"], state["score"], state["nonce"]
+        state["scenario"],
+        state["user_text"],
+        state["criteria"],
+        state["nonce"],
+        memory=state["memory"],
     )
     completion = await runtime.context.models.text(ModelRole.COACH, messages)
     return {"summary": plain_text(completion.value), "usage": [completion.usage]}
@@ -229,6 +256,7 @@ async def persist(state: EvaluationState, runtime: Runtime[GraphDeps]) -> Evalua
 
 def build_graph() -> EvaluationGraph:
     builder = StateGraph(EvaluationState, context_schema=GraphDeps)
+    builder.add_node("retrieve", retrieve)
     builder.add_node("grade", grade)
     builder.add_node("verify", verify)
     builder.add_node("regrade", regrade)
@@ -236,7 +264,8 @@ def build_graph() -> EvaluationGraph:
     builder.add_node("follow_ups", follow_ups)
     builder.add_node("coach", coach)
     builder.add_node("persist", persist)
-    builder.add_edge(START, "grade")
+    builder.add_edge(START, "retrieve")
+    builder.add_edge("retrieve", "grade")
     builder.add_edge("grade", "verify")
     builder.add_conditional_edges("verify", after_verify)
     builder.add_edge("regrade", "verify")

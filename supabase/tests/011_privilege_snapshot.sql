@@ -69,7 +69,6 @@ select set_eq(
     ('authenticated', 'scenarios', 'slug', 'SELECT'),
     ('authenticated', 'scenarios', 'title', 'SELECT'),
     ('authenticated', 'scenarios', 'topic', 'SELECT'),
-    ('salesly_coach', 'attempts', 'embedding', 'UPDATE'),
     ('salesly_coach', 'attempts', 'status', 'UPDATE'),
     ('salesly_coach', 'profiles', 'context', 'SELECT'),
     ('salesly_coach', 'profiles', 'focus', 'SELECT'),

@@ -60,9 +60,8 @@ select throws_ok(
 );
 
 select lives_ok(
-  $$ update public.attempts set status = 'evaluated', embedding = array_fill(0.1::real, array[384])::extensions.vector
-     where answer = 'A transcribed answer.' $$,
-  'the coach updates status and embedding'
+  $$ update public.attempts set status = 'evaluated' where answer = 'A transcribed answer.' $$,
+  'the coach updates status'
 );
 
 select results_eq(
@@ -188,7 +187,7 @@ select throws_ok(
 reset role;
 
 select is(
-  (select count(*)::integer from public.attempts where status = 'evaluated' and embedding is not null),
+  (select count(*)::integer from public.attempts where status = 'evaluated' and answer = 'A transcribed answer.'),
   1,
   'the coach''s writes are stored'
 );

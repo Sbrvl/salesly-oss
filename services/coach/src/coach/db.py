@@ -4,7 +4,7 @@ Row-level security only shows the coach the rows of the user named by app.user_i
 query on user data runs in a transaction that sets it first (see the PR 2 security migration).
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -16,13 +16,35 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from coach.domain import Evaluation, NewAttempt, Profile, Scenario
+from coach.embeddings import Vector, vector_literal
+from coach.memory import MIN_SCENARIO_SIMILARITY, PastAttempt, criterion_levels
+
+POOL_OPEN_TIMEOUT_SECONDS = 10
 
 _SET_USER = "select set_config('app.user_id', %s, true)"
-_SCENARIO = """
+_SCENARIO_COLUMNS = """
 select id, slug, kind, title, topic, skill, difficulty, situation, prompt, rubric,
        reference_answer, rubric_version
-from scenarios where id = %s
+from scenarios"""
+_SCENARIO = f"{_SCENARIO_COLUMNS} where id = %s"
+# The user's evaluated attempts on this scenario or on a similar one, filtered before the limit
+# so older relevant attempts are not crowded out by newer unrelated ones. Vector operators live
+# in the extensions schema, which the coach role's search_path omits.
+_PROGRESS_MEMORY = """
+select a.id as attempt_id, a.scenario_id, s.title as scenario_title, a.created_at, e.criteria
+from attempts a
+join evaluations e on e.attempt_id = a.id
+join scenarios s on s.id = a.scenario_id
+join scenarios current_scenario on current_scenario.id = %(scenario_id)s
+where a.user_id = %(user_id)s and a.id <> %(attempt_id)s
+  and (a.scenario_id = current_scenario.id
+       or 1 - (s.embedding operator(extensions.<=>) current_scenario.embedding)
+          >= %(min_similarity)s)
+order by a.created_at desc
+limit %(limit)s
 """
+_SCENARIOS_TO_EMBED = f"{_SCENARIO_COLUMNS} where %(refresh)s or embedding is null order by id"
+_STORE_SCENARIO_EMBEDDING = "update scenarios set embedding = %s::extensions.vector where id = %s"
 _PROFILE = "select focus, role_title, context from profiles where id = %s"
 # Matches the composite foreign key: a retry chain stays within one user and one scenario.
 _PARENT_FOLLOW_UPS = """
@@ -56,6 +78,24 @@ _MARK_EVALUATED = "update attempts set status = 'evaluated' where id = %s"
 _MARK_FAILED = "update attempts set status = 'failed' where id = %s and status = 'pending'"
 
 
+@asynccontextmanager
+async def open_pool(database_url: str, max_size: int) -> AsyncIterator[AsyncConnectionPool]:
+    """Fails fast when the database is unreachable."""
+    pool = AsyncConnectionPool(
+        database_url,
+        open=False,
+        min_size=1,
+        max_size=max_size,
+        # prepare_threshold None keeps the pool usable behind a transaction-mode pooler.
+        kwargs={"autocommit": True, "prepare_threshold": None},
+    )
+    await pool.open(wait=True, timeout=POOL_OPEN_TIMEOUT_SECONDS)
+    try:
+        yield pool
+    finally:
+        await pool.close()
+
+
 class AttemptRepository(Protocol):
     async def load_scenario(self, scenario_id: UUID) -> Scenario | None: ...
 
@@ -84,6 +124,16 @@ class AttemptRepository(Protocol):
         ...
 
     async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None: ...
+
+    async def recent_evaluated_attempts(
+        self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
+    ) -> list[PastAttempt]:
+        """The user's latest evaluated attempts on this scenario or a similar one, newest first."""
+        ...
+
+
+def _past_attempt(row: dict[str, Any]) -> PastAttempt:
+    return PastAttempt.model_validate({**row, "levels": criterion_levels(row["criteria"])})
 
 
 class PostgresRepository:
@@ -179,3 +229,31 @@ class PostgresRepository:
     async def mark_failed(self, user_id: UUID, attempt_id: UUID) -> None:
         async with self._as_user(user_id) as conn:
             await conn.execute(_MARK_FAILED, (attempt_id,))
+
+    async def recent_evaluated_attempts(
+        self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
+    ) -> list[PastAttempt]:
+        params = {
+            "user_id": user_id,
+            "scenario_id": scenario_id,
+            "attempt_id": exclude_attempt_id,
+            "min_similarity": MIN_SCENARIO_SIMILARITY,
+            "limit": limit,
+        }
+        async with self._as_user(user_id) as conn, conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(_PROGRESS_MEMORY, params)
+            rows = await cur.fetchall()
+        return [_past_attempt(row) for row in rows]
+
+    async def scenarios_to_embed(self, refresh: bool) -> list[Scenario]:
+        async with self._pool.connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(_SCENARIOS_TO_EMBED, {"refresh": refresh})
+            rows = await cur.fetchall()
+        return [Scenario.model_validate(row) for row in rows]
+
+    async def store_scenario_embeddings(self, embeddings: Sequence[tuple[UUID, Vector]]) -> None:
+        async with self._pool.connection() as conn, conn.transaction(), conn.cursor() as cur:
+            await cur.executemany(
+                _STORE_SCENARIO_EMBEDDING,
+                [(vector_literal(vector), scenario_id) for scenario_id, vector in embeddings],
+            )

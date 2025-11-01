@@ -1,4 +1,5 @@
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -95,3 +96,14 @@ def test_answer_limit_cannot_exceed_the_database_limit(env: pytest.MonkeyPatch) 
 def test_estimated_cost_per_attempt_uses_the_price_table(settings: Settings) -> None:
     # grader 3000 in / 1200 out at $1/$5, coach 3200 in / 350 out at $0.10/$0.50 per million
     assert estimated_attempt_cost(settings) == Decimal("0.0095")  # 0.009 + 0.000495
+
+
+def test_env_example_leaves_the_image_model_cache_alone() -> None:
+    """docker run --env-file .env would let an empty value override /opt/fastembed."""
+    example = Path(__file__).parent.parent / ".env.example"
+    assigned = {
+        line.split("=", 1)[0]
+        for line in example.read_text().splitlines()
+        if "=" in line and not line.startswith("#")
+    }
+    assert "EMBEDDING_CACHE_DIR" not in assigned

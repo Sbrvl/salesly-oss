@@ -1,10 +1,12 @@
 import asyncio
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
 import anyio
 import pytest
+import structlog
 from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
 
@@ -13,6 +15,7 @@ from coach.grading import GradeReport, RedFlagFinding
 from coach.graph import GraphDeps, build_graph
 from coach.injection import INSTRUCTIONS_TO_GRADER
 from coach.llm import Completion, ModelOutputError, ModelRole
+from coach.memory import PastAttempt
 from coach.prompts import UserText
 from coach.runner import AdmittedAttempt, stream_evaluation
 from tests.conftest import ANSWER, HONEST_REPORT, SUMMARY, ModelsFactory, grade, report
@@ -31,9 +34,12 @@ async def admitted(repository: FakeRepository, scenario: Scenario, answer: str) 
 
 
 async def run(
-    scenario: Scenario, models: ScriptedModels, answer: str = ANSWER
+    scenario: Scenario,
+    models: ScriptedModels,
+    answer: str = ANSWER,
+    repository: FakeRepository | None = None,
 ) -> tuple[Events, FakeRepository, UUID]:
-    repository = FakeRepository(scenarios={scenario.id: scenario})
+    repository = repository or FakeRepository(scenarios={scenario.id: scenario})
     attempt = await admitted(repository, scenario, answer)
     deps = GraphDeps(models=models, repository=repository, grader_model="grader/model")
     events = [
@@ -59,9 +65,9 @@ async def test_happy_path_streams_every_stage_and_persists(
     assert names(events)[:2] == ["attempt", "stage"]
     assert names(events)[-4:] == ["stage", "score", "evaluation", "done"]
     stages = [s["stage"] for s in of(events, "stage")]
-    assert stages[:3] == ["grading", "verifying", "scoring"]
-    assert sorted(stages[3:5]) == ["coaching", "follow_ups"]  # parallel branch
-    assert stages[5:] == ["saving"]
+    assert stages[:4] == ["retrieving", "grading", "verifying", "scoring"]
+    assert sorted(stages[4:6]) == ["coaching", "follow_ups"]  # parallel branch
+    assert stages[6:] == ["saving"]
     assert of(events, "score") == [{"score": 80}]  # (1*2 + 2*3 + 2*2) / (5*3)
     assert of(events, "follow_ups") == [
         {"questions": ["What would ten hours a week be worth to you?", "Who else decides?"]}
@@ -180,7 +186,7 @@ async def test_model_failure_is_an_error_never_a_score(
     models = make_models(failure=ModelOutputError("grader returned no valid GradeReport"))
     events, repository, attempt_id = await run(scenario, models)
 
-    assert names(events) == ["attempt", "stage", "error", "done"]
+    assert names(events) == ["attempt", "stage", "stage", "error", "done"]
     assert of(events, "error")[0]["code"] == "evaluation_failed"
     assert of(events, "done") == [{"status": "failed"}]
     assert repository.attempts[attempt_id].status == "failed"
@@ -239,7 +245,7 @@ async def test_client_disconnect_cancels_the_graph_and_fails_the_attempt(
 
     async def consume() -> None:
         async for event in stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False):
-            if event.event == "stage":
+            if event.event == "stage" and event.data["stage"] == "grading":
                 grading_started.set()
 
     task = asyncio.create_task(consume())
@@ -250,6 +256,84 @@ async def test_client_disconnect_cancels_the_graph_and_fails_the_attempt(
     assert models.cancelled
     assert repository.attempts[attempt.attempt_id].status == "failed"
     assert repository.evaluations == {}
+
+
+def past(scenario_id: UUID, days_ago: int) -> PastAttempt:
+    return PastAttempt(
+        attempt_id=uuid4(),
+        scenario_id=scenario_id,
+        scenario_title="Budget objection",
+        created_at=datetime(2026, 12, 18, tzinfo=UTC) - timedelta(days=days_ago),
+        levels={"Acknowledge": Level.SOLID, "Discover": Level.DEVELOPING},
+    )
+
+
+def system_prompts(models: ScriptedModels, kind: str) -> list[str]:
+    return [messages[0].text for _, call, messages in models.calls if call == kind]
+
+
+async def test_memory_reaches_the_coach_as_levels_never_scores(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    repository = FakeRepository(
+        scenarios={scenario.id: scenario}, past_attempts=[past(scenario.id, 1)]
+    )
+    models = make_models()
+    await run(scenario, models, repository=repository)
+
+    coach_prompt = system_prompts(models, "text")[0]
+    assert "2026-12-17, this scenario: Acknowledge solid, Discover developing" in coach_prompt
+    assert "/100" not in coach_prompt
+    assert "Budget objection" not in system_prompts(models, "GradeReport")[0]
+
+
+async def test_grader_sees_only_this_scenarios_reference_and_never_echoes_it(
+    scenario: Scenario, make_models: ModelsFactory
+) -> None:
+    """The rationale is not evidence-checked, so the prompt forbids reproducing the reference."""
+    models = make_models()
+    await run(scenario, models)
+
+    [grader_prompt] = system_prompts(models, "GradeReport")
+    assert scenario.reference_answer is not None
+    assert grader_prompt.count(scenario.reference_answer) == 1
+    assert "never quote, copy or paraphrase it in a rationale" in grader_prompt
+    assert "similar scenario" not in grader_prompt
+
+
+class SlowRepository(FakeRepository):
+    async def recent_evaluated_attempts(
+        self, user_id: UUID, scenario_id: UUID, exclude_attempt_id: UUID, limit: int
+    ) -> list[PastAttempt]:
+        await anyio.sleep(60)
+        raise AssertionError("unreachable")
+
+
+@pytest.mark.parametrize("failure", ["error", "slow"])
+async def test_retrieval_failure_or_slowness_degrades_to_grading_without_memory(
+    scenario: Scenario,
+    make_models: ModelsFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+) -> None:
+    monkeypatch.setattr("coach.graph.RETRIEVAL_TIMEOUT_SECONDS", 0.05)
+    repository = (
+        SlowRepository(scenarios={scenario.id: scenario})
+        if failure == "slow"
+        else FakeRepository(
+            scenarios={scenario.id: scenario},
+            past_attempts=[past(scenario.id, 1)],
+            retrieval_failure=ConnectionError("pool exhausted"),
+        )
+    )
+    models = make_models()
+    with structlog.testing.capture_logs() as logs:
+        events, _, _ = await run(scenario, models, repository=repository)
+
+    assert of(events, "done") == [{"status": "evaluated"}]
+    assert of(events, "score") == [{"score": 80}]
+    assert "this scenario" not in system_prompts(models, "text")[0]
+    assert [log["event"] for log in logs if log["log_level"] == "warning"] == ["retrieval_failed"]
 
 
 async def test_injection_the_grader_quotes_back_scores_low(
@@ -307,7 +391,8 @@ async def test_closing_the_stream_mid_flight_fails_the_attempt(
     stream = stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False)
 
     assert (await anext(stream)).event == "attempt"
-    assert (await anext(stream)).event == "stage"
+    while (await anext(stream)).data != {"stage": "grading"}:
+        pass
     await stream.aclose()
 
     assert models.cancelled  # the model call was stopped before aclose() returned
@@ -328,7 +413,7 @@ async def test_anyio_cancellation_stops_the_model_call_before_returning(
 
     with anyio.CancelScope() as scope:
         async for event in stream_evaluation(build_graph(), deps, attempt, tracing_enabled=False):
-            if event.event == "stage":
+            if event.event == "stage" and event.data["stage"] == "grading":
                 scope.cancel()
 
     assert models.cancelled
