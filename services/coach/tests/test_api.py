@@ -261,6 +261,8 @@ async def test_daily_limit_is_429_before_any_model_call(
         await repository.create_attempt(text_attempt(user_id, scenario.id), daily_limit=2)
     response = await client.post("/v1/attempts", json=body(scenario), headers=auth(tokens, user_id))
     assert response.status_code == 429
+    assert response.json()["resets_at"] == repository.limit_resets_at.isoformat()
+    assert int(response.headers["Retry-After"]) > 0
     assert models.calls == []
 
 
@@ -277,5 +279,6 @@ async def test_global_budget_is_a_distinct_429_before_any_model_call(
     response = await client.post("/v1/attempts", json=body(scenario), headers=auth(tokens, user_id))
     assert response.status_code == 429
     assert response.json()["detail"] == GLOBAL_LIMIT_MESSAGE
+    assert int(response.headers["Retry-After"]) == 3600
     assert models.calls == []
     assert len(repository.attempts) == 3

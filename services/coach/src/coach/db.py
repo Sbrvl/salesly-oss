@@ -6,6 +6,7 @@ query on user data runs in a transaction that sets it first (see the PR 2 securi
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -36,6 +37,11 @@ _RECENT_ATTEMPTS = (
 )
 # Runs as the function's owner: the count covers every user, which RLS would hide from the coach.
 _ALL_RECENT_ATTEMPTS = "select public.count_attempts_last_24h()"
+# The oldest attempt in the window leaves it first, freeing one slot.
+_LIMIT_RESETS_AT = """
+select min(created_at) + interval '24 hours' from attempts
+where user_id = %s and created_at > now() - interval '24 hours'
+"""
 _INSERT_ATTEMPT = """
 insert into attempts (user_id, scenario_id, parent_attempt_id, mode, prompt, answer, status)
 values (%s, %s, %s, %s, %s, %s, 'pending')
@@ -67,6 +73,10 @@ class AttemptRepository(Protocol):
 
     async def create_attempt(self, attempt: NewAttempt, daily_limit: int) -> UUID | None:
         """Insert a pending attempt, or return None when the user is at the daily limit."""
+        ...
+
+    async def attempt_limit_resets_at(self, user_id: UUID) -> datetime:
+        """When the user's oldest attempt of the last 24 hours leaves the window."""
         ...
 
     async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
@@ -135,6 +145,12 @@ class PostgresRepository:
         if inserted is None:
             raise RuntimeError("insert into attempts returned no id")
         return UUID(str(inserted[0]))
+
+    async def attempt_limit_resets_at(self, user_id: UUID) -> datetime:
+        async with self._as_user(user_id) as conn:
+            row = await (await conn.execute(_LIMIT_RESETS_AT, (user_id,))).fetchone()
+        # No attempt left in the window by now means a slot is already free.
+        return row[0] if row and row[0] else datetime.now(UTC)
 
     async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
         data = evaluation.model_dump(mode="json")

@@ -1,14 +1,17 @@
 """Application factory. Run with: uvicorn --factory coach.main:app_from_env"""
 
+import math
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from langfuse import Langfuse
 from psycopg_pool import AsyncConnectionPool
 
-from coach.api import Services, router
+from coach.api import LimitReachedError, Services, router
 from coach.auth import TokenVerifier
 from coach.config import Settings, load_settings
 from coach.db import PostgresRepository
@@ -59,6 +62,15 @@ async def production_services(settings: Settings) -> AsyncIterator[Services]:
         await pool.close()
 
 
+async def _limit_reached(_: Request, error: LimitReachedError) -> JSONResponse:
+    seconds = math.ceil((error.resets_at - datetime.now(UTC)).total_seconds())
+    return JSONResponse(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        content={"detail": error.detail, "resets_at": error.resets_at.isoformat()},
+        headers={"Retry-After": str(max(seconds, 1))},
+    )
+
+
 def create_app(settings: Settings, services: Services | None = None) -> FastAPI:
     """Pass services to run against fakes; otherwise production services are built at startup."""
 
@@ -70,6 +82,7 @@ def create_app(settings: Settings, services: Services | None = None) -> FastAPI:
 
     app = FastAPI(title="Salesly coach", version="0.1.0", lifespan=None if services else lifespan)
     app.state.services = services
+    app.exception_handler(LimitReachedError)(_limit_reached)
     app.include_router(router)
     if settings.allowed_origins:
         app.add_middleware(

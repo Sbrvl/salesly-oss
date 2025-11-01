@@ -2,6 +2,7 @@
 
 from collections import deque
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -37,6 +38,7 @@ class FakeRepository:
     profiles: dict[UUID, Profile] = field(default_factory=dict)
     attempts: dict[UUID, StoredAttempt] = field(default_factory=dict)
     evaluations: dict[UUID, Evaluation] = field(default_factory=dict)
+    limit_resets_at: datetime = datetime(2030, 1, 1, tzinfo=UTC)
 
     async def load_scenario(self, scenario_id: UUID) -> Scenario | None:
         return self.scenarios.get(scenario_id)
@@ -66,6 +68,9 @@ class FakeRepository:
         attempt_id = uuid4()
         self.attempts[attempt_id] = StoredAttempt(attempt)
         return attempt_id
+
+    async def attempt_limit_resets_at(self, user_id: UUID) -> datetime:
+        return self.limit_resets_at
 
     async def save_evaluation(self, user_id: UUID, evaluation: Evaluation) -> None:
         assert self.attempts[evaluation.attempt_id].attempt.user_id == user_id
