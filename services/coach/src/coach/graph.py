@@ -1,7 +1,7 @@
 """The evaluation pipeline as a LangGraph state graph.
 
 grade -> verify -> (regrade -> verify, once, only if a criterion lacks evidence) -> score
--> follow_ups and coach in parallel -> persist
+-> follow_ups and coach in parallel -> persist, which emits the red flags and score once stored
 
 Progress is published as custom stream events; the coach summary streams through the
 messages stream of the coach node.
@@ -160,11 +160,7 @@ async def regrade(state: EvaluationState, runtime: Runtime[GraphDeps]) -> Evalua
 
 def score(state: EvaluationState) -> EvaluationState:
     _emit("stage", {"stage": Stage.SCORING})
-    for hit in state["red_flags"]:
-        _emit("red_flag", hit.model_dump(mode="json"))
-    total = compute_score(state["criteria"], len(state["red_flags"]))
-    _emit("score", {"score": total})
-    return {"score": total}
+    return {"score": compute_score(state["criteria"], len(state["red_flags"]))}
 
 
 async def follow_ups(state: EvaluationState, runtime: Runtime[GraphDeps]) -> EvaluationState:
@@ -219,6 +215,10 @@ async def persist(state: EvaluationState, runtime: Runtime[GraphDeps]) -> Evalua
         output_tokens=evaluation.output_tokens,
         cost_usd=str(evaluation.cost_usd),
     )
+    # The score reaches the client only once it is stored, so a failed save never shows a number.
+    for hit in evaluation.red_flags:
+        _emit("red_flag", hit.model_dump(mode="json"))
+    _emit("score", {"score": evaluation.score})
     _emit("evaluation", evaluation.model_dump(mode="json"))
     return {}
 
