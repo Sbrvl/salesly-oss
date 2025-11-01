@@ -66,7 +66,6 @@ transcription endpoint), and delivery metrics (pace, filler words, long pauses) 
 | `attempts`            | user, scenario, parent attempt (retry chain), mode, prompt answered, answer text, speech metrics, status, embedding      | coach only                          |
 | `evaluation_feedback` | user's "I disagree with this score" with an optional note, used as calibration data                                      | user (own evaluations)              |
 | `evaluations`         | attempt, score, criteria (jsonb), red flags, follow-ups, summary, model, prompt version, tokens, cost, latency, trace id | coach only                          |
-| `evaluation_feedback` | a user's "I disagree with this score" with an optional note, kept as calibration data                                    | user (own evaluations)              |
 
 Rubric shape: `{"criteria": [{"id", "label", "description", "weight"}], "red_flags": [{"id", "label"}]}`.
 
