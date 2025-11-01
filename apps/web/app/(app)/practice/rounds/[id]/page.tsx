@@ -6,9 +6,10 @@ import { PracticeWorkspace } from '@/components/practice/practice-workspace'
 import { ScenarioHeader } from '@/components/practice/scenario-header'
 import { RoundProgress } from '@/components/practice/round-progress'
 import { RoundSummary } from '@/components/practice/round-summary'
-import { getAccessToken, requireUser } from '@/lib/auth'
+import { getAccessToken } from '@/lib/auth'
 import { fetchCoachConfig } from '@/lib/coach'
 import { recommendNext } from '@/lib/data/recommend'
+import { requirePersonalised } from '@/lib/data/profile'
 import { getRound } from '@/lib/data/rounds'
 import { renderScenario, toWorkspaceScenario } from '@/lib/data/scenarios'
 import { currentMoment } from '@/lib/rounds'
@@ -17,7 +18,7 @@ import { MAX_ANSWER_CHARS, rubricCriteriaSchema } from '@/lib/schemas'
 export const metadata: Metadata = { title: 'Random round' }
 
 export default async function RoundPage({ params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireUser()
+  const { auth } = await requirePersonalised()
   const loaded = await getRound((await params).id)
   if (!loaded) notFound()
   const { round, moments } = loaded

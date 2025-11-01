@@ -1,7 +1,9 @@
 import { getAccessToken, getAuth } from '@/lib/auth'
+import { getProfile } from '@/lib/data/profile'
 import { coachUrl } from '@/lib/coach'
 import { isSameOrigin } from '@/lib/navigation'
 import { coachError, readLimited } from '@/lib/proxy'
+import { isPersonalised } from '@/lib/schemas'
 
 // The coach's own limit; checked here too so oversized uploads stop before leaving the server.
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024
@@ -14,6 +16,10 @@ export async function POST(request: Request) {
   const auth = await getAuth()
   const token = auth && (await getAccessToken(auth))
   if (!token) return Response.json({ error: 'unauthorized' }, { status: 401 })
+  // Speech-to-text minutes are for personalised practice only, like the coach's own 409.
+  if (!isPersonalised(await getProfile())) {
+    return Response.json({ error: 'profile_incomplete' }, { status: 409 })
+  }
 
   // Counted while reading, so a chunked upload or a wrong Content-Length cannot get past it.
   const raw = await readLimited(request.body, MAX_AUDIO_BYTES + 64 * 1024).catch(() => null)

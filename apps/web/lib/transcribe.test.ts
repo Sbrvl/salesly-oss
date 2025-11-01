@@ -12,6 +12,10 @@ describe('transcriptionError', () => {
     )
   })
 
+  it('asks for a finished profile before spending transcription minutes', () => {
+    expect(transcriptionError(409, { error: 'profile_incomplete' })).toMatch(/profile/)
+  })
+
   it('tells voice being off from the coach being down', () => {
     expect(transcriptionError(503, { error: 'voice_disabled' })).toMatch(/turned off/)
     expect(transcriptionError(503, { error: 'unavailable' })).toMatch(/not reachable/)

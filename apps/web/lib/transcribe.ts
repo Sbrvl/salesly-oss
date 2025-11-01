@@ -5,6 +5,7 @@ export type TranscribeResult = { ok: true; data: Transcription } | { ok: false; 
 
 const messages: Record<number, string> = {
   401: 'Your session has ended. Sign in again, then record once more.',
+  409: 'Finish setting up your profile before recording answers.',
   413: 'That recording is too large. Keep answers under three minutes.',
   415: 'Your browser recorded a format the coach cannot read. Try answering by text.',
   422: 'That recording was empty or longer than three minutes.',
